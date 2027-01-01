@@ -1,0 +1,9 @@
+@"
+.gradle/
+build/
+*.dat
+*.log
+blad*.txt
+struktura.txt
+atlas-debug.png
+"@ | Set-Content .gitignore -Encoding ascii
