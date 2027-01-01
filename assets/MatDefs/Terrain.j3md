@@ -43,6 +43,10 @@ MaterialDef AowTerrain {
         Texture2D ShadeMap
         Matrix4 ShadeView
         Vector4 ShadeHow
+        // What is seen in the water, from where, and how clearly; see render.solid.Reflections.
+        Texture2D MirrorMap
+        Matrix4 MirrorView
+        Float Mirror
     }
 
     Technique {
@@ -56,6 +60,22 @@ MaterialDef AowTerrain {
 
         Defines {
             SHADED : ShadeMap
+            MIRRORS : MirrorMap
+        }
+    }
+
+    // Seen in the water: the banks and the hills behind them; see render.solid.Reflections.
+    Technique Mirror {
+        VertexShader GLSL150 GLSL100 : Shaders/Terrain.vert
+        FragmentShader GLSL150 GLSL100 : Shaders/TerrainMirror.frag
+
+        WorldParameters {
+            WorldViewProjectionMatrix
+            WorldMatrix
+        }
+
+        RenderState {
+            FaceCull Back
         }
     }
 }

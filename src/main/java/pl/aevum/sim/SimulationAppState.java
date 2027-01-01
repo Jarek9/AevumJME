@@ -34,8 +34,8 @@ public class SimulationAppState extends BaseAppState {
         world = new World(384, 384, seed);
         simulation = new Simulation(world, seed);
 
-        // Uruchomienie Twojego proceduralnego syntezatora dźwięku
-        soundscape.start();
+        // Muzyka, tlo i glosy: liczone w tle, grane przez OpenAL
+        soundscape.start(app.getListener());
         System.out.println("Symulacja Aevum została poprawnie zainicjalizowana z seedem: " + seed);
     }
 
@@ -55,7 +55,7 @@ public class SimulationAppState extends BaseAppState {
 
     @Override
     protected void cleanup(Application app) {
-        // Bezpieczne zatrzymanie wątku audio przy wyłączaniu gry
+        // Zatrzymanie muzyki i watku, ktory ja komponuje
         soundscape.stop();
         System.out.println("Symulacja Aevum została zatrzymana.");
     }
@@ -72,12 +72,7 @@ public class SimulationAppState extends BaseAppState {
 
     @Override
     public void update(float tpf) {
-        // STANY AUDIO PRZED PAUZA: soundscape zyje wlasnym watkiem - po pauzie
-        // ma grac zgodnie z zamrozonym stanem swiata, a stinger nie moze przepasc
-        soundscape.setNight(simulation.isNight());
-        soundscape.setWarmth((float) simulation.seasonalWarmth());
-        soundscape.setWeather(simulation.weather == Simulation.Weather.RAIN,
-                simulation.weather == Simulation.Weather.BLIZZARD);
+        // DZWIEK PRZED PAUZA: gra dalej, gdy swiat stoi, a zdarzenie nie moze przepasc
         if (simulation.pendingUnlockStinger != null) {
             soundscape.stinger(simulation.pendingUnlockStinger);
             simulation.pendingUnlockStinger = null;
@@ -88,6 +83,7 @@ public class SimulationAppState extends BaseAppState {
             }
             simulation.pendingSfx.clear();
         }
+        soundscape.update(Math.min(tpf, 0.1f));
         if (paused) {
             return;
         }
@@ -100,21 +96,6 @@ public class SimulationAppState extends BaseAppState {
         for (int i = 0; i < timeScale; i++) {
             simulation.update(dt);
         }
-        boolean wolves = false, sheep = false;
-        for (Animal a : simulation.getAnimals()) {
-            if (a.dead) {
-                continue;
-            }
-            if (a.species == Species.WOLF) {
-                wolves = true;
-            } else if (a.species == Species.SHEEP) {
-                sheep = true;
-            }
-            if (wolves && sheep) {
-                break;
-            }
-        }
-        soundscape.setFauna(wolves, sheep);
     }
 
     // Gettery, które pozwolą naszemu przyszłemu systemowi 3D wyciągać dane do renderowania

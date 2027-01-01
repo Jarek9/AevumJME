@@ -27,13 +27,13 @@ import com.jme3.texture.Texture2D;
  */
 public final class Sunlight implements SceneProcessor {
 
-    /** Dots along a side of what the sun sees; -Dshadows.size sets it. */
-    private static final int SIZE = Math.max(512, Math.min(8192, Integer.getInteger("shadows.size", 4096)));
     /** How high what throws a shadow may stand over the middle of the view, and how deep the ground go under it. */
     private static final float HIGH = 15f, DEEP = 12f, LONGER = 1.4f;
 
-    private final Camera sun = new Camera(SIZE, SIZE);
-    private final Texture2D depth = new Texture2D(SIZE, SIZE, Image.Format.Depth24);
+    /** Dots along a side of what the sun sees. */
+    private final int size;
+    private final Camera sun;
+    private final Texture2D depth;
     private final Material ground;
     private RenderManager manager;
     private ViewPort view;
@@ -42,16 +42,20 @@ public final class Sunlight implements SceneProcessor {
     private final Vector4f how = new Vector4f();
     private final Matrix4f from = new Matrix4f();
 
-    public Sunlight(RenderManager manager, Node world, Material ground) {
+    /** @param finest how many dots a side; -Dshadows.size goes before it */
+    public Sunlight(RenderManager manager, Node world, Material ground, int finest) {
+        size = Math.max(256, Math.min(8192, Integer.getInteger("shadows.size", finest)));
+        sun = new Camera(size, size);
+        depth = new Texture2D(size, size, Image.Format.Depth24);
         this.manager = manager;
         this.ground = ground;
         depth.setMagFilter(Texture.MagFilter.Nearest);
         depth.setMinFilter(Texture.MinFilter.NearestNoMipMaps);
         depth.setWrap(Texture.WrapMode.EdgeClamp);
-        FrameBuffer seen = new FrameBuffer(SIZE, SIZE, 1);
+        FrameBuffer seen = new FrameBuffer(size, size, 1);
         seen.setDepthTarget(FrameBuffer.FrameBufferTarget.newTarget(depth));
         // Nothing is painted, but some drivers want somewhere to paint.
-        seen.addColorTarget(FrameBuffer.FrameBufferTarget.newTarget(new Texture2D(SIZE, SIZE, Image.Format.RGBA8)));
+        seen.addColorTarget(FrameBuffer.FrameBufferTarget.newTarget(new Texture2D(size, size, Image.Format.RGBA8)));
         sun.setParallelProjection(true);
         view = manager.createPreView("sunlight", sun);
         view.setClearFlags(true, true, false);
@@ -100,7 +104,7 @@ public final class Sunlight implements SceneProcessor {
             n0 = Math.min(n0, n);
             n1 = Math.max(n1, n);
         }
-        float halfL = (l1 - l0) * 0.5f, halfU = (u1 - u0) * 0.5f, dot = Math.max(halfL, halfU) * 2f / SIZE;
+        float halfL = (l1 - l0) * 0.5f, halfU = (u1 - u0) * 0.5f, dot = Math.max(halfL, halfU) * 2f / size;
         // In whole dots, or the edges would crawl as the view moves.
         Vector3f at = new Vector3f(x, y, z);
         float al = (float) Math.floor((at.dot(left) + (l0 + l1) * 0.5f) / dot) * dot, au = (float) Math.floor((at.dot(up) + (u0 + u1) * 0.5f) / dot) * dot, an = at.dot(way);
@@ -109,7 +113,7 @@ public final class Sunlight implements SceneProcessor {
         sun.setFrustum(-far, far, -halfL, halfL, halfU, -halfU);
         sun.update();
         from.set(sun.getViewProjectionMatrix());
-        how.set(dark, 1f / SIZE, Math.max(0.055f, dot * 1.6f), (0.03f + dot * 1.2f) / far);
+        how.set(dark, 1f / size, Math.max(0.055f, dot * 1.6f), (0.03f + dot * 1.2f) / far);
         Crowd.sunlit(depth, from, how);
         ground.setTexture("ShadeMap", depth);
         ground.setMatrix4("ShadeView", from);
@@ -123,6 +127,9 @@ public final class Sunlight implements SceneProcessor {
             view.clearScenes();
             manager.removePreView(view);
             view = null;
+            if (ground.getParam("ShadeMap") != null) {
+                ground.clearParam("ShadeMap");
+            }
         }
     }
 

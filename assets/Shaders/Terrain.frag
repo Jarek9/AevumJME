@@ -44,6 +44,25 @@ varying vec3 standing;
 #import "Shaders/Clouds.glsllib"
 #import "Shaders/Shaded.glsllib"
 
+#ifdef MIRRORS
+uniform sampler2D m_MirrorMap;
+uniform mat4 m_MirrorView;
+uniform float m_Mirror;
+
+// What is seen in the water at a spot of its surface; a: how much there is of it.
+vec4 mirrored(vec3 w) {
+    vec3 at = (m_MirrorView * vec4(w, 1.0)).xyz * 0.5 + 0.5;
+    vec2 edge = min(at.xy, 1.0 - at.xy);
+    if (min(edge.x, edge.y) <= 0.0) {
+        return vec4(0.0);
+    }
+    vec4 c = texture2D(m_MirrorMap, at.xy);
+    // Only what stands higher than the water.
+    float there = step(w.y - 0.02, c.a) * smoothstep(0.0, 0.03, min(edge.x, edge.y));
+    return vec4(c.rgb * min(1.0, 3.0 / max(0.01, max(c.r, max(c.g, c.b)))) * there, there);
+}
+#endif
+
 float hash(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
     p += dot(p, p + 45.32);
@@ -143,6 +162,7 @@ void main() {
     }
     vec3 rgb = c.rgb;
     float water = 1.0 - c.a;
+    vec3 calmRgb = rgb, froth = vec3(0.0);
     if (water > 0.004) {
         // The small waves, two sets of them crossing, livelier in the wind.
         float seen = smoothstep(0.30, 0.70, c.a);
@@ -209,6 +229,7 @@ void main() {
         // Broad sheen on the swell, visible from any height.
         float sheen = smoothstep(0.60, 0.80, swell * 0.6 + ripple * 0.4);
         rgb += vec3(0.06, 0.07, 0.08) * sheen * deep;
+        calmRgb = rgb;
 
         // Rain on open water: rings spreading where drops land, each cell
         // of the surface with its own drop on its own clock.
@@ -263,6 +284,7 @@ void main() {
         float shore = smoothstep(0.55, 0.78, c.a);
         float breathe = 0.5 + 0.5 * sin(t * 1.3 + swell * 9.0);
         rgb = mix(rgb, vec3(0.88, 0.92, 0.94), shore * mix(breathe * 0.35, foamed(0.20 + 0.45 * breathe, lace) * 0.62, close ? 0.8 : 0.0));
+        froth = max(vec3(0.0), rgb - calmRgb);
     }
     if (m_Snow > 0.0) {
         // Winter: snow settles on land in drifts that grow with the season.
@@ -613,6 +635,41 @@ void main() {
     }
     // Many together do not burn a hole in the picture.
     rgb += own * glow / (1.0 + 0.9 * glow.r);
+#ifdef MIRRORS
+    if (water > 0.004) {
+        // Where the line of sight meets the surface: what is drawn here is the bottom.
+        vec3 w = standing + vec3(-0.5145, 0.6860, -0.5145) * (max(0.0, -standing.y) / 0.6860);
+        float frozen = smoothstep(0.0, 0.10, m_Ice * 1.55 - 0.45 - 0.55 * (1.0 - c.a));
+        // The waves pull it about, most of all toward and away from the eye.
+        vec2 pulled = surface.rg * 0.095 + vec2(0.7071) * (surface.r + surface.g) * 0.14;
+        pulled *= 1.0 + 0.8 * m_Wind;
+        // Eight asked of: the sides of a thing are less sharp than its foot, and it is drawn out downwards.
+        vec4 m = vec4(0.0);
+        for (int i = 0; i < 8; i++) {
+            float k = (float(i) - 3.5) / 3.5, side = (mod(float(i), 2.0) - 0.5) * (0.5 + abs(k));
+            m += mirrored(w + vec3(pulled.x, 0.0, pulled.y) * (1.0 + 0.5 * k) + (vec3(0.075, 0.0, 0.075) * k + vec3(0.07, 0.0, -0.07) * side) * (1.0 + m_Wind)) * 0.125;
+        }
+        m.rgb /= max(m.a, 0.001);
+        // Over a shallow bed the bed shows through; and each small wave has its own share of it.
+        float keeps = mix(0.62, 1.0, smoothstep(0.15, 0.60, water)) * (1.0 - 0.7 * clamp(dot(surface.rg, vec2(0.86, 0.51)), 0.0, 1.0));
+        // Not through foam or ice, and hardly on water beaten by rain.
+        float foam = smoothstep(0.22, 0.65, dot(froth, vec3(0.3333)));
+        float much = m.a * keeps * min(1.0, water * 7.0) * m_Mirror * (1.0 - foam) * (1.0 - 0.45 * m_Rain) * (1.0 - 0.85 * frozen);
+        // A little of the water's own colour goes with it.
+        rgb = mix(rgb, m.rgb * vec3(0.80, 0.88, 0.94), much * 0.74);
+        float dark = 1.0 - smoothstep(0.18, 0.55, m_Color.g);
+        if (dark > 0.0) {
+            // A light in the dark: a broken streak of it lies on the water toward the eye.
+            vec3 light = vec3(0.0);
+            for (int i = 0; i < 9; i++) {
+                float k = (float(i) - 3.0) * -0.15;
+                vec4 one = mirrored(w + vec3(pulled.x, 0.0, pulled.y) * 2.2 + vec3(k, 0.0, k) + vec3(0.06, 0.0, -0.06) * (mod(float(i), 2.0) - 0.5));
+                light += max(vec3(0.0), one.rgb - 1.0) * (1.0 - 0.12 * abs(float(i) - 3.0));
+            }
+            rgb += light * dark * vec3(0.75, 0.36, 0.11) * keeps * m_Mirror * (1.0 - frozen) * min(1.0, water * 7.0);
+        }
+    }
+#endif
     rgb = mist(rgb, worldPos, m_Air, m_Mist);
     gl_FragColor = vec4(encode(grade(rgb)), 1.0);
 }

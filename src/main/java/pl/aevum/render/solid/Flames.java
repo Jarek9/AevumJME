@@ -167,6 +167,31 @@ public final class Flames {
     /** What kind of quad it is, told to the shader by a seed below nought; for the last two its fraction is the quad's own number. */
     static final float EMBER = -1f, SPARK = -2f, FLASH = -3f, ASH = -5f, BOLT = -7f;
 
+    /** A glare that goes at once. */
+    void flash(float x, float y, float z, float half, float bright) {
+        if (count < MAX && bright > 0.01f) {
+            count++;
+            square(pos, tex, x + TX * EMBER_LIFT, y + TY * EMBER_LIFT, z + TZ * EMBER_LIFT, half, FLASH - 0.3f, bright);
+        }
+    }
+
+    /** A stretch of lightning over (x, y, z), between two points of the screen's plane; w its half width, b its brightness. */
+    void lightning(float x, float y, float z, float ax, float ay, float bx, float by, float w0, float w1, float b0, float b1) {
+        if (count >= MAX) {
+            return;
+        }
+        count++;
+        float dx = bx - ax, dy = by - ay, len = Math.max(1e-4f, (float) Math.hypot(dx, dy));
+        // Five times the thread itself, for the glow round it.
+        float nx = dy / len * 5f, ny = -dx / len * 5f;
+        for (int c = 0; c < 4; c++) {
+            boolean far = c >= 2, side = c == 1 || c == 2;
+            float w = (side ? 1f : -1f) * (far ? w1 : w0), px = (far ? bx : ax) + nx * w, py = (far ? by : ay) + ny * w;
+            pos.put(x + RX * px + UX * py).put(y + UY * py).put(z + RZ * px + UZ * py);
+            tex.put(side ? 1f : 0f).put(far ? 1f : 0f).put(BOLT).put(far ? b1 : b0);
+        }
+    }
+
     /** A quad facing the camera. */
     static void square(FloatBuffer pos, FloatBuffer tex, float x, float y, float z, float half, float kind, float heat) {
         for (int c = 0; c < 4; c++) {
@@ -267,10 +292,14 @@ public final class Flames {
         uz += bend * dirZ;
         pos.put(bx + rx + ux + dx).put(by + uy + dy).put(bz + rz + uz + dz);
         pos.put(bx - rx + ux + dx).put(by + uy + dy).put(bz - rz + uz + dz);
-        tex.put(0f).put(0f).put(seed).put(heat);
-        tex.put(1f).put(0f).put(seed).put(heat);
-        tex.put(1f).put(1f).put(seed).put(heat);
-        tex.put(0f).put(1f).put(seed).put(heat);
+        // With them goes, in whole numbers, how tall it is and how far it was
+        // moved toward the eye: seen in the water it must stand where it burns.
+        float s = (float) Math.floor(height * 16f) + Math.min(0.999f, seed - (float) Math.floor(seed));
+        float h = (float) Math.floor(Math.max(0f, lift) * 16f) + Math.max(0f, Math.min(0.999f, heat));
+        tex.put(0f).put(0f).put(s).put(h);
+        tex.put(1f).put(0f).put(s).put(h);
+        tex.put(1f).put(1f).put(s).put(h);
+        tex.put(0f).put(1f).put(s).put(h);
     }
 
     public void end(float time) {

@@ -29,6 +29,7 @@ import pl.aevum.audio.Soundscape;
 import pl.aevum.i18n.I18n;
 import pl.aevum.npc.Npc;
 import pl.aevum.render.RenderAppState;
+import pl.aevum.render.solid.Quality;
 import pl.aevum.sim.Achievement;
 import pl.aevum.sim.Building;
 import pl.aevum.sim.Flora;
@@ -96,10 +97,10 @@ public class AevumApp extends SimpleApplication implements ActionListener {
     private int helpOpen = -1;
     private float helpBarLeftX, helpBarRightX, helpBarTopY, helpBarBottomY, helpFlyoutLeftX, helpFlyoutTopY;
     private int brushRadius = 2;
-    private Label brushLabel, brushDesc, radiusLabel, vegLabel, dayLabel, seasonLabel, capLabel, volLabel, goalLabel, limitLabel;
+    private Label brushLabel, brushDesc, radiusLabel, vegLabel, dayLabel, seasonLabel, capLabel, volLabel, gfxLabel, goalLabel, limitLabel;
 
     private double vegMul = 1.0, dayLen = 150, seasonSev = 1.0, animalCap = 1.0;
-    private double volMul = 1.0;   // mnoznik glosnosci (1.0 = domyslna)
+    private double volMul = Math.max(0.0, Math.min(2.5, prefs.getDouble("volume", 1.0)));   // mnoznik glosnosci (1.0 = domyslna), zapamietany
     private int worldSize = 384;   // 256 / 384 / 512 - obowiazuje od nastepnego F8
     private int victoryGoal = 50;  // prog populacyjny zwyciestwa (regulowany)
     private int dayLimit = 0;      // limit dni na zwyciestwo (0 = tryb swobodny, bez zegara)
@@ -806,6 +807,8 @@ public class AevumApp extends SimpleApplication implements ActionListener {
                     volLabel.setText(fmtParam("param.volume", volMul));
                     applyVolume();
                 }));
+        gfxLabel = new Label(graphicsText());
+        sLaws.addChild(paramRow(gfxLabel, src -> stepGraphics(-1), src -> stepGraphics(1)));
 
         Container sWeather = flyoutBox();
         sWeather.addChild(actionButton("weather.clear", src -> setWeather(Simulation.Weather.CLEAR)));
@@ -968,6 +971,24 @@ public class AevumApp extends SimpleApplication implements ActionListener {
 
     private static QuadBackgroundComponent panelBg() {
         return new QuadBackgroundComponent(new ColorRGBA(0.05f, 0.07f, 0.11f, 0.97f));
+    }
+
+    private static String graphicsText() {
+        return I18n.get("param.graphics") + ": "
+                + I18n.get("graphics." + Quality.now().name().toLowerCase(Locale.ROOT));
+    }
+
+    /** Jakosc cieni, odbic i szczegolu bryl; zapamietana miedzy sesjami (Quality). */
+    private void stepGraphics(int by) {
+        Quality was = Quality.now();
+        if (Quality.step(by) == was) {
+            return;
+        }
+        gfxLabel.setText(graphicsText());
+        RenderAppState r = stateManager.getState(RenderAppState.class);
+        if (r != null) {
+            r.applyQuality();
+        }
     }
 
     private Container paramRow(Label valueLabel, Command<Button> dec, Command<Button> inc) {
@@ -1508,6 +1529,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             Soundscape ss = sas.getSoundscape();
             if (ss != null) {
                 ss.setTitleMode(true);   // muzyka tytulowa zamiast ambientu
+                ss.setVolume(0.20 * volMul);   // glosnosc z poprzedniej sesji
             }
         }
         RenderAppState r = stateManager.getState(RenderAppState.class);
@@ -2621,6 +2643,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         Soundscape ss = stateManager.getState(SimulationAppState.class).getSoundscape();
         if (ss != null) {
             ss.setVolume(0.20 * volMul);
+            prefs.putDouble("volume", volMul);
         }
     }
 

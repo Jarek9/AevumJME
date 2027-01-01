@@ -4,8 +4,11 @@ import com.jme3.math.ColorRGBA;
 import com.jme3.math.Quaternion;
 import com.jme3.math.Vector3f;
 import com.jme3.scene.Mesh;
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
+import pl.aevum.audio.Sfx;
 import pl.aevum.npc.Npc;
 import pl.aevum.render.solid.bake.Animals;
 import pl.aevum.render.solid.bake.Figure;
@@ -32,13 +35,15 @@ final class Folk {
 
     /** What is remembered of one from picture to picture. */
     private static final class Gone {
-        float x, z, way, ticks, idle, speed;
+        float x, z, way, ticks, idle, speed, step;
         int at = -1;
         long seen;
     }
 
     private final Map<Object, Gone> all = new IdentityHashMap<>();
     private final Flipbook book = new Flipbook();
+    /** What was seen to make a sound since the last picture: {cue, x, z, how loud}. */
+    final List<float[]> heard = new ArrayList<>();
     private final Crowd crowd;
     private final SolidWorld.Land land;
     private int level = Bodies.MID, made;
@@ -56,6 +61,7 @@ final class Folk {
         level = unit > 20f * (level == Bodies.NEAR ? 0.92f : 1f) ? Bodies.NEAR : unit > 7.5f * (level <= Bodies.MID ? 0.92f : 1f) ? Bodies.MID : unit > 2.6f * (level <= Bodies.FAR ? 0.92f : 1f) ? Bodies.FAR : Bodies.TINY;
         this.seconds = seconds;
         picture++;
+        heard.clear();
         made = 0;
         book.collect();
         if (picture % 600 == 0) {
@@ -81,6 +87,7 @@ final class Folk {
         far = far > 3f ? 0f : far;
         g.speed += ((seconds > 0f ? far / Math.max(seconds, 1e-3f) : 0f) - g.speed) * Math.min(1f, seconds * 9f);
         g.ticks += far;
+        g.step = far;
         g.idle += seconds;
         g.x = x;
         g.z = z;
@@ -218,9 +225,50 @@ final class Folk {
             }
         }
         int f = moment(anim, moves ? g.ticks * STRIDE / (float) body.scale : g.idle * pace, g);
+        if (seconds > 0f) {
+            sounds(n, g, x, z, moves, anim, item, pace, own);
+        }
         float y = land.heightAt(x, z);
         Mesh m = mesh(Bodies.PEOPLE + body.ordinal() * 16 + item.ordinal(), anim.ordinal(), f, anim.frames, level);
         stand(m, x, y, z, g.way, MAN, false, cloth, 1f);
+    }
+
+    /** Ticks of one stroke of work, and those at which a tool lands, a scythe has swept, a foot comes down. */
+    private static final float STROKE = 8f, LANDS = 4.96f, SWEPT = 3.1f, FOOT = 4f;
+
+    /** A tool is heard as it lands, and a foot as it comes down. */
+    private void sounds(Npc n, Gone g, float x, float z, boolean moves, Figure.Anim anim, Figure.Item item, float pace, long own) {
+        if (moves) {
+            float now = g.ticks * STRIDE;
+            if (passed(now - g.step * STRIDE, now, 0f, FOOT)) {
+                hear(Sfx.Cue.STEP, x, z, n.adult() ? 1f : 0.6f);
+            }
+            return;
+        }
+        if (!n.atWork || anim != Figure.Anim.WORK && anim != Figure.Anim.ATTACK && anim != Figure.Anim.ATTACK2 && anim != Figure.Anim.SCATTER) {
+            return;
+        }
+        Sfx.Cue cue = switch (item) {
+            case AXE -> Sfx.Cue.CHOP;
+            case HOE -> Sfx.Cue.HOE;
+            case SCYTHE -> Sfx.Cue.MOW;
+            case BOW -> Sfx.Cue.SHOT;
+            case HAMMER -> n.task == Npc.Task.GATHER_MINERAL ? Sfx.Cue.ANVIL : (own >> 4 & 1) == 0 ? Sfx.Cue.HAMMER : Sfx.Cue.ADZE;
+            case SWORD, SPEAR -> anim == Figure.Anim.ATTACK ? Sfx.Cue.CLASH : Sfx.Cue.SHIELD;
+            default -> anim == Figure.Anim.SCATTER ? Sfx.Cue.SPLASH : Sfx.Cue.PUNCH;
+        };
+        float now = g.idle * pace;
+        if (passed(now - seconds * pace, now, cue == Sfx.Cue.MOW ? SWEPT : LANDS, STROKE)) {
+            hear(cue, x, z, 1f);
+        }
+    }
+
+    private void hear(Sfx.Cue cue, float x, float z, float loud) {
+        heard.add(new float[]{cue.ordinal(), x, z, loud});
+    }
+
+    private static boolean passed(float before, float now, float at, float every) {
+        return now > before && Math.floor((before - at) / every) != Math.floor((now - at) / every);
     }
 
     private static final int[] HOMESPUN = {0x8C6E4C, 0xB8A888, 0x6E7450, 0x8A8478, 0xA4785A, 0x5E6878, 0xC4B48C, 0x7A5C54};
@@ -303,6 +351,9 @@ final class Folk {
         boolean runs = g.speed > (a.species == Species.SHEEP ? 1.4f : 2.1f);
         Animals.Anim anim = moves ? runs ? Animals.Anim.RUN : Animals.Anim.WALK
                 : a.species == Species.WOLF ? Animals.Anim.IDLE : ((int) (g.idle / 9f) + (own & 3)) % 4 == 0 ? Animals.Anim.IDLE : Animals.Anim.GRAZE;
+        if (runs && seconds > 0f && a.species != Species.WOLF && passed((g.ticks - g.step) * 3.4f, g.ticks * 3.4f, 0f, STROKE)) {
+            hear(Sfx.Cue.HOOVES, x, z, a.species == Species.DEER ? 1f : 0.6f);
+        }
         beast(kind, anim, moves ? g.ticks * (runs ? 3.4f : TROT) : g.idle * 2.4f, x, z, g.way, size, null);
     }
 

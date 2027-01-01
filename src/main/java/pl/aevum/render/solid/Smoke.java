@@ -175,6 +175,13 @@ public final class Smoke {
      */
     private static final float WIDER = 1.1f, HEARTH = 0.78f;
 
+    /** One puff by itself. @param grey as in {@link #column} */
+    void wisp(float x, float y, float z, float rad, float seed, float age, float grey, float opacity) {
+        if (puffs < MAX_PUFFS && opacity > 0.01f) {
+            puff(x, y, z, rad, seed, age, linear(grey), 0f, opacity);
+        }
+    }
+
     private void puff(float x, float y, float z, float rad, float seed, float age,
                       float grey, float fire, float alpha) {
         puffs++;

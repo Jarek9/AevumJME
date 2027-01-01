@@ -96,6 +96,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
     private final Merger overlay = new Merger();
 
     private final Vector3f focus = new Vector3f(192, 0, 192);
+    private Hearing hearing;
     private float viewSize = 70f;
     private static final float ZOOM_MIN = 8f;   // najblizsze zblizenie (mniejsza wartosc = blizej)
     private boolean panUp, panDown, panLeft, panRight;
@@ -212,6 +213,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             }
         });
         solid.lay(world, height);
+        hearing = new Hearing(app.getStateManager().getState(SimulationAppState.class).getSoundscape(), this::heightAt);
 
         entityShadowGeom = newGeom("entityShadows", shadowMat, RenderQueue.Bucket.Transparent);
         overlayGeom = newGeom("overlay", spriteMat, RenderQueue.Bucket.Opaque);
@@ -1840,6 +1842,9 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                         0f,
                         fxRng.nextInt(6),
                         fxRng.nextFloat() * 6.283f});
+                    if (hearing != null) {
+                        hearing.rocket(fwX, fwZ);
+                    }
                 }
             }
             for (int i = fireworks.size() - 1; i >= 0; i--) {
@@ -2044,9 +2049,8 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         overlay.reset();
         beginSolid(tpf);
 
-        // Klatki animacji (0,1,2): zmiana co 200 ms (150 ms dla ptakow); wspolne dla calej sceny
+        // Klatki animacji (0,1,2): zmiana co 200 ms; wspolne dla calej sceny
         int animFrame = (int) (System.currentTimeMillis() / 200) % 3;
-        int birdFrame = (int) (System.currentTimeMillis() / 150) % 3;
 
         // centra ZYWYCH osad (budynek poza ich zasiegiem = ruina: bez swiatel, dymu, animacji)
         java.util.List<float[]> aliveHomes = new java.util.ArrayList<>();
@@ -2092,28 +2096,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             movers.add(sprites.spark(1), fx, fgy + 3.1f + 0.15f * pulse, fz, 0.55f, false);
         }
 
-        // OPAD: smugi deszczu / platki sniegu w kadrze; gestosc plynie za rainAmt/blizAmt
-        float precip = Math.max(rainAmt, blizAmt);
-        if (precip > 0.03f) {
-            boolean snow = blizAmt >= rainAmt;
-            int drops = Math.max(40, (int) (420 * precip * Math.min(1f, viewSize / 70f)));   // gestosc stala przy kazdym zoomie
-            float t = (System.currentTimeMillis() % 1000000L) / 1000f;
-            float span = viewSize * 1.1f;
-            float fallH = 13f;
-            float speed = snow ? 2.1f : 11f;
-            for (int i = 0; i < drops; i++) {
-                float wx = focus.x + (hash01(i, 1.7f) * 2f - 1f) * span;
-                float wz = focus.z + (hash01(i, 9.2f) * 2f - 1f) * span;
-                if (snow) {
-                    wx += (float) Math.sin(t * 1.3 + i) * 0.9f;   // platki dryfuja na boki
-                }
-                float yy = fallH - ((t * speed + hash01(i, 4.4f) * fallH) % fallH);
-                float ground = heightAt(wx, wz);
-                movers.add(snow ? sprites.snowflake() : sprites.raindrop(),
-                        wx, ground + 0.4f + yy, wz, snow ? 0.85f : 1f, false);
-            }
-        }
-
         // STADA PTAKOW: klucze w formacji V suna przez niebo; gesciej o swicie i zmierzchu,
         // znikaja w zamiec. Bezstanowo - kazde stado to funkcja czasu i swojego indeksu.
         float flockDim = (1f - blizAmt) * (0.35f + 0.65f * nightAmt * (1f - nightAmt) * 4f)
@@ -2136,14 +2118,13 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 }
                 float alt = 16f + hash01(fl, 2.6f) * 8f;
                 int birds = 5 + (int) (hash01(fl, 9.3f) * 4f);
-                int wing = (int) (System.currentTimeMillis() / 130 + fl) % 3;
                 for (int k = 0; k < birds; k++) {
                     int rank = (k + 1) / 2;                          // formacja V
                     float side = (k % 2 == 0 ? 1f : -1f);
                     float bx = cx - dir * rank * 1.3f;               // V otwarte DO TYLU lotu
                     float bz = cz + side * rank * 1.3f;
                     float gy = heightAt(bx, bz);
-                    movers.add(sprites.bird(wing), bx, gy + alt, bz, 0.8f, dir < 0);
+                    solid.bird(bx, gy + alt, bz, dir > 0 ? 0 : Math.PI, lt * (2.1f + 0.3f * hash01(fl, k)) + k * 0.37f, 1.25f);
                 }
             }
         }
@@ -2252,14 +2233,14 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             float lt = (System.currentTimeMillis() % 1000000L) / 1000f;
             float lspan = viewSize * 1.1f;
             float fallH = 12f;
-            int leaves = Math.max(8, (int) (40 * Math.min(1f, viewSize / 70f)));
+            int leaves = Math.max(50, (int) (150 * Math.min(1f, viewSize / 70f)));
             for (int i = 0; i < leaves; i++) {
                 float baseX = focus.x + (hash01(i, 2.9f) * 2f - 1f) * lspan;
                 float wz = focus.z + (hash01(i, 7.4f) * 2f - 1f) * lspan;
                 float wx = baseX + (float) Math.sin(lt * 1.1f + i * 1.3f) * 1.6f;   // wirowanie w locie
                 float yy = fallH - ((lt * 1.6f + hash01(i, 5.2f) * fallH) % fallH);  // powolne opadanie
                 float ground = heightAt(wx, wz);
-                movers.add(sprites.leaf(i % 3), wx, ground + 0.4f + yy, wz, 0.9f * leafDim, (i % 2 == 0));
+                solid.leaf(wx, ground + 0.1f + yy, wz, lt * (1.6f + hash01(i, 3.3f)) + i, i);
             }
         }
 
@@ -2270,9 +2251,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 * ((flSeason == 0 || flSeason == 1) ? 1f : 0f);
         if (detail && flutterDim > 0.2f) {                           // motyle
             float bt = (System.currentTimeMillis() % 1000000L) / 1000f;
-            // trzy palety skrzydel: bialo-zolta, pomaranczowa, blekitna
-            float[][] wingCols = {{1f, 0.95f, 0.5f}, {1f, 0.6f, 0.25f}, {0.55f, 0.7f, 1f}};
-            int nButter = Math.max(7, (gw * gh) / 4500);      // gestosc wg rozmiaru swiata
+            int nButter = Math.max(14, (gw * gh) / 1500);      // gestosc wg rozmiaru swiata
             for (int i = 0; i < nButter; i++) {
                 float sp = 0.8f + hash01(i, 2.7f) * 1.0f;
                 float wx = hash01(i, 5.3f) * gw // baza w SWIECIE
@@ -2286,18 +2265,10 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 if (!world.inBounds(tx, tz) || world.isWater(tx, tz)) {
                     continue;
                 }
-                float flap = Math.abs((float) Math.sin(bt * 9.0f * sp + i));     // szybki trzepot skrzydel
-                float by = heightAt(wx, wz) + 0.9f + 0.5f * (float) Math.sin(bt * 0.8f + i * 1.5f);
-                float[] col = wingCols[i % 3];
-
-                // dwa skrzydla: rozchylaja sie i schodza wg trzepotu
-                float spread = 0.12f + 0.16f * flap;
-                moverShadows.addGlowDisc(wx - spread, by, wz, 0.16f, col[0], col[1], col[2], 0.55f * flutterDim);
-                moverShadows.addGlowDisc(wx + spread, by, wz, 0.16f, col[0], col[1], col[2], 0.55f * flutterDim);
-
-                // ZMIANA 2: Mała elipsa (ciało) między skrzydłami
-                // Rysowana na wierzchu, z mniejszym promieniem i przyciemnionym kolorem (x0.3)
-                moverShadows.addGlowDisc(wx, by, wz, 0.1f, col[0] * 0.3f, col[1] * 0.3f, col[2] * 0.3f, 0.6f * flutterDim);
+                float by = heightAt(wx, wz) + 0.7f + 0.45f * (float) Math.sin(bt * 0.8f + i * 1.5f);
+                // glowa w strone lotu: pochodna meandru
+                double dx = Math.cos(bt * 0.5f * sp + i * 1.7f) * 0.5, dz = -Math.sin(bt * 0.42f * sp + i * 2.3f) * 0.42;
+                solid.butterfly(wx, by, wz, Math.atan2(dz, dx), bt * 4.5f * sp + i, i);
             }
         }
 
@@ -2462,54 +2433,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
 
         // METEOR: spadajaca kula ognista i eksplozja - widoczny O KAZDEJ PORZE DOBY
         if (meteorLeft > 0f) {
-            float t = 1f - (meteorLeft / 2.5f); // 0.0 do 1.0 (postęp uderzenia)
-            float groundY = heightAt(meteorX, meteorZ);
-
-            if (t < 0.25f) {
-                // Faza lotu: spada z wysoka
-                float fallProg = t / 0.25f;
-                float meteorY = 24f * (1f - fallProg); // Startuje z wysokości 24
-                // Ognista kula
-                moverShadows.addGlowDisc(meteorX, groundY + meteorY, meteorZ, 1.8f, 1f, 0.4f, 0.1f, 0.9f);
-                // Smuga dymu i ognia
-                for (int i = 0; i < 6; i++) {
-                    float trailY = groundY + meteorY + i * 1.5f;
-                    float trailAlpha = 0.5f * (1f - i / 6f);
-                    moverShadows.addGlowDisc(meteorX, trailY, meteorZ, 1.4f - i * 0.1f, 0.8f, 0.3f, 0.1f, trailAlpha);
-                }
-            } else {
-                // Faza eksplozji
-                float explProg = (t - 0.25f) / 0.75f;
-                float radius = (meteorR) * explProg * 1.5f; // UŻYWAMY meteorR Zamiast brushRadius + 4f
-
-                // Fala uderzeniowa (pomarańczowo-żółta)
-                moverShadows.addGlowDisc(meteorX, groundY + 0.1f, meteorZ, radius, 1f, 0.6f * (1f - explProg), 0.2f * (1f - explProg), 0.8f * (1f - explProg));
-                // Centralny krater (biało-żółty blask)
-                moverShadows.addGlowDisc(meteorX, groundY + 0.1f, meteorZ, radius * 0.4f, 1f, 0.9f * (1f - explProg), 0.8f * (1f - explProg), 0.9f * (1f - explProg));
-
-                // Iskry lecące na boki
-                int sparks = 15;
-                for (int i = 0; i < sparks; i++) {
-                    double ang = (i / (double) sparks) * Math.PI * 2;
-                    float dist = radius * 0.8f;
-                    float sx = meteorX + (float) Math.cos(ang) * dist;
-                    float sz = meteorZ + (float) Math.sin(ang) * dist;
-                    float sy = groundY + 1f - explProg * 1.5f;
-                    if (explProg < 0.8f) {
-                        movers.add(sprites.spark(i % 2), sx, sy, sz, 0.6f * (1f - explProg), false);
-                    }
-                }
-
-                // Dym po uderzeniu
-                for (int i = 0; i < 5; i++) {
-                    double ang = hash01(i, 2.1f) * 6.283f;
-                    float dist = radius * 0.3f * hash01(i, 4.2f);
-                    float sx = meteorX + (float) Math.cos(ang) * dist;
-                    float sz = meteorZ + (float) Math.sin(ang) * dist;
-                    float rise = ((explProg * 0.5f) + hash01(i, 7.7f)) % 1f;
-                    movers.add(sprites.smoke((int) (rise * 3.99f)), sx, groundY + rise * 5f, sz, 0.6f + rise * 1.2f, false);
-                }
-            }
+            solid.star(meteorX, meteorZ, meteorR, 1f - meteorLeft / 2.5f);   // do 0.25 spada, potem wybuch
         }
         for (Npc n : sim.getNpcs()) {
             if (n.dead || !inView((float) n.x, (float) n.y, 2f)) {
@@ -2557,9 +2481,8 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             if (!beeSeason || !inView((float) be.x, (float) be.y, 1f)) {
                 continue;
             }
-            int dir8 = (int) Math.round(be.heading / (Math.PI / 4.0)) & 7;   // heading -> 8 rumbow
             float gy = heightAt((float) be.x, (float) be.y);
-            movers.add(sprites.bee(animFrame, dir8), (float) be.x, gy + 0.4f, (float) be.y, 0.45f, false);
+            solid.bee((float) be.x, gy + 0.45f, (float) be.y, be.heading);
         }
 
         boolean birdSeason = sim.seasonalWarmth() > 0.32;   // zima: stada odlecialy
@@ -2567,9 +2490,14 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             if (!birdSeason || !inView((float) bd.x, (float) bd.y, 4f)) {
                 continue;
             }
-            boolean mir = (Math.sin(bd.heading) - Math.cos(bd.heading)) < 0;   // ta sama formula co fauna
             float gy = heightAt((float) bd.x, (float) bd.y);
-            movers.add(sprites.bird(birdFrame), (float) bd.x, gy + (bd.perched ? 1.2f : 4.0f), (float) bd.y, 1f, mir);
+            if (bd.perched) {
+                solid.perched((float) bd.x, gy + 1.2f, (float) bd.y, bd.heading, 0.8f);
+            } else {
+                float own = (System.identityHashCode(bd) & 255) / 255f;
+                solid.bird((float) bd.x, gy + 3.6f + own * 1.4f, (float) bd.y, bd.heading,
+                        (System.currentTimeMillis() % 1000000L) / 1000f * (3.1f + own) + own * 20f, 0.9f);
+            }
         }
 
         // ALARM ATAKU: czerwony pulsujacy dysk + wykrzyknik-iskra nad zaatakowana osada
@@ -2586,21 +2514,9 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             movers.add(sprites.spark(0), al[0], g2 + 4.2f + pulse * 0.4f, al[1], 0.7f * fade, false);
         }
 
-        // PIORUN: pionowy slup rozjarzonego swiatla w punkcie uderzenia (krotki, intensywny)
+        // PIORUN: rozgaleziona blyskawica z rozblyskiem u stop
         if (boltLeft > 0f) {
-            float fl = boltLeft / 0.6f;
-            float g0 = heightAt(boltX, boltZ);
-            for (int h = 0; h < 12; h++) {
-                float hy = h / 11f;
-                float jitter = (float) Math.sin(h * 2.3 + System.nanoTime() * 1e-8) * 0.3f;   // zygzak
-                moverShadows.addGlowDisc(boltX + jitter, g0 + hy * 16f, boltZ,
-                        0.5f * (1f - hy * 0.4f), 0.9f, 0.95f, 1f, 0.8f * fl);
-            }
-            for (int i = 0; i < 6; i++) {   // iskry rozpryskujace u podstawy
-                float ang = hash01(i, 4.1f) * 6.283f;
-                movers.add(sprites.spark(1), boltX + (float) Math.cos(ang) * 1.2f * (1f - fl),
-                        g0 + 0.3f, boltZ + (float) Math.sin(ang) * 1.2f * (1f - fl), 0.6f * fl, false);
-            }
+            solid.bolt(boltX, boltZ, Math.min(1f, boltLeft / 0.6f));
         }
 
         // ROK OBFITOSCI: cieply zloty deszcz iskier-klosow nad kazda osada (swiatowe swieto)
@@ -2732,45 +2648,12 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
 
         // POZAR (pedzel Boga): plomienie i dym w promieniu, gasnace przez ~3.5 s
         if (fireLeft > 0f) {
-            float et = (System.currentTimeMillis() % 1000000L) / 1000f;
-            float intensity = Math.min(1f, fireLeft / 3.5f);
-            int flames = Math.min(300, (int) (fireR * fireR * 1.2f));
-            for (int i = 0; i < flames; i++) {
-                float ang = hash01(i, 2.2f) * 6.283f;
-                float rr = hash01(i, 5.1f) * fireR;
-                float fx2 = fireX + (float) Math.cos(ang) * rr;
-                float fz2 = fireZ + (float) Math.sin(ang) * rr;
-                float g2 = heightAt(fx2, fz2);
-                float rise = ((et * 1.4f + hash01(i, 7.7f)) % 1f);
-                if (rise < 0.55f) {   // jezyk ognia
-                    moverShadows.addGlowDisc(fx2, g2 + 0.05f + rise * 1.5f, fz2,
-                            0.5f * (1f - rise), 1f, 0.5f + 0.3f * rise, 0.12f, 0.55f * intensity);
-                } else {              // dym u gory
-                    movers.add(sprites.smoke((int) ((rise - 0.55f) / 0.45f * 3.99f)),
-                            fx2, g2 + 1.2f + rise * 3f, fz2, 0.6f + rise, false);
-                }
-            }
+            solid.blaze(fireX, fireZ, fireR, Math.min(1f, fireLeft / 2.2f));
         }
 
         // ZALOBA: powolne slupy dymu i opadajacy zarzacy popiol nad upadla osada
         if (mournLeft > 0f) {
-            float mt = (System.currentTimeMillis() % 1000000L) / 1000f;
-            float baseY = heightAt(mournX, mournZ);
-            for (int i = 0; i < 5; i++) {
-                float bx = mournX - 3f + hash01(i, 2.1f) * 6f;
-                float bz = mournZ - 3f + hash01(i, 7.3f) * 6f;
-                float col = ((mt * 0.5f + hash01(i, 3.3f)) % 1f);   // wznoszenie 0..1
-                int sf = (int) (col * 3.99f);
-                float sx = bx + (float) Math.sin(mt * 0.6 + i) * 0.6f;
-                movers.add(sprites.smoke(Math.min(3, sf)),
-                        sx, baseY + 0.5f + col * 6.5f, bz, 0.7f + col * 1.4f, false);
-            }
-            for (int i = 0; i < 8; i++) {
-                float ac = ((mt * 0.7f + hash01(i, 5.5f)) % 1f);    // opadanie 1..0
-                float ax = mournX - 3f + hash01(i, 8.8f) * 6f + (float) Math.sin(mt + i) * 0.5f;
-                float az = mournZ - 3f + hash01(i, 1.4f) * 6f;
-                movers.add(sprites.ash(), ax, baseY + 0.4f + (1f - ac) * 4f, az, 0.8f, false);
-            }
+            solid.mourning(mournX, mournZ, Math.min(1f, mournLeft / 5f));
         }
 
         // fajerwerki: rakieta w gore, potem kula iskier opadajacych grawitacyjnie + blysk luny na ziemi
@@ -2810,8 +2693,9 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             float t = j[2] / FISH_JUMP_LIFE;
             float baseY = heightAt(j[0], j[1]) + 0.02f;
             float arc = (float) Math.sin(Math.PI * t) * 1.3f;
-            int fr = t < 0.33f ? 0 : (t < 0.66f ? 1 : 2);
-            movers.add(sprites.fish(fr), j[0], baseY + 0.12f + arc, j[1], 0.9f, j[3] < 0);
+            // dziob idzie za lukiem: w gore przy wyjsciu, w dol przy wpadaniu
+            solid.fish(j[0] + j[3] * (t - 0.5f) * 0.7f, baseY + 0.02f + arc * 0.75f, j[1] - j[3] * (t - 0.5f) * 0.7f,
+                    j[3] > 0 ? -Math.PI / 4 : 3 * Math.PI / 4, 1.15f * (float) Math.cos(Math.PI * t));
             if (t < 0.18f || t > 0.80f) {
                 float k = t < 0.18f ? (1f - t / 0.18f) : ((t - 0.80f) / 0.20f);
                 moverShadows.addGlowDisc(j[0], baseY + 0.03f, j[1],
@@ -2855,38 +2739,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
 
         // TORNADO: Gęsta, wirująca kolumna zniszczenia z latającym gruzem
         if (sim.tornadoActive) {
-            float tx = sim.tornadoX, tz = sim.tornadoZ;
-            float gy = heightAt(tx, tz);
-            float t = (System.currentTimeMillis() % 1000000L) / 1000f;
-
-            // Rysowanie leja (kompilowanego z ułożonych na sobie dysków)
-            int segments = 18;
-            for (int i = 0; i < segments; i++) {
-                float h = i / (float) (segments - 1);
-                float y = gy + h * 16.0f; // wysokość do 16 jednostek
-                float radius = 0.8f + h * 3.0f; // rozszerza się ku górze
-                float swirl = t * 6.0f + i * 0.4f; // prędkość wirowania
-
-                // Przesunięcie dla efektu spirali
-                float ox = (float) Math.cos(swirl) * radius * 0.3f;
-                float oz = (float) Math.sin(swirl) * radius * 0.3f;
-
-                float alpha = 0.85f - h * 0.4f;
-                // Ciemnoszare chmury wiru
-                moverShadows.addGlowDisc(tx + ox, y, tz + oz, radius, 0.35f, 0.35f, 0.4f, alpha);
-                // Jasniejszy rdzeń
-                moverShadows.addGlowDisc(tx + ox, y, tz + oz, radius * 0.5f, 0.5f, 0.5f, 0.55f, alpha * 0.8f);
-            }
-
-            // Latające szczątki (używamy sprite'a popiołu "ash" jako latającego gruzu)
-            for (int i = 0; i < 12; i++) {
-                double ang = t * 4.0 + i * 0.523; // ok. 30 stopni odstępu
-                float r = 1.5f + (i % 4);
-                float dx = (float) Math.cos(ang) * r;
-                float dz = (float) Math.sin(ang) * r;
-                float dy = ((t * 2.0f + i) % 5.0f); // Fale lecące w górę
-                movers.add(sprites.ash(), tx + dx, gy + dy, tz + dz, 0.7f, false);
-            }
+            solid.whirlwind(sim.tornadoX, sim.tornadoZ);
         }
 
         // MODLITWA: blady slup swiatla wznosi sie znad osady, jasniejszy im goretsza prosba;
@@ -2916,6 +2769,9 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
 
         overlay.apply(overlayGeom);
         solid.end();
+        if (hearing != null) {
+            hearing.update(Math.min(tpf, 0.1f), sim, world, solid, sky, (float) app.getCamera().getWidth() / app.getCamera().getHeight(), sky.lived == 0f);
+        }
     }
 
     /**
@@ -3338,6 +3194,13 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             ib.updateData(fi);
             m.updateCounts();
             m.updateBound();
+        }
+    }
+
+    /** Cienie i odbicia wedlug ustawienia Quality. */
+    public void applyQuality() {
+        if (solid != null) {
+            solid.passes();
         }
     }
 

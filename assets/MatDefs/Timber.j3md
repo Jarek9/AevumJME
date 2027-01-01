@@ -26,6 +26,8 @@ MaterialDef AowTimber {
         Float Wind : 0.3
         Vector2 Gusts
         Float Across : 0.0
+        // Always so; only the Mirror technique asks.
+        Boolean Mirrored : true
     }
 
     Technique {
@@ -57,6 +59,28 @@ MaterialDef AowTimber {
 
         Defines {
             SWAY : Sway
+        }
+
+        RenderState {
+            FaceCull Off
+            DepthTest On
+            DepthWrite On
+            Blend Off
+        }
+    }
+
+    // Seen in the water; see render.solid.Reflections.
+    Technique Mirror {
+        VertexShader GLSL150 : Shaders/Timber.vert
+        FragmentShader GLSL150 : Shaders/Timber.frag
+
+        WorldParameters {
+            ViewProjectionMatrix
+        }
+
+        Defines {
+            SWAY : Sway
+            MIRROR : Mirrored
         }
 
         RenderState {

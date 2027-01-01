@@ -70,10 +70,15 @@ public final class SolidWorld {
     };
     private final Land land;
     private final Ground ground;
-    private final Sunlight sun;
+    private final SimpleApplication app;
+    private final Precipitation falling;
+    private Sunlight sun;
+    private Reflections mirror;
     private final Crowd still, swaying, alive;
     private final Village village = new Village();
     private final Folk folk;
+    private final Aloft aloft;
+    private final Wonders wonders;
     private final Smoke smoke;
     private final Flames flames;
     private final Wind wind;
@@ -91,6 +96,7 @@ public final class SolidWorld {
     }
 
     public SolidWorld(SimpleApplication app, Land land) {
+        this.app = app;
         this.land = land;
         ground = new Ground(app.getAssetManager());
         node.attachChild(ground.geometry());
@@ -98,8 +104,10 @@ public final class SolidWorld {
         swaying = new Crowd(node, Crowd.timber(app.getAssetManager(), true));
         alive = new Crowd(node, Crowd.timber(app.getAssetManager(), false));
         folk = new Folk(alive, land);
+        aloft = new Aloft(alive);
         smoke = new Smoke(app.getAssetManager());
         flames = new Flames(app.getAssetManager());
+        wonders = new Wonders(flames, smoke, still, (x, y, z, reach, strong) -> light(x, y, z, reach, strong * (0.35f + 0.65f * sky.night)));
         smoke.geometry().setCullHint(com.jme3.scene.Spatial.CullHint.Never);
         node.attachChild(smoke.geometry());
         node.attachChild(flames.geometry());
@@ -107,9 +115,34 @@ public final class SolidWorld {
         for (int i = 0; i < fires.length; i++) {
             fires[i] = new Vector4f();
         }
-        dots = view -> app.getCamera().getHeight() / (2f * view);
+        dots = view -> app.getCamera().getHeight() / (2f * view) * Quality.now().detail;
         app.getRootNode().attachChild(node);
-        sun = new Sunlight(app.getRenderManager(), node, ground.material());
+        falling = new Precipitation(app.getAssetManager());
+        node.attachChild(falling.node());
+        passes();
+    }
+
+    /** What looks at the land once more before the picture is drawn, as fine as is asked for. */
+    public void passes() {
+        stopPasses();
+        Quality q = Quality.now();
+        if (q.shadows > 0) {
+            sun = new Sunlight(app.getRenderManager(), node, ground.material(), q.shadows);
+        }
+        if (q.mirror > 0) {
+            mirror = new Reflections(app.getRenderManager(), node, ground, q.mirror);
+        }
+    }
+
+    private void stopPasses() {
+        if (sun != null) {
+            sun.stop();
+            sun = null;
+        }
+        if (mirror != null) {
+            mirror.stop();
+            mirror = null;
+        }
     }
 
     /** Starts drawing what takes longest, in the background. */
@@ -129,8 +162,22 @@ public final class SolidWorld {
     }
 
     public void stop() {
-        sun.stop();
+        stopPasses();
         node.removeFromParent();
+    }
+
+    /** What was seen to make a sound in the last picture: {cue, x, z, how loud}. */
+    public List<float[]> heard() {
+        return folk.heard;
+    }
+
+    public Wind wind() {
+        return wind;
+    }
+
+    /** How much water stands about after the rain, 0..1. */
+    public float puddles() {
+        return puddle;
     }
 
     /** For tests: shown, draws and triangles of what stands, what sways and what lives. */
@@ -148,7 +195,7 @@ public final class SolidWorld {
         wind.update(sky.seconds, want);
         // The ground soaks fast and dries slowly.
         wet += (sky.rain - wet) * Math.min(1f, sky.seconds * (sky.rain > wet ? 0.35f : 0.06f));
-        puddle += (sky.rain - puddle) * Math.min(1f, sky.seconds * (sky.rain > puddle ? 0.10f : 0.03f));
+        puddle += (sky.rain - puddle) * Math.min(1f, sky.seconds * (sky.rain > puddle ? 0.10f : 0.05f));
         // Not quite the whole way to linear: a night is to be seen in.
         tint.set((float) Math.pow(sky.light.r, 1.85), (float) Math.pow(sky.light.g, 1.85), (float) Math.pow(sky.light.b, 1.85), 1f);
         float clouds = 0.30f * (1f - sky.rain) * (1f - sky.blizzard) * (1f - 0.7f * sky.drought) * (1f - 0.8f * sky.night);
@@ -181,7 +228,13 @@ public final class SolidWorld {
             cz = sky.z - h * 0.75f;
         }
         float screen = dots.of(sky.view);
-        sun.update(falls(sky), cx, h, cz, sky.view * aspect, sky.view, sky.view < 190f);
+        if (sun != null) {
+            sun.update(falls(sky), cx, h, cz, sky.view * aspect, sky.view, sky.view < 190f);
+        }
+        if (mirror != null) {
+            mirror.update(app.getCamera(), cx, h, cz, sky.view * aspect, sky.view, true);
+        }
+        falling.update(Math.max(sky.rain, sky.blizzard), sky.blizzard > sky.rain, sky.light, time, cx, h, cz, sky.view, wind);
         still.begin();
         swaying.begin();
         alive.begin();
@@ -268,6 +321,13 @@ public final class SolidWorld {
         return meshes.computeIfAbsent(kind * 4 + level, k -> Woods.make(kind, level).mesh());
     }
 
+    /** Firs keep together, and on the heights there is little else. */
+    public boolean conifer(Tree t) {
+        float x = t.x + 0.5f, z = t.y + 0.5f;
+        float grove = Ground.noise(x * 0.055f + 11f, z * 0.055f) * 0.75f + Ground.noise(x * 0.16f, z * 0.16f + 7f) * 0.25f;
+        return grove + (own(t.shapeSeed, 1) - 0.5f) * 0.28f + land.heightAt(x, z) * 0.035f > 0.66f;
+    }
+
     public void trees(List<Tree> trees) {
         for (Tree t : trees) {
             float x = t.x + 0.5f, z = t.y + 0.5f;
@@ -275,9 +335,7 @@ public final class SolidWorld {
                 continue;
             }
             float a = own(t.shapeSeed, 1), b = own(t.shapeSeed, 2), c = own(t.shapeSeed, 3), y = land.heightAt(x, z);
-            // Firs keep together, and on the heights there is little else.
-            float grove = Ground.noise(x * 0.055f + 11f, z * 0.055f) * 0.75f + Ground.noise(x * 0.16f, z * 0.16f + 7f) * 0.25f;
-            boolean fir = grove + (a - 0.5f) * 0.28f + y * 0.035f > 0.66f;
+            boolean fir = conifer(t);
             // One turns sooner than another.
             int season = (int) ((sky.year + 4f + (b - 0.5f) * 0.30f) % 4f);
             int form = c < 0.5f ? 0 : 1, kind;
@@ -601,6 +659,32 @@ public final class SolidWorld {
         }
     }
 
+    // ------------------------------------------------------------ what a god does
+
+    /** Lightning. @param left how much of it is still to come, 1 .. 0 */
+    public void bolt(float x, float z, float left) {
+        wonders.bolt(x, land.heightAt(x, z), z, left, sky.view);
+    }
+
+    /** Fire over a round of ground. @param much how much of it still burns, 1 .. 0 */
+    public void blaze(float x, float z, float reach, float much) {
+        wonders.fire(x, z, reach, much, time, land);
+    }
+
+    /** A falling star. @param t 0 first seen .. 0.25 down .. 1 over */
+    public void star(float x, float z, float reach, float t) {
+        wonders.star(x, land.heightAt(x, z), z, reach, t, time, land);
+    }
+
+    public void whirlwind(float x, float z) {
+        wonders.whirl(x, land.heightAt(x, z), z, time, aloft);
+    }
+
+    /** What still smokes of a village that is no more. */
+    public void mourning(float x, float z, float much) {
+        wonders.mourning(x, z, much, time, land);
+    }
+
     /** A torch on a post, for the watch. */
     public void torch(float x, float z, float seed) {
         float y = land.heightAt(x, z);
@@ -723,6 +807,45 @@ public final class SolidWorld {
                 folk.animal(a);
             }
         }
+    }
+
+    /** Turned to go along (dx, dz). */
+    private static float toward(double dx, double dz) {
+        return (float) Math.atan2(dx, dz);
+    }
+
+    /** @param y how high over the sea; {@code heading} as the simulation has it; {@code beats} of its wings so far */
+    public void bird(float x, float y, float z, double heading, float beats, float size) {
+        aloft.bird(x, y, z, toward(Math.cos(heading), Math.sin(heading)), beats, size);
+    }
+
+    public void perched(float x, float y, float z, double heading, float size) {
+        aloft.perched(x, y, z, toward(Math.cos(heading), Math.sin(heading)), size);
+    }
+
+    /** What is smaller than a dot is left out of these. */
+    private boolean tiny() {
+        return screen < 9f;
+    }
+
+    public void butterfly(float x, float y, float z, double heading, float beats, int kind) {
+        if (!tiny()) {
+            aloft.butterfly(x, y, z, toward(Math.cos(heading), Math.sin(heading)), beats, kind);
+        }
+    }
+
+    public void bee(float x, float y, float z, double heading) {
+        if (!tiny()) {
+            aloft.bee(x, y, z, toward(Math.cos(heading), Math.sin(heading)));
+        }
+    }
+
+    public void fish(float x, float y, float z, double heading, float nose) {
+        aloft.fish(x, y, z, toward(Math.cos(heading), Math.sin(heading)), nose);
+    }
+
+    public void leaf(float x, float y, float z, float spin, int kind) {
+        aloft.leaf(x, y, z, spin, kind);
     }
 
     private static final String TRADER = "trader", SAGE = "sage", ROBBER = "robber", CARAVAN = "caravan";

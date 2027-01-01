@@ -141,12 +141,37 @@ final class Ground {
         if (x1 < 0) {
             return;
         }
+        survey();
         net(anew);
         paint(Math.max(0, x0 - ROUND), Math.min(w, x1 + ROUND + 1), Math.max(0, z0 - ROUND), Math.min(h, z1 + ROUND + 1));
         send(colorMap, colors);
         send(kindMap, kinds);
         send(wildMap, wild);
         graze(0, w);
+    }
+
+    /** For each corner of the tiles, how many tiles of water lie before it. */
+    private int[] waters;
+
+    private void survey() {
+        waters = new int[(w + 1) * (h + 1)];
+        for (int z = 0; z < h; z++) {
+            int row = 0;
+            for (int x = 0; x < w; x++) {
+                row += world.isWater(x, z) ? 1 : 0;
+                waters[(z + 1) * (w + 1) + x + 1] = waters[z * (w + 1) + x + 1] + row;
+            }
+        }
+    }
+
+    /** Whether there is water anywhere in a rectangle of the map. */
+    boolean watery(float x0, float z0, float x1, float z1) {
+        if (waters == null) {
+            return false;
+        }
+        int a = Math.max(0, Math.min(w, (int) Math.floor(x0))), b = Math.max(0, Math.min(w, (int) Math.ceil(x1)));
+        int c = Math.max(0, Math.min(h, (int) Math.floor(z0))), d = Math.max(0, Math.min(h, (int) Math.ceil(z1)));
+        return b > a && d > c && waters[d * (w + 1) + b] - waters[c * (w + 1) + b] - waters[d * (w + 1) + a] + waters[c * (w + 1) + a] > 0;
     }
 
     private static Texture2D map(int w, int h, Image.Format format, byte[] of, int sharp) {

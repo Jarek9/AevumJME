@@ -312,12 +312,17 @@ void main() {
         if (i >= m_FireCount) {
             break;
         }
-        vec3 d = m_Fires[i].xyz - worldPos;
+        vec3 d = m_Fires[i].xyz - standing;
         float len = length(d), k = max(0.0, 1.0 - len / max(floor(m_Fires[i].w) * 0.125, 0.01));
-        lit += rgb * vec3(1.0, 0.42, 0.11) * k * k * fract(m_Fires[i].w) * (0.25 + 0.75 * max(0.0, dot(n, d / max(len, 0.3)))) * 5.0 * m_Blaze;
+        lit += rgb * vec3(1.0, 0.42, 0.11) * k * k * fract(m_Fires[i].w) * (0.25 + 0.75 * max(0.0, dot(n, d / max(len, 0.3)))) * 3.4 * m_Blaze;
     }
     lit += vec3(2.0, 0.55, 0.08) * ember * m_Blaze;
     lit += vec3(1.9, 1.02, 0.34) * lamp;
+#ifdef MIRROR
+    // The water does the rest; it asks how high this is.
+    gl_FragColor = vec4(lit, standing.y);
+#else
     lit = mist(lit, worldPos, m_Air, m_Mist);
     gl_FragColor = vec4(encode(grade(lit)), 1.0);
+#endif
 }
