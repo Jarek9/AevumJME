@@ -1089,7 +1089,7 @@ class Joinery {
         float[] ice = Carpentry.dye(0xE2EEF6, 1.05f);
         int n = Math.round(halfX * 17.5f) * 2;
         for (int i = 0; i < n; i++) {
-            float h = hash(i, style, 901), len = 0.12f + 0.36f * h * h, x, z;
+            float h = hash(i, style, 901), len = 0.18f + 0.46f * h * h, x, z;
             if (style == 0 || style == 2) {
                 float[] p = hip(style, (i + 0.5f * h) / (double) n, 0f, 0.05f);
                 x = p[0];
@@ -1100,7 +1100,7 @@ class Joinery {
                 z = (halfZ + (style == 3 ? 0.54f : style == PLANKED ? 0.44f : 0.34f)) * ((i & 1) == 0 ? 1f : -1f);
             }
             float y = style == 2 ? -0.20f : style == 0 || style == PLANKED ? -0.14f : 0.06f;
-            c.log(x, y, z, x, y - len, z, 0.032f, 0.003f, Carpentry.CAP, h, ice, 0f, 0f, 0f);
+            c.log(x, y, z, x, y - len, z, 0.050f, 0.004f, Carpentry.CAP, h, ice, 0f, 0f, 0f);
         }
     }
 

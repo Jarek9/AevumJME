@@ -597,6 +597,13 @@ final class Carpentry {
         }
     }
 
+    /** Lets all made since swing as what hangs from {@code top}: the lower the farther. */
+    void hangs(int since, float top, float bends, float per) {
+        for (int i = since; i < n; i++) {
+            tex[i * 4 + 3] = bends + Math.max(0f, top - pos[i * 3 + 1]) * per;
+        }
+    }
+
     /** Lets nothing of it bend. */
     void still(float bends) {
         for (int i = 3; i < n * 4; i += 4) {

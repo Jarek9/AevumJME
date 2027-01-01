@@ -86,6 +86,7 @@ public final class SolidWorld {
     private final Footprints prints;
     private final Ripples ripples;
     private final Haze haze;
+    private final Yard yard;
     private final Smoke smoke;
     private final Flames flames;
     private final Wind wind;
@@ -115,6 +116,7 @@ public final class SolidWorld {
         ripples = new Ripples(app.getAssetManager());
         node.attachChild(ripples.geometry());
         folk = new Folk(alive, land, prints, ripples);
+        yard = new Yard(land, folk, alive, swaying);
         aloft = new Aloft(alive);
         smoke = new Smoke(app.getAssetManager());
         haze = new Haze(app.getAssetManager(), land);
@@ -187,6 +189,41 @@ public final class SolidWorld {
     }
 
     /** What was seen to make a sound in the last picture: {cue, x, z, how loud}. */
+    /** Who of hens and dogs has just called out: {0 a hen or 1 a dog, x, z}. */
+    public List<float[]> yardVoices() {
+        return yard.voices();
+    }
+
+    /** Houses in view where somebody is still up: {x, z}. */
+    public List<float[]> awake() {
+        return awake;
+    }
+
+    private final List<float[]> awake = new ArrayList<>();
+
+    /** Light out of the windows and under the door, on the ground before the house. */
+    private void spill(Building b, int look, float x, float z, float size, float sin, float cos, float glow) {
+        float[][] lights = sky.view < 42f && glow * sky.night > 0.08f ? Village.lights(b.type, look) : null;
+        if (lights == null) {
+            return;
+        }
+        float strong = glow * sky.night * (0.42f + 0.25f * sky.snow) * Math.min(1f, (42f - sky.view) / 10f);
+        for (int k = 0; k < lights.length; k++) {
+            float[] w = lights[k];
+            boolean side = w[3] > 0f, door = k == lights.length - 1;
+            float[][] q = new float[4][3];
+            for (int c = 0; c < 4; c++) {
+                // It widens as it goes out.
+                float s = (c == 0 || c == 3 ? -1f : 1f) * w[2] * (c < 2 ? 1.1f : 2.6f), out = c < 2 ? 0.06f : door ? 1.5f : 2.5f;
+                float lx = (side ? w[0] + out : w[0] + s) * size, lz = (side ? w[1] - s : w[1] + out) * size;
+                q[c][0] = x + lx * cos + lz * sin;
+                q[c][2] = z - lx * sin + lz * cos;
+                q[c][1] = land.heightAt(q[c][0], q[c][2]) + 0.06f;
+            }
+            glow().pool(q, own(b.shapeSeed, 50 + k), 1f, 0.60f, 0.24f, strong * (door ? 0.45f : 1f));
+        }
+    }
+
     /** What moves on the water. */
     public Ripples ripples() {
         return ripples;
@@ -210,6 +247,39 @@ public final class SolidWorld {
         return wind;
     }
 
+    private float thaw;
+
+    /** How much of the snow is melting just now, 0..1. */
+    public float thaw() {
+        return thaw;
+    }
+
+    /** Icicles along the eaves while there is snow on the roof; and when it melts they drip. */
+    private void ice(Building b, int look, float x, float y, float z, float size, double turned, float sin, float cos, int level) {
+        boolean winter = sky.year > 2.8f || sky.year < 0.45f;
+        if (!winter || sky.snow < 0.22f || level != Village.NEAR || sky.view > 22f) {
+            return;
+        }
+        Mesh m = village.ice(b.type, look);
+        float[] e = Village.eaves(b.type, look);
+        if (m == null || e == null) {
+            return;
+        }
+        still.add(m, x, y + (e[0] - 0.10f) * size, z, size, turned, 0f, 1f, 1f);
+        if (thaw < 0.15f || sky.view > 15f) {
+            return;
+        }
+        float ground = land.heightAt(x + sin * e[1] * size, z + cos * e[1] * size);
+        for (int k = 0; k < 7; k++) {
+            float h = own(b.shapeSeed, 70 + k), t = (time * (0.55f + 0.5f * h) + h * 9f) % 1f, along = (h * 2f - 1f) * e[2] * size, out = e[1] * size;
+            if (h > 0.35f + thaw || t < 0.45f) {
+                continue;
+            }
+            float fall = (t - 0.45f) / 0.55f, from = y + (e[0] - 0.30f) * size, py = from - (from - ground) * fall * fall;
+            still.add(made(DROP, false, c -> Wayside.ball(c, 0f, 0f, 0f, 0.05f, 0xDCECF8)), x + along * cos + out * sin, py, z - along * sin + out * cos, 0.55f, 0, 0f, 1f, 1.8f);
+        }
+    }
+
     /** How much water stands about after the rain, 0..1. */
     public float puddles() {
         return puddle;
@@ -229,8 +299,12 @@ public final class SolidWorld {
         float want = 0.18f + 0.30f * sky.rain + 0.75f * sky.blizzard;
         wind.update(sky.seconds, want);
         // The ground soaks fast and dries slowly.
-        wet += (sky.rain - wet) * Math.min(1f, sky.seconds * (sky.rain > wet ? 0.35f : 0.06f));
-        puddle += (sky.rain - puddle) * Math.min(1f, sky.seconds * (sky.rain > puddle ? 0.10f : 0.05f));
+        // What melts runs as what rains does.
+        boolean spring = sky.year > 3.5f || sky.year < 0.5f;
+        thaw = spring ? hump(sky.snow, 0.38f, 0.38f) * (1f - sky.blizzard) * (1f - 0.7f * sky.night) : 0f;
+        float soak = Math.max(sky.rain, 0.75f * thaw), stand = Math.max(sky.rain, 0.6f * thaw);
+        wet += (soak - wet) * Math.min(1f, sky.seconds * (soak > wet ? 0.35f : 0.06f));
+        puddle += (stand - puddle) * Math.min(1f, sky.seconds * (stand > puddle ? 0.10f : 0.05f));
         // Not quite the whole way to linear: a night is to be seen in.
         tint.set((float) Math.pow(sky.light.r, 1.85), (float) Math.pow(sky.light.g, 1.85), (float) Math.pow(sky.light.b, 1.85), 1f);
         float clouds = 0.30f * (1f - sky.rain) * (1f - sky.blizzard) * (1f - 0.7f * sky.drought) * (1f - 0.8f * sky.night);
@@ -280,6 +354,7 @@ public final class SolidWorld {
         float morning = Ground.smooth(0.13f, 0.22f, sky.hour) * (1f - Ground.smooth(0.30f, 0.42f, sky.hour));
         float often = sky.year < 1f ? 0.75f : sky.year < 2f ? 0.55f : sky.year < 3f ? 1f : 0.45f;
         haze.update(time, morning * often * (1f - 0.8f * sky.rain) * (1f - sky.blizzard) * (1f - sky.drought), wind, cx, cz, sky.view, tint);
+        folk.frosty = sky.view < 15f && (sky.snow > 0.3f || sky.year > 2.9f && sky.year < 3.9f);
         folk.begin(screen, sky.lived, time);
         smoke.setAir(wind, sky.rain);
         smoke.tint(tint);
@@ -288,6 +363,8 @@ public final class SolidWorld {
         flames.begin();
         glow.begin();
         lit.clear();
+        awake.clear();
+        littered.clear();
         this.sky = sky;
         this.screen = screen;
     }
@@ -330,6 +407,14 @@ public final class SolidWorld {
         Crowd.fires(swaying.material(), fires, n);
         Crowd.fires(alive.material(), fires, n);
         Crowd.fires(ground.material(), fires, n);
+        for (float[] b : folk.breaths) {
+            // A little cloud every other second or so, that drifts off and is gone.
+            float t = (time * 0.42f + b[4] * 7f) % 1f / 0.55f;
+            if (t < 1f) {
+                float d = 0.06f + 0.24f * t;
+                smoke.wisp(b[0] + d * (float) Math.sin(b[5]), b[1] + 0.10f * t, b[2] + d * (float) Math.cos(b[5]), (0.10f + 0.20f * t) * b[3], b[4], 0.2f + 0.6f * t, 0.97f, 0.95f * (1f - t) * Math.min(1f, t * 6f));
+            }
+        }
         still.end();
         swaying.end();
         alive.end();
@@ -360,6 +445,8 @@ public final class SolidWorld {
         scenery.grow(sky, screen);
         scenery.shores(sky, screen, time);
         scenery.stir(sky, ripples, wind.strength());
+        yard.settle(living, buildings);
+        yard.draw(sky, screen, time);
     }
 
     /** How near a plant is seen, by the dots it stands high. */
@@ -402,10 +489,67 @@ public final class SolidWorld {
             }
             kind |= form << 3 | season;
             float size = (0.20f + 0.50f * (float) Math.min(1.2, t.size)) * (0.88f + 0.24f * b);
+            if (!fir) {
+                litter(kind >> 4 & 3, x + (c - 0.5f) * 0.5f, z + (b - 0.5f) * 0.5f, size, b);
+            }
             swaying.add(wood(kind, near(size)), x + (c - 0.5f) * 0.5f, y - 0.03f, z + (b - 0.5f) * 0.5f, size, b * 6.2832, 1f, 1f, 0.92f + 0.16f * a);
         }
     }
 
+    /** Where leaves lie, as far as they are in view: {x, z, how far out}. */
+    private final List<float[]> littered = new ArrayList<>();
+    private final Quaternion lie = new Quaternion();
+    private static final int[][] FALLEN = {{0xA87C48, 0x8E6840, 0xB89450}, {0xB4543C, 0x94442F, 0xC47848}, {0xD8B048, 0xC09438, 0xB0A050}, {0xC07838, 0xA0602E, 0xC8A048}};
+
+    /** Whether leaves lie at a place. */
+    public boolean littered(float x, float z) {
+        for (float[] l : littered) {
+            if (Math.abs(l[0] - x) < l[2] && Math.abs(l[1] - z) < l[2]) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** What has come down from a tree: its leaves from autumn until the snow is over them, and a cherry's petals in spring. */
+    private void litter(int variant, float x, float z, float size, float own) {
+        boolean petals = variant == Woods.CHERRY && sky.year > 0.30f && sky.year < 1.15f;
+        // They lie until the next spring has rotted them.
+        float fallen = sky.year > 2.1f ? Ground.smooth(2.15f, 2.75f, sky.year) : sky.year < 0.25f ? 0.5f : 0f;
+        if (sky.view > 26f || screen < 17f || sky.snow > 0.45f || !petals && fallen < 0.1f) {
+            return;
+        }
+        int much = petals ? 1 : fallen < 0.45f ? 0 : fallen < 0.8f ? 1 : 2, key = LITTER + variant * 4 + (petals ? 3 : much);
+        float y = land.heightAt(x, z), d = 0.8f, sx = (land.heightAt(x + d, z) - land.heightAt(x - d, z)) / (2 * d), sz = (land.heightAt(x, z + d) - land.heightAt(x, z - d)) / (2 * d), far = (float) Math.sqrt(sx * sx + sz * sz);
+        if (far > 0.9f) {
+            return;
+        }
+        // Along the slope, and each tree's turned another way.
+        lie.fromAngleNormalAxis(own * 6.28f, Vector3f.UNIT_Y);
+        if (far > 0.01f) {
+            lie.set(new Quaternion().fromAngleNormalAxis((float) Math.atan(far), new Vector3f(sz / far, 0f, -sx / far)).multLocal(lie));
+        }
+        still.add(made(key, screen < 30f, c -> leaves(c, petals ? new int[]{0xF4DCE0, 0xFFF4F4, 0xECC4CC} : FALLEN[variant], petals ? 46 : 34 + 44 * much, petals, variant)), x, y + 0.035f, z, 0.55f + 0.45f * size, lie.getX(), lie.getY(), lie.getZ(), lie.getW(), 1f, 1f, 1f, 0f, 1f, 1f, 1f, 1f);
+        if (!petals) {
+            littered.add(new float[]{x, z, 1.5f});
+        }
+    }
+
+    /** Leaves lying about, most of them under the crown, each a little curled. */
+    private static void leaves(Carpentry c, int[] colours, int n, boolean petals, int variant) {
+        for (int k = 0; k < (c.plain ? n * 2 / 3 : n); k++) {
+            float h = Hash.of(k, variant, 2301), g = Hash.of(variant, k, 2302), e = Hash.of(k, k + variant, 2303), a = k * 2.4f + h, d = 2.1f * (float) Math.pow(g, 0.62), x = d * (float) Math.cos(a), z = d * (float) Math.sin(a);
+            float len = (petals ? 0.055f : 0.12f + 0.07f * e) * (c.plain ? 1.25f : 1f), half = len * (petals ? 0.8f : 0.55f), w = h * 31f, dx = (float) Math.cos(w), dz = (float) Math.sin(w), up = petals ? 0.01f : 0.02f + 0.05f * e;
+            float[] rgb = Carpentry.dye(colours[(int) (e * 2.99f)], 0.72f + 0.5f * g);
+            int[] end = {0, 0, 1, 0, 1, 1}, side = {-1, 1, 1, -1, 1, -1};
+            for (int q = 0; q < 6; q++) {
+                float t = end[q], s = side[q];
+                c.corner(x + dx * len * (t - 0.5f) * 2f - dz * half * s, t * up, z + dz * len * (t - 0.5f) * 2f + dx * half * s, 0.25f * (h - 0.5f), 0.95f, 0.25f * (g - 0.5f), t, s, petals ? Carpentry.CAP + 0.4f : Carpentry.LEAF + h * 0.98f, 9f, rgb, 0f);
+            }
+        }
+    }
+
+    private static final int LITTER = 1200, DROP = 1230;
     private static final int FLOWERS = 1000, TOADS = 1010, HERBS = 1020, STONES = 1040, GOLDS = 1050, DUNES = 1060, CORN = 1100, GRAVES = 1140, STAKES = 1160, FLAG = 1180;
 
     private interface Maker {
@@ -681,6 +825,11 @@ public final class SolidWorld {
         }
         if (glow > 0.1f) {
             light(x + sin * 2.2f, y + 1.1f, z + cos * 2.2f, 3.6f, Math.min(0.55f, 0.5f * glow * sky.night));
+        }
+        spill(b, look, x, z, size, sin, cos, glow);
+        ice(b, look, x, y, z, size, turned, sin, cos, level);
+        if (b.type == Building.Type.HUT && glow > 0.3f && sky.night > 0.25f && land.seen(x, z, 0f)) {
+            awake.add(new float[]{x, z});
         }
         float[] vent = Village.vent(b.type, look);
         // Hearths are lit for cooking, and all day in winter; an oven and a forge never go out.

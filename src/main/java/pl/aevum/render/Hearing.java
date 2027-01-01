@@ -47,7 +47,7 @@ final class Hearing {
     private final Random rng = new Random();
     private final float[] rest = new float[CUES.length];
     private final float[] echo = new float[Sfx.REFLECTIONS * 3];
-    private float x, z, view, wide = 1.78f, gap, survey, bleat = 3f, howl = 8f, roar = 8f, caw = 20f, creak = 2f, oldNight;
+    private float x, z, view, wide = 1.78f, gap, survey, bleat = 3f, howl = 8f, roar = 8f, caw = 20f, creak = 2f, talk = 3f, oldNight;
     private float dawn;
 
     Hearing(Soundscape sound, Heights land) {
@@ -108,7 +108,7 @@ final class Hearing {
         boolean snowy = sky.blizzard > sky.rain;
         sound.weather(Simulation.Season.values()[Math.min(3, (int) sky.year)], snowy ? sky.blizzard : sky.rain, snowy);
         Sfx.setMuffle(Math.max(sky.blizzard, 0.35f * sky.snow));
-        beds.setDrip(sky.rain > 0.2f ? 0f : solid.puddles());
+        beds.setDrip(sky.rain > 0.2f ? 0f : Math.max(solid.puddles(), 1.2f * solid.thaw()));
         survey -= tpf;
         if (survey <= 0f) {
             survey = 0.4f;
@@ -116,10 +116,24 @@ final class Hearing {
             walls();
             danger(sim);
         }
-        strokes(tpf, solid.heard(), world, sky);
+        strokes(tpf, solid, world, sky);
         if (!paused && !sound.isTitleMode()) {
             beasts(tpf, sim, sky);
             moorings(tpf, solid.boats(), sky);
+            for (float[] v : solid.yardVoices()) {
+                say(v[0] < 0.5f ? Sfx.Cue.CLUCK : Sfx.Cue.BARK, v[1], v[2], v[0] < 0.5f ? 0.55f : 0.7f);
+            }
+            talk -= tpf;
+            List<float[]> awake = solid.awake();
+            if (talk <= 0f && !awake.isEmpty()) {
+                // Of an evening there are voices behind the lit windows, close by.
+                float[] home = awake.get(rng.nextInt(awake.size()));
+                talk = 1f;
+                if (view < 22f && near(home[0], home[1]) > 0.18f) {
+                    say(Sfx.Cue.TALK, home[0], home[1], 0.8f);
+                    talk = 4f + 6f * rng.nextFloat();
+                }
+            }
         }
     }
 
@@ -309,7 +323,7 @@ final class Hearing {
     // --------------------------------------------------------- what is seen done
 
     /** The loudest few of the blows and steps that have just been seen. */
-    private void strokes(float tpf, List<float[]> heard, World world, SolidWorld.Sky sky) {
+    private void strokes(float tpf, SolidWorld solid, World world, SolidWorld.Sky sky) {
         gap = Math.max(0f, gap - tpf);
         for (int i = 0; i < rest.length; i++) {
             rest[i] = Math.max(0f, rest[i] - tpf);
@@ -318,7 +332,7 @@ final class Hearing {
         float close = Math.max(0f, Math.min(1f, (32f - view) / 19f));
         float[] best = null;
         float loudest = FAINT;
-        for (float[] s : heard) {
+        for (float[] s : solid.heard()) {
             int cue = (int) s[0];
             boolean step = cue == Sfx.Cue.STEP.ordinal();
             float n = near(s[1], s[2]) * s[3] * (step ? close : 1f);
@@ -334,7 +348,7 @@ final class Hearing {
             return;
         }
         Sfx.Cue cue = CUES[(int) best[0]];
-        Sfx.play(cue == Sfx.Cue.STEP ? tread(world, best[1], best[2], sky) : cue, loudest, pan(best[1], best[2]));
+        Sfx.play(cue != Sfx.Cue.STEP ? cue : sky.snow < 0.3f && solid.littered(best[1], best[2]) ? Sfx.Cue.STEP_LEAVES : tread(world, best[1], best[2], sky), loudest, pan(best[1], best[2]));
         gap = GAP;
         // A field full of hoes is a rhythm, not a rattle. The hammer's voice is four blows long.
         rest[cue.ordinal()] = cue == Sfx.Cue.HOE ? 0.38f : cue == Sfx.Cue.HAMMER ? 1.3f : SAME;

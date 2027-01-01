@@ -68,6 +68,7 @@ final class Folk {
         this.seconds = seconds;
         picture++;
         heard.clear();
+        breaths.clear();
         made = 0;
         book.collect();
         if (picture % 600 == 0) {
@@ -250,6 +251,7 @@ final class Folk {
         float y = land.heightAt(x, z);
         Mesh m = mesh(Bodies.PEOPLE + body.ordinal() * 16 + item.ordinal(), anim.ordinal(), f, anim.frames, level);
         stand(m, x, y, z, g.way, MAN, false, cloth, 1f);
+        breathe(g, x, z, 1.30f * (float) body.scale, 0.20f, 1f);
     }
 
     /** Ticks of one stroke of work, and those at which a tool lands, a scythe has swept, a foot comes down. */
@@ -397,7 +399,26 @@ final class Folk {
         if (runs && seconds > 0f && a.species != Species.WOLF && passed((g.ticks - g.step) * 3.4f, g.ticks * 3.4f, 0f, STROKE)) {
             hear(Sfx.Cue.HOOVES, x, z, a.species == Species.DEER ? 1f : 0.6f);
         }
+        if (anim != Animals.Anim.GRAZE) {
+            boolean deer = a.species == Species.DEER;
+            breathe(g, x, z, (deer ? 1.05f : 0.62f) * size, (deer ? 0.62f : 0.55f) * size, 0.9f);
+        }
         beast(kind, anim, moves ? g.ticks * (runs ? 3.4f : TROT) : g.idle * 2.4f, x, z, g.way, size, null);
+    }
+
+    /** A dog of the village. */
+    void dog(int coat, Animals.Anim anim, float ticks, float x, float z, float way) {
+        beast(Bodies.DOG + coat, anim, ticks, x, z, way, BEAST * 0.92f, null);
+    }
+
+    /** Breath in the frost: {x, y, z, how big, its own number}, for whoever draws it. */
+    final java.util.List<float[]> breaths = new java.util.ArrayList<>();
+    boolean frosty;
+
+    private void breathe(Gone g, float x, float z, float up, float ahead, float big) {
+        if (frosty && level <= Bodies.MID) {
+            breaths.add(new float[]{x + ahead * (float) Math.sin(g.way), land.heightAt(x, z) + up, z + ahead * (float) Math.cos(g.way), big, (System.identityHashCode(g) & 1023) / 1023f, g.way});
+        }
     }
 
     /** One of the herd in a pen: it grazes where it stands. */

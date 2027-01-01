@@ -89,6 +89,39 @@ final class Village {
         return j == null ? null : j.vent(look & 1);
     }
 
+    /** Where light falls out of it at night: {across, out, half as wide, whether by the end wall}; the last is the door. Null for what has none. */
+    static float[][] lights(Building.Type type, int look) {
+        Joinery j = house(type, look);
+        if (j == null) {
+            return null;
+        }
+        float[][] w = j.windows(j.style), out = new float[w.length + 1][];
+        for (int k = 0; k < w.length; k++) {
+            out[k] = new float[]{w[k][0], w[k][2], Joinery.GW * 1.3f, w[k][3]};
+        }
+        float[] d = j.door(j.style);
+        out[w.length] = new float[]{d[0], d[4], d[3] * 0.8f, 0f};
+        return out;
+    }
+
+    private final Map<Integer, Mesh> ice = new HashMap<>();
+
+    /** Icicles along the eaves of a house, made standing where its eaves are; null for what has none. */
+    Mesh ice(Building.Type type, int look) {
+        Joinery j = house(type, look);
+        return j == null || j.style > 3 && j.style != Joinery.PLANKED ? null : ice.computeIfAbsent(type.ordinal() * 8 + look, k -> {
+            Carpentry c = new Carpentry();
+            j.icicles(c, j.style);
+            return c.mesh();
+        });
+    }
+
+    /** How high the eaves of a house are and how far out in front, or null. */
+    static float[] eaves(Building.Type type, int look) {
+        Joinery j = house(type, look);
+        return j == null ? null : new float[]{j.eaves(j.style), j.halfZ + 0.36f, j.halfX};
+    }
+
     /** How far from the middle a mill's sails turn, and how high. */
     static final float HUB_OUT = 1.32f, HUB_UP = 3.86f;
     private Mesh[] sails = new Mesh[2];

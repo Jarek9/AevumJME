@@ -30,7 +30,7 @@ public final class Soundtrack {
         t.setPriority(Thread.MIN_PRIORITY);
         return t;
     });
-    private final Map<Music.Track, Future<float[]>> rendered = new EnumMap<>(Music.Track.class);
+    private final Map<Music.Track, Future<float[][]>> rendered = new EnumMap<>(Music.Track.class);
     private final Map<Music.Track, AudioNode> nodes = new EnumMap<>(Music.Track.class);
     private final Map<Music.Track, Float> levels = new EnumMap<>(Music.Track.class);
 
@@ -117,7 +117,7 @@ public final class Soundtrack {
     }
 
     private boolean isReady(Music.Track t) {
-        Future<float[]> f = rendered.get(t);
+        Future<float[][]> f = rendered.get(t);
         return made.containsKey(t) || (f != null && f.isDone());
     }
 
@@ -145,7 +145,7 @@ public final class Soundtrack {
     private float triumphLeft;
     private AudioNode triumph;
     /** Seconds the last note of a phrase rings on. */
-    private static final float PHRASE_TAIL = 2.5f;
+    private static final float PHRASE_TAIL = 3.5f;
 
     /**
      * Something won: on the next bar line of the field
@@ -173,7 +173,7 @@ public final class Soundtrack {
             return;
         }
         s.phraseTrack = track;
-        double bar = 4 * 60.0 / Music.Track.TRIUMPH.bpm;
+        double bar = Music.Track.TRIUMPH.bar();
         double wait = bar - (s.clock() % bar);
         // Too close to the bar line to make room for it: the one after.
         s.triumphIn = (float) (wait < 0.8 ? wait + bar : wait);
@@ -262,7 +262,7 @@ public final class Soundtrack {
     public void update(float tpf) {
         updateTriumph(tpf);
         if (mood == Mood.LAND) {
-            double bar = 4 * 60.0 / Music.Track.WAR.bpm, at = clock();
+            double bar = Music.Track.WAR.bar(), at = clock();
             score.update(tpf, field, intensity, threat, night, triumphDuck(), nodes.isEmpty() ? 0 : bar - at % bar,
                     Music.Track.WAR.seconds() - at);
             if (score.resting() && !rested) {
@@ -356,7 +356,7 @@ public final class Soundtrack {
         if (had != null) {
             return had;
         }
-        Future<float[]> f = rendered.get(t);
+        Future<float[][]> f = rendered.get(t);
         if (f == null) {
             compose(t);
             return null;
@@ -367,7 +367,8 @@ public final class Soundtrack {
         // The samples are in the node from here on; they need not be kept twice.
         rendered.remove(t);
         try {
-            AudioNode node = Synth.node(f.get(), !t.phrase());
+            float[][] sides = f.get();
+            AudioNode node = Synth.node(sides[0], sides[1], !t.phrase());
             made.put(t, node);
             return node;
         } catch (Exception e) {

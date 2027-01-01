@@ -18,7 +18,7 @@ import java.nio.FloatBuffer;
 public final class Glow {
 
     private static final int MOST = 3000;
-    private static final int MOTE = 0, STAR = 1, SHAFT = 2, VAPOUR = 3, CURTAIN = 4, BOW = 5, RING = 6;
+    private static final int MOTE = 0, STAR = 1, SHAFT = 2, VAPOUR = 3, CURTAIN = 4, BOW = 5, RING = 6, POOL = 7;
     private static final float[] QX = {-1, 1, 1, -1, 1, -1}, QY = {-1, -1, 1, -1, 1, 1};
 
     private final Geometry geom;
@@ -122,6 +122,20 @@ public final class Glow {
         for (int c = 0; c < 6; c++) {
             pos.put(x + QX[c] * half).put(y).put(z + QY[c] * half);
             tex.put(QX[c]).put(QY[c]).put(RING).put(0f);
+            col.put(r).put(g).put(b).put(a);
+        }
+    }
+
+    /** Light out of a window, lying on the ground: four corners {x, y, z}, the first two by the wall. */
+    void pool(float[][] q, float own, float r, float g, float b, float a) {
+        if (count >= MOST || a <= 0.004f) {
+            return;
+        }
+        count++;
+        int[] fan = {0, 1, 2, 0, 2, 3};
+        for (int c : fan) {
+            pos.put(q[c][0]).put(q[c][1]).put(q[c][2]);
+            tex.put(c == 0 || c == 3 ? -1f : 1f).put(c < 2 ? -1f : 1f).put(POOL + part(own)).put(0f);
             col.put(r).put(g).put(b).put(a);
         }
     }

@@ -78,7 +78,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
     private static final ColorRGBA SUNSET_SKY = new ColorRGBA(0.93f, 0.52f, 0.32f, 1f);
     private static final ColorRGBA BLIZ_SKY = new ColorRGBA(0.72f, 0.75f, 0.82f, 1f);
     private static final ColorRGBA DAY_TINT = new ColorRGBA(1f, 1f, 1f, 1f);
-    private static final ColorRGBA NIGHT_TINT = new ColorRGBA(0.40f, 0.45f, 0.62f, 1f);
+    private static final ColorRGBA NIGHT_TINT = new ColorRGBA(0.34f, 0.43f, 0.67f, 1f);
     private static final ColorRGBA DAY_SKY = new ColorRGBA(0.53f, 0.70f, 0.92f, 1f);
     private static final ColorRGBA NIGHT_SKY = new ColorRGBA(0.06f, 0.08f, 0.16f, 1f);
 
@@ -1929,8 +1929,13 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             tint = lerpColor(tint, eclipseTint, eclipseStr * (1.0f - nightAmt) * 0.85f);
         }
         if (golden > 0.001f) {
-            ColorRGBA warm = new ColorRGBA(tint.r * 1.12f, tint.g * 0.90f, tint.b * 0.74f, 1f);
-            tint = lerpColor(tint, warm, golden * 0.85f);
+            // Swit jest rozowy i dopiero potem zloty; zachod schodzi w gleboka miedz, a po nim przychodzi niebieska godzina.
+            boolean morning = sim.timeOfDay() < 0.5;
+            float late = Math.max(0f, Math.min(1f, (nightAmt - 0.35f) / 0.45f));   // 0 slonce nad horyzontem .. 1 tuz pod nim
+            ColorRGBA sun = morning ? new ColorRGBA(1.14f, 0.94f, 0.80f, 1f) : new ColorRGBA(1.20f, 0.89f, 0.68f, 1f);
+            ColorRGBA under = morning ? new ColorRGBA(1.16f, 0.90f, 0.94f, 1f) : new ColorRGBA(1.10f, 0.84f, 0.92f, 1f);
+            ColorRGBA low = lerpColor(sun, under, late);
+            tint = lerpColor(tint, new ColorRGBA(tint.r * low.r, tint.g * low.g, tint.b * low.b, 1f), golden);
         }
         if (bloodMoon && nightAmt > 0.3f) {                 // krwawy ksiezyc: noc broczy czerwienia
             float bm = (nightAmt - 0.3f) / 0.7f * 0.55f;

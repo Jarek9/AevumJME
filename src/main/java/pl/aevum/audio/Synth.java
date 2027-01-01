@@ -175,6 +175,23 @@ public final class Synth {
         }
     }
 
+    /** The same with a left and a right, for music: it is not placed anywhere. */
+    public static AudioNode node(float[] left, float[] right, boolean looping) {
+        ByteBuffer bytes = BufferUtils.createByteBuffer(left.length * 4);
+        for (int i = 0; i < left.length; i++) {
+            bytes.putShort((short) Math.round(Math.max(-1f, Math.min(1f, left[i])) * 32767f));
+            bytes.putShort((short) Math.round(Math.max(-1f, Math.min(1f, right[i])) * 32767f));
+        }
+        bytes.flip();
+        AudioBuffer audio = new AudioBuffer();
+        audio.setupFormat(2, 16, RATE);
+        audio.updateData(bytes);
+        AudioNode node = new AudioNode(audio, new AudioKey("music", false));
+        node.setPositional(false);
+        node.setLooping(looping);
+        return node;
+    }
+
     /** Wraps samples in a playable node. */
     public static AudioNode node(float[] samples, boolean looping) {
         ByteBuffer bytes = BufferUtils.createByteBuffer(samples.length * 2);
