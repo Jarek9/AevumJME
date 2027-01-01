@@ -149,6 +149,13 @@ public final class Soundscape {
         Sfx.update(tpf);
     }
 
+    /** A flash was seen: its thunder comes after it, the later the farther off it was. @param far 0 overhead .. 1 at the edge of hearing */
+    public void thunder(float far, float pan) {
+        if (!title) {
+            play(far < 0.3f ? Sfx.Cue.THUNDER : Sfx.Cue.THUNDER_FAR, 1f - 0.55f * far, pan, 0.25f + 5.5f * far);
+        }
+    }
+
     // ------------------------------------------------------------ what happened
 
     private void play(Sfx.Cue cue, float gain) {

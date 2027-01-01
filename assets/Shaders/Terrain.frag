@@ -528,6 +528,19 @@ void main() {
             }
         }
     }
+    if (water <= 0.004) {
+        // Where fire has been: black at first, with grey ash blown about on
+        // it, and then the green coming back through, from the rim inward.
+        float burnt = texture2D(m_WearMap, texCoord).a;
+        if (burnt > 0.01) {
+            vec2 bp = worldPos.xz;
+            float rough = cnoise(bp * 1.1 + 9.0) * 0.55 + cnoise(bp * 3.9) * 0.30 + (0.5 - tile.r) * 0.6 + 0.07;
+            float black = smoothstep(0.12, 0.62, burnt + (rough - 0.45) * 0.75 * (1.15 - burnt));
+            float ash = smoothstep(0.56, 0.74, cnoise(bp * 0.9 + 31.0) * 0.6 + cnoise(bp * 6.0) * 0.4) * burnt;
+            vec3 coal = mix(vec3(0.050, 0.044, 0.040) * (0.7 + 0.9 * tile.g), vec3(0.24, 0.23, 0.22), ash * 0.75);
+            rgb = mix(rgb, coal, black * 0.93 * (1.0 - 0.80 * covered));
+        }
+    }
     if (m_Puddle > 0.0 && water <= 0.004 && m_Zoom < 120.0) {
         // Rain gathers in the hollows of level ground: shallow pools with the
         // sky in them, grass standing in their edges, shrinking as they dry.

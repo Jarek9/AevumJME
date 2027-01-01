@@ -175,6 +175,15 @@ public final class Flames {
         }
     }
 
+    /** A spark on its way, drawn out along it. (vx, vy, vz) is how fast it goes. */
+    void spark(float x, float y, float z, float vx, float vy, float vz, float half, float bright) {
+        for (int k = 0; k < 3 && count < MAX; k++) {
+            float back = k * 0.011f;
+            count++;
+            square(pos, tex, x - vx * back + TX * EMBER_LIFT, y - vy * back + TY * EMBER_LIFT, z - vz * back + TZ * EMBER_LIFT, half * (1f - 0.22f * k) * 2.2f, EMBER, bright * (1f - 0.3f * k));
+        }
+    }
+
     /** A stretch of lightning over (x, y, z), between two points of the screen's plane; w its half width, b its brightness. */
     void lightning(float x, float y, float z, float ax, float ay, float bx, float by, float w0, float w1, float b0, float b1) {
         if (count >= MAX) {

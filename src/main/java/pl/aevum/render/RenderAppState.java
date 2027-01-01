@@ -282,6 +282,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
     private float plagueLeft, plagueX, plagueZ, plagueR; // plaga: toksyczne opary
     private float highlightLeft, highlightX, highlightZ; // podswietlenie budynku z Lupy
     private float fortifyLeft, fortifyX, fortifyZ;         // efekt fortyfikacji (wal + iskry)
+    private float stormIn = 9f, flashLeft, flashHard;      // burza: kiedy nastepna blyskawica, ile zostalo blysku i jak silny
     private float boltLeft, boltX, boltZ;              // piorun: slup + rozblysk sceny
 
     // wedrowny kupiec: neutralny byt wedrujacy miedzy osadami, podbija ich dobrobyt
@@ -1860,6 +1861,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             rainAmt += ((w == Simulation.Weather.RAIN ? 1f : 0f) - rainAmt) * e;
             blizAmt += ((w == Simulation.Weather.BLIZZARD ? 1f : 0f) - blizAmt) * e;
             droughtAmt += ((w == Simulation.Weather.DROUGHT ? 1f : 0f) - droughtAmt) * e;
+            storm(tpf);
             // ulewa wlasnie zelzala (byla gesta, teraz slabnie) i jest dzien -> tecza
             if (prevRainAmt > 0.55f && rainAmt <= 0.55f && nightAmt < 0.4f) {
                 rainbowLeft = 9f;
@@ -1909,6 +1911,31 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
     }
 
     /**
+     * Burza w cieplej polowie roku: co kilkanascie-kilkadziesiat sekund ulewy
+     * blysk, a po nim grzmot, tym pozniejszy, im dalej uderzylo. Tylko obraz i
+     * dzwiek - niczego nie zapala.
+     */
+    private void storm(float tpf) {
+        flashLeft = Math.max(0f, flashLeft - tpf);
+        boolean warm = sim.seasonalWarmth() > 0.45;
+        if (rainAmt < 0.75f || !warm) {
+            return;
+        }
+        stormIn -= tpf;
+        if (stormIn > 0f) {
+            return;
+        }
+        stormIn = 14f + 26f * fxRng.nextFloat();
+        float far = (float) Math.sqrt(fxRng.nextFloat());
+        flashLeft = 0.45f;
+        flashHard = 0.62f - 0.40f * far;
+        Soundscape ss = app.getStateManager().getState(SimulationAppState.class).getSoundscape();
+        if (ss != null) {
+            ss.thunder(far, fxRng.nextFloat() * 1.6f - 0.8f);
+        }
+    }
+
+    /**
      * Globalny mnoznik koloru sceny (pora doby x pora roku) + kolor nieba.
      */
     private void applyDaylight() {
@@ -1952,6 +1979,10 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             float m = Math.min(1f, mournLeft / 10f) * 0.5f;
             ColorRGBA grey = new ColorRGBA(0.55f, 0.58f, 0.66f, 1f);
             tint = lerpColor(tint, grey, m);
+        }
+        if (flashLeft > 0f) {                              // daleka blyskawica: dwa krotkie mrugniecia nieba
+            float u = 1f - flashLeft / 0.45f, k = Math.max(1f - u * 4.5f, 0.75f * (1f - Math.abs(u - 0.45f) * 4.5f));
+            tint = lerpColor(tint, new ColorRGBA(0.86f, 0.92f, 1.08f, 1f), Math.max(0f, k) * flashHard);
         }
         if (boltLeft > 0f) {                               // piorun oslepia scene bialym rozblyskiem
             float fl = boltLeft / 0.6f;

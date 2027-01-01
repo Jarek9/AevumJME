@@ -280,7 +280,7 @@ final class Folk {
         };
         float now = g.idle * pace;
         if (passed(now - seconds * pace, now, cue == Sfx.Cue.MOW ? SWEPT : LANDS, STROKE)) {
-            hear(cue, x, z, 1f);
+            heard.add(new float[]{cue.ordinal(), x, z, 1f, g.way});
         }
     }
 

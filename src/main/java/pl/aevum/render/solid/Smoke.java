@@ -182,6 +182,14 @@ public final class Smoke {
         }
     }
 
+    /** Dust off the ground. @param stony 0 sandy .. 1 grey, as what it was raised from */
+    void dust(float x, float y, float z, float rad, float seed, float age, float grey, float stony, float opacity) {
+        if (puffs < MAX_PUFFS && opacity > 0.01f) {
+            puffs++;
+            quad(pos, tex, col, x, y, z, rad * WIDER, seed, age, linear(grey), stony, opacity, 1f);
+        }
+    }
+
     private void puff(float x, float y, float z, float rad, float seed, float age,
                       float grey, float fire, float alpha) {
         puffs++;

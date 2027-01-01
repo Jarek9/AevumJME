@@ -102,7 +102,7 @@ final class Scenery {
                 } else if (b == Biome.FOREST) {
                     // Ferns keep to damp hollows; a thrown trunk is a rare thing.
                     float damp = Ground.noise(x * 0.17f + 31f, z * 0.17f + 5f);
-                    kind = h < (damp > 0.58f ? 0.42f : 0.05f) ? FERN + (int) (e * 2.99f) : h > 0.9875f ? TRUNK + (int) (e * 2.99f) : h > 0.980f ? STUMP + (int) (e * 1.99f) : h > 0.55f ? GRASS + (int) (e * 3.99f) : -1;
+                    kind = h < (damp > 0.58f ? 0.42f : 0.05f) ? FERN + (int) (e * 2.99f) : h > 0.9887f ? TRUNK + (int) (e * 2.99f) : h > 0.980f ? STUMP + (int) (e * 1.99f) : h > 0.55f ? GRASS + (int) (e * 3.99f) : -1;
                     size = kind >= TRUNK ? 0.52f : kind >= FERN ? 0.55f + 0.35f * e : 0.8f + 0.5f * e;
                 } else if (b == Biome.HILL) {
                     kind = h < 0.20f ? PEBBLES + (int) (e * 2.99f) : h < 0.48f ? GRASS + (int) (e * 3.99f) : -1;

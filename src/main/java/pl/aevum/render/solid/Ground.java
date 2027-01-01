@@ -110,6 +110,8 @@ final class Ground {
             kinds = new byte[w * COARSE * h * COARSE * 4];
             wild = new byte[w * COARSE * h * COARSE * 4];
             wear = new byte[w * COARSE * h * COARSE * 4];
+            burnt = new byte[w * COARSE * h * COARSE];
+            scars = false;
             grass = new byte[w * h];
             colorMap = map(w * FINE, h * FINE, Image.Format.RGBA8, colors, 8);
             kindMap = map(w * COARSE, h * COARSE, Image.Format.RGBA8, kinds, 1);
@@ -434,6 +436,9 @@ final class Ground {
      */
     void tread(List<float[]> ways, List<float[]> squares) {
         java.util.Arrays.fill(wear, (byte) 0);
+        for (int i = 0; i < burnt.length; i++) {
+            wear[i * 4 + 3] = burnt[i];
+        }
         for (float[] p : ways) {
             float dx = p[2] - p[0], dz = p[3] - p[1], len = Math.max(1e-4f, dx * dx + dz * dz), out = p[4] + 0.7f;
             each(Math.min(p[0], p[2]) - out, Math.max(p[0], p[2]) + out, Math.min(p[1], p[3]) - out, Math.max(p[1], p[3]) + out, (x, z, o) -> {
@@ -452,6 +457,53 @@ final class Ground {
         send(wearMap, wear);
     }
 
+    /** How black the ground is burnt; the fourth part of what is worn. It grows over again in so many seconds of the world. */
+    private byte[] burnt = new byte[0];
+    private static final float HEALS = 170f, EVERY = 3f;
+    private boolean scars, scorched;
+    private float healed, sent;
+
+    /** Fire has been over a round of ground. */
+    void scorch(float x, float z, float r, float much) {
+        if (burnt.length == 0) {
+            return;
+        }
+        float out = r + 0.8f;
+        each(x - out, x + out, z - out, z + out, (px, pz, o) -> {
+            float d = (float) Math.hypot(px - x, pz - z) + (noise(px * 0.9f + 3f, pz * 0.9f) - 0.5f) * Math.min(2.2f, r * 0.7f);
+            int k = to255(much * (1f - smooth(r * 0.62f, r + 0.3f, d))) & 255;
+            if (k > (burnt[o / 4] & 255)) {
+                burnt[o / 4] = wear[o + 3] = (byte) k;
+                scars = scorched = true;
+            }
+        });
+    }
+
+    /** Lets it grow over. @param lived seconds of the world, {@code seconds} of the clock */
+    void heal(float lived, float seconds) {
+        healed += lived;
+        sent += seconds;
+        if (scars && healed >= EVERY) {
+            int by = Math.max(1, Math.round(255f * healed / HEALS));
+            healed = 0f;
+            scars = false;
+            for (int i = 0; i < burnt.length; i++) {
+                int k = burnt[i] & 255;
+                if (k > 0) {
+                    k = Math.max(0, k - by);
+                    burnt[i] = wear[i * 4 + 3] = (byte) k;
+                    scars |= k > 0;
+                }
+            }
+            scorched = true;
+        }
+        if (scorched && sent > 0.35f) {
+            sent = 0f;
+            scorched = false;
+            send(wearMap, wear);
+        }
+    }
+
     /** How much a place has been trodden or paved, 0..1. */
     float worn(float x, float z) {
         int i = (int) (x * COARSE), k = (int) (z * COARSE);
@@ -459,7 +511,7 @@ final class Ground {
             return 0f;
         }
         int o = (k * w * COARSE + i) * 4;
-        return Math.max(wear[o] & 255, wear[o + 1] & 255) / 255f;
+        return Math.max(Math.max(wear[o] & 255, wear[o + 1] & 255), (wear[o + 3] & 255) * 2 / 3) / 255f;
     }
 
     private interface Spot {

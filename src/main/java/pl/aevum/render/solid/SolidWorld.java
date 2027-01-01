@@ -87,6 +87,7 @@ public final class SolidWorld {
     private final Ripples ripples;
     private final Haze haze;
     private final Yard yard;
+    private final Aftermath aftermath;
     private final Smoke smoke;
     private final Flames flames;
     private final Wind wind;
@@ -126,6 +127,7 @@ public final class SolidWorld {
         glow = new Glow(app.getAssetManager());
         node.attachChild(glow.geometry());
         wonders = new Wonders(flames, smoke, still, (x, y, z, reach, strong) -> light(x, y, z, reach, strong * (0.35f + 0.65f * sky.night)));
+        aftermath = new Aftermath(land, ground, still, flames, smoke);
         smoke.geometry().setCullHint(com.jme3.scene.Spatial.CullHint.Never);
         node.attachChild(smoke.geometry());
         node.attachChild(flames.geometry());
@@ -173,6 +175,10 @@ public final class SolidWorld {
         ground.lay(world, height);
         scenery.lay(world);
         prints.lay(world);
+        if (world != laid) {
+            laid = world;
+            aftermath.clear();
+        }
         ripples.lay(world);
         haze.lay(world);
         trod = 0;
@@ -223,6 +229,8 @@ public final class SolidWorld {
             glow().pool(q, own(b.shapeSeed, 50 + k), 1f, 0.60f, 0.24f, strong * (door ? 0.45f : 1f));
         }
     }
+
+    private World laid;
 
     /** What moves on the water. */
     public Ripples ripples() {
@@ -313,6 +321,7 @@ public final class SolidWorld {
         Crowd.light(swaying.material(), time, tint, clouds, mist, wind, sky.snow * 0.74f, wet * 0.6f);
         Crowd.light(alive.material(), time, tint, clouds, mist, wind, 0f, wet * 0.4f);
         ground.grain();
+        ground.heal(sky.lived, sky.seconds);
         Material m = ground.material();
         m.setFloat("Time", time % 1000f);
         m.setColor("Color", tint);
@@ -862,8 +871,17 @@ public final class SolidWorld {
         }
     }
 
+    private float charring;
+
     /** What burns of a wood or a field. */
     public void burning(List<float[]> all) {
+        charring += sky.lived;
+        if (charring > 0.5f) {
+            charring = 0f;
+            for (float[] f : all) {
+                ground.scorch(f[0] + 0.5f, f[1] + 0.5f, 1.1f, 0.85f);
+            }
+        }
         for (float[] f : all) {
             if (!land.seen(f[0], f[1], 3f)) {
                 continue;
@@ -910,16 +928,19 @@ public final class SolidWorld {
     /** Lightning. @param left how much of it is still to come, 1 .. 0 */
     public void bolt(float x, float z, float left) {
         wonders.bolt(x, land.heightAt(x, z), z, left, sky.view);
+        ground.scorch(x, z, 1.3f, 0.9f);
     }
 
     /** Fire over a round of ground. @param much how much of it still burns, 1 .. 0 */
     public void blaze(float x, float z, float reach, float much) {
         wonders.fire(x, z, reach, much, time, land);
+        ground.scorch(x, z, reach, 1f - 0.5f * much);
     }
 
     /** A falling star. @param t 0 first seen .. 0.25 down .. 1 over */
     public void star(float x, float z, float reach, float t) {
         wonders.star(x, land.heightAt(x, z), z, reach, t, time, land);
+        aftermath.star(x, z, reach, t);
     }
 
     public void whirlwind(float x, float z) {
@@ -1045,6 +1066,8 @@ public final class SolidWorld {
                 folk.person(n, land.hue(n.group));
             }
         }
+        aftermath.watch(folk.heard, sky, wet);
+        aftermath.draw(sky, folk.heard);
     }
 
     /** Somebody of no name who sits or stands about, for the picture behind the menu. */
