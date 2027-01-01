@@ -135,7 +135,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
 
     // ---------- minimapa ----------
     private static final float MM_SIZE = 200f;   // bok minimapy w pikselach
-    private static final int MM_SAMPLES = 96;    // probki terenu (96x96 kafli mapy)
     private com.jme3.scene.Node mmNode;
     private Geometry mmTerrain, mmMarkers, mmFocus;
     private Material mmMat;
@@ -204,7 +203,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
 
             @Override
             public boolean cleared(float x, float z) {
-                return inSettlement(x, z);
+                return titleScene != null ? titleScene.covers(x, z) : inSettlement(x, z);
             }
 
             @Override
@@ -216,7 +215,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         hearing = new Hearing(app.getStateManager().getState(SimulationAppState.class).getSoundscape(), this::heightAt);
 
         entityShadowGeom = newGeom("entityShadows", shadowMat, RenderQueue.Bucket.Transparent);
-        overlayGeom = newGeom("overlay", spriteMat, RenderQueue.Bucket.Opaque);
+        overlayGeom = newGeom("overlay", shadowMat, RenderQueue.Bucket.Transparent);
         entityGeom = newGeom("entities", spriteMat, RenderQueue.Bucket.Opaque);
         rootNode = ((com.jme3.app.SimpleApplication) app).getRootNode();
         camera = app.getCamera();
@@ -1036,22 +1035,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         celebrateLeft = 12f;
     }
 
-    /**
-     * Skok kamery do punktu swiata (klikalna kronika/HUD, teleport z zewnatrz).
-     */
-    private float cineAngle;
-
-    /**
-     * Leniwy dryf kamery pod ekranem tytulowym: orbita wokol srodka swiata.
-     */
-    public void cinematicDrift(float tpf) {
-        cineAngle += tpf * 0.04f;
-        focus.x = gw * 0.5f + (float) Math.cos(cineAngle) * gw * 0.20f;
-        focus.z = gh * 0.5f + (float) Math.sin(cineAngle * 0.8f) * gh * 0.20f;
-        float target = Math.min(maxView(), gw * 0.30f);
-        viewSize += (target - viewSize) * Math.min(1f, tpf * 0.5f);
-    }
-
     public void focusOn(float x, float z) {
         followNpc = null;                              // teleport przerywa sledzenie
         focusTarget = new Vector3f(x + 0.5f, 0, z + 0.5f);
@@ -1190,7 +1173,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         if (mmNode != null) {
             // AKTUALIZACJA W MIEJSCU: teren sie zmienil (pedzel/pora roku), ale wezel, legenda
             // i znaczniki zyja dalej - zero mrugniecia, legenda nie ginie
-            mmTerrain.setMesh(minimapTerrainMesh());
+            mmTerrainMat.setTexture("ColorMap", minimapPicture());
             rebuildMinimapMarkers();
             return;
         }
@@ -1199,10 +1182,16 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             mmMat = new Material(app.getAssetManager(), "Common/MatDefs/Misc/Unshaded.j3md");
             mmMat.setBoolean("VertexColor", true);
         }
+        com.simsilica.lemur.Container rim = new com.simsilica.lemur.Container();   // zlocona rama jak w panelach
+        rim.setBackground(pl.aevum.ui.Skin.panel());
+        rim.setPreferredSize(new Vector3f(MM_SIZE + 14f, MM_SIZE + 14f, 1f));
+        rim.setLocalTranslation(-7f, MM_SIZE + 7f, -1f);
+        mmNode.attachChild(rim);
         mmNode.attachChild(mmQuadGeom("mmBg", -3, -3, MM_SIZE + 6, MM_SIZE + 6,
                 new ColorRGBA(0.05f, 0.06f, 0.09f, 1f), 0));
-        mmTerrain = new Geometry("mmTerrain", minimapTerrainMesh());
-        mmTerrainMat = mmMat.clone();
+        mmTerrain = new Geometry("mmTerrain", new com.jme3.scene.shape.Quad(MM_SIZE, MM_SIZE));
+        mmTerrainMat = new Material(app.getAssetManager(), "Common/MatDefs/Misc/Unshaded.j3md");
+        mmTerrainMat.setTexture("ColorMap", minimapPicture());
         mmTerrain.setMaterial(mmTerrainMat);
         mmTerrain.setLocalTranslation(0, 0, 1);
         mmNode.attachChild(mmTerrain);
@@ -1232,6 +1221,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
      */
     private void buildMinimapLegend() {
         mmLegend = new com.simsilica.lemur.Container();
+        mmLegend.setBackground(pl.aevum.ui.Skin.panel());
         String[][] rows = {
             {"mm.settlement", "0.80,0.80,0.85"},
             {"mm.monument", "1.0,0.85,0.25"},
@@ -1244,60 +1234,52 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             Label l = new Label("* " + I18n.get(r[0]));
             String[] c = r[1].split(",");
             l.setColor(new ColorRGBA(Float.parseFloat(c[0]), Float.parseFloat(c[1]), Float.parseFloat(c[2]), 1f));
-            l.setFontSize(18f);
+            pl.aevum.ui.Type.set(l, 18f);
             mmLegend.addChild(l);
         }
     }
 
+    /** Barwy mapki w kolejnosci Biome; lady cieplejsze niz w terenie, zeby czytaly sie w malym formacie. */
+    private static final int[] MM_COLORS = {0x1D3E58, 0x356C8C, 0xCDB885, 0x77904A, 0x4B6A36, 0x8F8661, 0x8B857C, 0xE8EEF2};
+
     /**
-     * Teren minimapy: siatka probek biomow (kolor biomu, raz na swiat).
+     * Teren minimapy jako obrazek: barwa biomu, cieniowanie rzezby, ciemny
+     * brzeg wody. Lustro X zgodnie z kamera izo.
      */
-    private Mesh minimapTerrainMesh() {
-        int n = MM_SAMPLES;
-        float cell = MM_SIZE / n;
-        float[] pos = new float[n * n * 4 * 3];
-        float[] col = new float[n * n * 4 * 4];
-        int[] idx = new int[n * n * 6];
-        int vi = 0, ci = 0, ii = 0, base = 0;
-        for (int i = 0; i < n; i++) {
-            int sx = Math.min(gw - 1, (int) ((n - 1 - i + 0.5f) * gw / n));   // lustro X (zgodnie z kamera izo)
-            for (int j = 0; j < n; j++) {
-                int sz = Math.min(gh - 1, (int) ((j + 0.5f) * gh / n));
-                ColorRGBA c = world.biomeAt(sx, sz).color;
-                float x0 = i * cell, y0 = j * cell;
-                pos[vi++] = x0;
-                pos[vi++] = y0;
-                pos[vi++] = 0;
-                pos[vi++] = x0 + cell;
-                pos[vi++] = y0;
-                pos[vi++] = 0;
-                pos[vi++] = x0 + cell;
-                pos[vi++] = y0 + cell;
-                pos[vi++] = 0;
-                pos[vi++] = x0;
-                pos[vi++] = y0 + cell;
-                pos[vi++] = 0;
-                for (int k = 0; k < 4; k++) {
-                    col[ci++] = c.r;
-                    col[ci++] = c.g;
-                    col[ci++] = c.b;
-                    col[ci++] = 1f;
+    private com.jme3.texture.Texture2D minimapPicture() {
+        int n = 300;
+        java.nio.ByteBuffer px = com.jme3.util.BufferUtils.createByteBuffer(n * n * 4);
+        for (int j = 0; j < n; j++) {
+            for (int i = 0; i < n; i++) {
+                float wx = (n - 1 - i + 0.5f) * gw / n, wz = (j + 0.5f) * gh / n;
+                float r = 0f, g = 0f, b = 0f;
+                int wet = 0;
+                for (int k = 0; k < 9; k++) {   // srednia z otoczenia: granice biomow sa miekkie
+                    int sx = Math.max(0, Math.min(gw - 1, (int) (wx + (k % 3 - 1) * 0.9f)));
+                    int sz = Math.max(0, Math.min(gh - 1, (int) (wz + (k / 3 - 1) * 0.9f)));
+                    int c = MM_COLORS[world.biomeAt(sx, sz).ordinal()];
+                    r += (c >> 16 & 255) / 9f;
+                    g += (c >> 8 & 255) / 9f;
+                    b += (c & 255) / 9f;
+                    wet += world.isWater(sx, sz) ? 1 : 0;
                 }
-                idx[ii++] = base;
-                idx[ii++] = base + 1;
-                idx[ii++] = base + 2;
-                idx[ii++] = base;
-                idx[ii++] = base + 2;
-                idx[ii++] = base + 3;
-                base += 4;
+                float lit = 1f;
+                if (wet == 0) {                 // swiatlo z lewej gory ekranu
+                    float slope = heightAt(wx - 0.8f, wz + 0.8f) - heightAt(wx + 0.8f, wz - 0.8f);
+                    lit = Math.max(0.62f, Math.min(1.35f, 1f - slope * 0.22f + (hash01(i * 31 + j, 1.3f) - 0.5f) * 0.05f));
+                } else if (wet < 9) {
+                    lit = 0.66f;                // obrys wybrzeza
+                }
+                px.put((byte) Math.min(255, (int) (r * lit))).put((byte) Math.min(255, (int) (g * lit)))
+                        .put((byte) Math.min(255, (int) (b * lit))).put((byte) 255);
             }
         }
-        Mesh m = new Mesh();
-        m.setBuffer(VertexBuffer.Type.Position, 3, pos);
-        m.setBuffer(VertexBuffer.Type.Color, 4, col);
-        m.setBuffer(VertexBuffer.Type.Index, 3, idx);
-        m.updateBound();
-        return m;
+        px.flip();
+        com.jme3.texture.Texture2D t = new com.jme3.texture.Texture2D(new com.jme3.texture.Image(
+                com.jme3.texture.Image.Format.RGBA8, n, n, px, com.jme3.texture.image.ColorSpace.sRGB));
+        t.setMagFilter(com.jme3.texture.Texture.MagFilter.Bilinear);
+        t.setMinFilter(com.jme3.texture.Texture.MinFilter.BilinearNoMipMaps);
+        return t;
     }
 
     /**
@@ -1900,12 +1882,15 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             }
         }
         if (mmNode != null && mmVisible) {
-            mmX = (app.getCamera().getWidth() - MM_SIZE) * 0.5f;
+            // na srodku, a w waskim oknie dalej w lewo, zeby legenda nie wchodzila pod panel statusu
+            float legend = mmLegend == null ? 0f : mmLegend.getPreferredSize().x;
+            mmX = Math.max(8f, Math.min((app.getCamera().getWidth() - MM_SIZE) * 0.5f,
+                    app.getCamera().getWidth() - 510f - MM_SIZE - legend - 20f));
             mmY = app.getCamera().getHeight() - MM_SIZE - 12f;
             mmNode.setLocalTranslation(mmX, mmY, 0);
             if (mmLegend != null && mmLegend.getParent() != null) {
                 // po PRAWEJ stronie minimapy, wyrownana do GORNEJ krawedzi (kontener rozwija sie w dol)
-                mmLegend.setLocalTranslation(mmX + MM_SIZE + 8f, mmY + MM_SIZE, 5);
+                mmLegend.setLocalTranslation(mmX + MM_SIZE + 12f, mmY + MM_SIZE + 7f, 5);
             }
             float k = MM_SIZE / Math.max(gw, gh);
             mmFocus.setLocalTranslation(MM_SIZE - focus.x * (MM_SIZE / gw), focus.z * (MM_SIZE / gh), 3);   // lustro X
@@ -2039,8 +2024,63 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         return false;
     }
 
+    private static final float[][] FW_COLORS = {{1f, 0.78f, 0.30f}, {1f, 0.34f, 0.26f}, {0.42f, 0.74f, 1f},
+        {0.48f, 1f, 0.50f}, {0.86f, 0.50f, 1f}, {1f, 0.95f, 0.85f}};
+
+    // ---------- obraz za ekranem tytulowym ----------
+    private TitleScene titleScene;
+    private float titleTime, viewBefore;
+    private final Vector3f focusBefore = new Vector3f();
+
+    /** Zimowa osada zamiast swiata gry, dopoki trwa menu; kadr gry wraca po wyjsciu. */
+    public void setTitleScene(boolean on) {
+        if (on == (titleScene != null)) {
+            return;
+        }
+        if (on) {
+            titleScene = new TitleScene();
+            viewBefore = viewSize;
+            focusBefore.set(focus);
+        } else {
+            titleScene = null;
+            viewSize = viewBefore;
+            focus.set(focusBefore);
+        }
+    }
+
+    private void refreshTitle(float tpf) {
+        titleTime += Math.min(tpf, 0.1f);
+        titleScene.settle(world, sim.getTrees(), this::heightAt);
+        // osada w prawej czesci kadru, widok powoli plynie
+        viewSize = 11.5f;
+        float right = (float) app.getCamera().getWidth() / app.getCamera().getHeight() * viewSize * 0.40f + (float) Math.sin(titleTime * 0.05) * 1.2f;
+        float up = -0.6f + (float) Math.cos(titleTime * 0.037) * 0.8f, high = heightAt(titleScene.x(), titleScene.z()) * 0.75f;
+        focus.x = titleScene.x() + high + (right + up) * 0.7071f;
+        focus.z = titleScene.z() + high + (-right + up) * 0.7071f;
+        updateCamera();
+        computeViewBounds();
+        billboardAxes(movers);
+        moverShadows.reset();
+        overlay.reset();
+        fillSky(tpf);
+        TitleScene.dress(sky);
+        solid.begin(sky);
+        titleScene.draw(solid, world, sky.seconds);
+        movers.apply(entityGeom);
+        moverShadows.apply(entityShadowGeom);
+        overlay.apply(overlayGeom);
+        solid.end();
+        if (hearing != null) {
+            hearing.update(Math.min(tpf, 0.1f), sim, world, solid, sky, (float) app.getCamera().getWidth() / app.getCamera().getHeight(), true);
+        }
+    }
+
     // ---------- encje ruchome (co klatke) ----------
     private void refreshEntities(float tpf) {
+        if (titleScene != null) {
+            refreshTitle(tpf);
+            return;
+        }
         computeViewBounds();   // prostokat kadru w swiecie - fundament testow inView w tej klatce
         updateMinimapView();   // ramka widoku na minimapie
         boolean detail = viewSize < 130f;   // z orbity drobiazgi i tak sa niewidoczne
@@ -2069,21 +2109,19 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             float gy = heightAt((float) s.x, (float) s.y);
             float st = (System.currentTimeMillis() % 1000000L) / 1000f;
             if (s.holy) {
-                float pulse = 0.8f + 0.2f * (float) Math.sin(st * 1.4);
-                moverShadows.addGlowDisc((float) s.x, gy + 0.05f, (float) s.y,
-                        4.2f * p * pulse, 1f, 0.93f, 0.60f, 0.16f * p);
-                for (int k = 0; k < 4; k++) {                 // iskry wznoszace sie z ziemi
-                    float rise = ((st * 0.35f + hash01(k, 3.3f)) % 1f);
-                    moverShadows.addGlowDisc((float) s.x + (hash01(k, 5.1f) - 0.5f) * 3f,
-                            gy + 0.4f + rise * 3.5f, (float) s.y + (hash01(k, 7.7f) - 0.5f) * 3f,
-                            0.25f * (1f - rise), 1f, 0.95f, 0.7f, 0.5f * p * (1f - rise));
+                solid.glow().shaft((float) s.x, gy, (float) s.y, 2.6f, 6.5f, (float) s.x, 1f, 0.90f, 0.58f, 0.30f * p);
+                for (int k = 0; k < 9; k++) {                 // iskry wznoszace sie z ziemi
+                    float rise = ((st * 0.16f + hash01(k, 3.3f)) % 1f);
+                    solid.glow().star((float) s.x + (hash01(k, 5.1f) - 0.5f) * 3.6f, gy + 0.2f + rise * 4f,
+                            (float) s.y + (hash01(k, 7.7f) - 0.5f) * 3.6f, 0.30f, hash01(k, 2.3f), 1f, 0.92f, 0.62f,
+                            0.9f * p * (float) Math.sin(Math.PI * rise));
                 }
             } else {
-                float swirl = (float) Math.sin(st * 0.6);
-                moverShadows.addGlowDisc((float) s.x + swirl * 0.8f, gy + 0.35f, (float) s.y,
-                        3.6f * p, 0.16f, 0.12f, 0.20f, 0.20f * p);
-                moverShadows.addGlowDisc((float) s.x - swirl * 0.6f, gy + 1.1f, (float) s.y,
-                        2.2f * p, 0.20f, 0.14f, 0.24f, 0.14f * p);
+                for (int k = 0; k < 7; k++) {                 // ciemne opary pelzaja nad przekleta ziemia
+                    float a = k * 0.9f + st * 0.10f, d = 0.6f + 2.2f * hash01(k, 4.4f);
+                    solid.glow().vapour((float) s.x + (float) Math.cos(a) * d, gy + 0.45f, (float) s.y + (float) Math.sin(a) * d,
+                            1.5f, hash01(k, 6.6f), 0.13f, 0.08f, 0.17f, 0.55f * p);
+                }
             }
         }
 
@@ -2092,8 +2130,8 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             float fx = (float) followNpc.x, fz = (float) followNpc.y;
             float fgy = heightAt(fx, fz);
             float pulse = 0.9f + 0.25f * (float) Math.sin(System.currentTimeMillis() / 220.0);
-            moverShadows.addGlowDisc(fx, fgy + 0.03f, fz, 1.1f * pulse, 1f, 0.85f, 0.30f, 0.30f);
-            movers.add(sprites.spark(1), fx, fgy + 3.1f + 0.15f * pulse, fz, 0.55f, false);
+            solid.glow().ring(fx, fgy + 0.06f, fz, 0.95f * pulse, 1f, 0.84f, 0.38f, 0.8f);
+            solid.glow().star(fx, fgy + 2.0f + 0.15f * pulse, fz, 0.55f, 0.3f, 1f, 0.88f, 0.45f, 1f);
         }
 
         // STADA PTAKOW: klucze w formacji V suna przez niebo; gesciej o swicie i zmierzchu,
@@ -2147,8 +2185,8 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 }
                 float swell = 0.7f + 0.3f * (float) Math.sin(mt * 0.4f + i * 1.7f);   // klab gestnieje/rzednie
                 float my = heightAt(wx, wz) + 0.3f + 0.4f * (float) Math.sin(mt * 0.25f + i);
-                moverShadows.addGlowDisc(wx, my, wz, (1.4f + hash01(i, 5.9f) * 1.2f) * swell,
-                        0.92f, 0.95f, 0.98f, 0.10f * dawnPhase * swell);
+                solid.glow().vapour(wx, my + 0.3f, wz, (1.9f + hash01(i, 5.9f) * 1.6f) * swell, hash01(i, 6.4f),
+                        0.86f, 0.90f, 0.94f, 0.30f * dawnPhase * swell);
             }
         }
 
@@ -2161,20 +2199,20 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         if (auroraDim > 0.2f && winterPhase > 0.3f && winterPhase < 0.75f) {
             float window = (float) Math.sin(Math.PI * (winterPhase - 0.3f) / 0.45f);   // narasta i gasnie
             float at = (System.currentTimeMillis() % 10000000L) / 1000f;
-            int ribbons = 3;
-            for (int rb = 0; rb < ribbons; rb++) {
-                float baseZ = focus.z - viewSize * 0.5f + rb * viewSize * 0.4f;
-                float drift = (float) Math.sin(at * 0.15 + rb) * viewSize * 0.3f;
-                ColorRGBA col = rb == 1 ? new ColorRGBA(0.4f, 1f, 0.6f, 1f) // zielona wstega (klasyczna)
-                        : new ColorRGBA(0.5f, 0.4f, 1f, 1f);                  // fioletowe boczne
-                int discs = 24;
-                for (int i = 0; i < discs; i++) {
-                    float fx = focus.x - viewSize + (2f * viewSize) * i / (float) discs + drift;
-                    float wave = (float) Math.sin(at * 0.6 + i * 0.5 + rb * 2.0);
-                    float fz = baseZ + wave * 3f;
-                    float hy = heightAt(fx, fz) + 14f + wave * 3f;           // wysoko nad ziemia
-                    float a = 0.18f * window * auroraDim * (0.6f + 0.4f * (float) Math.sin(at + i));
-                    moverShadows.addGlowDisc(fx, hy, fz, 2.6f, col.r, col.g, col.b, a);
+            // kurtyny swiatla w glebi kadru: w osiach ekranu, wysoko nad ziemia
+            for (int rb = 0; rb < 3; rb++) {
+                float deep = viewSize * (0.35f + 0.42f * rb), drift = (float) Math.sin(at * 0.05 + rb) * viewSize * 0.2f;
+                int n = 26;
+                float[] prev = null;
+                for (int i = 0; i <= n; i++) {
+                    float s = (i / (float) n * 2f - 1f) * viewSize * 1.9f + drift;
+                    float d = deep + (float) (Math.sin(at * 0.11 + i * 0.33 + rb * 2.0) * 0.10 + Math.sin(at * 0.07 + i * 0.13) * 0.14) * viewSize;
+                    float[] p = {focus.x + (d - s) * 0.7071f, 9f + viewSize * 0.10f, focus.z + (d + s) * 0.7071f};
+                    if (prev != null) {
+                        solid.glow().curtain(prev[0], prev[1], prev[2], p[0], p[1], p[2], viewSize * 0.75f, 0.2f + rb * 0.31f,
+                                (i - 1) / (float) n, i / (float) n, 0.22f, 0.95f, 0.52f, 0.62f * window * auroraDim);
+                    }
+                    prev = p;
                 }
             }
         }
@@ -2182,21 +2220,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         // TECZA: kolorowy luk po ulewie, gasnacy z czasem; wysoko nad krajobrazem przed kamera
         if (rainbowLeft > 0f) {
             float fade = Math.min(1f, rainbowLeft / 9f) * (1f - nightAmt);
-            float cx = focus.x, cz = focus.z + viewSize * 0.5f;   // srodek luku za scena
-            float[][] bands = {{1f, 0.2f, 0.2f}, {1f, 0.6f, 0.2f}, {1f, 1f, 0.3f},
-            {0.3f, 0.9f, 0.3f}, {0.3f, 0.5f, 1f}, {0.6f, 0.3f, 0.9f}};
-            for (int band = 0; band < bands.length; band++) {
-                float rad = viewSize * (1.05f + band * 0.035f);
-                int seg = 40;
-                for (int i = 0; i <= seg; i++) {
-                    double a = Math.PI * i / seg;                 // luk od 0 do PI (polkole)
-                    float px = cx + (float) Math.cos(a) * rad;
-                    float pz = cz - (float) Math.sin(a) * rad * 0.5f;   // splaszczony w rzucie izo
-                    float py = heightAt(px, pz) + 6f + (float) Math.sin(a) * viewSize * 0.55f;
-                    moverShadows.addGlowDisc(px, py, pz, viewSize * 0.03f,
-                            bands[band][0], bands[band][1], bands[band][2], 0.16f * fade);
-                }
-            }
+            solid.glow().rainbow(focus.x, heightAt(focus.x, focus.z) + 6f, focus.z, viewSize * 1.45f, 0.42f * fade);
         }
 
         // SPADAJACE GWIAZDY: rzadkie meteory przecinaja czyste nocne niebo swietlista smuga.
@@ -2214,13 +2238,13 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 float sx = focus.x - viewSize + hash01(m, 8.3f) * viewSize * 1.5f + prog * viewSize * 0.8f;
                 float sz = focus.z - viewSize * 0.7f + hash01(m, 4.9f) * viewSize * 0.6f + prog * viewSize * 0.5f;
                 float sy = heightAt(sx, sz) + 22f - prog * 6f;          // opada lekko lecac
-                for (int ttl = 0; ttl < 6; ttl++) {                     // ogon smugi (6 gasnacych iskier)
+                for (int ttl = 0; ttl < 6; ttl++) {                     // ogon smugi
                     float back = ttl * 0.09f;
                     float bx = sx - (prog > back ? viewSize * 0.8f * back : 0);
                     float bz = sz - (prog > back ? viewSize * 0.5f * back : 0);
                     float by = heightAt(bx, bz) + 22f - (prog - back) * 6f;
                     float a = 0.5f * meteorDim * (1f - ttl / 6f) * (float) Math.sin(Math.PI * prog);
-                    moverShadows.addGlowDisc(bx, by, bz, 0.4f * (1f - ttl / 8f), 1f, 0.97f, 0.85f, a);
+                    solid.glow().mote(bx, by, bz, 0.55f * (1f - ttl / 8f), 1f, 0.97f, 0.85f, Math.min(1f, a * 1.7f));
                 }
             }
         }
@@ -2240,7 +2264,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 float wx = baseX + (float) Math.sin(lt * 1.1f + i * 1.3f) * 1.6f;   // wirowanie w locie
                 float yy = fallH - ((lt * 1.6f + hash01(i, 5.2f) * fallH) % fallH);  // powolne opadanie
                 float ground = heightAt(wx, wz);
-                solid.leaf(wx, ground + 0.1f + yy, wz, lt * (1.6f + hash01(i, 3.3f)) + i, i);
+                solid.leaf(wx, ground + 0.1f + yy, wz, lt * (1.6f + hash01(i, 3.3f)) + i, i % 4);
             }
         }
 
@@ -2299,8 +2323,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 }
                 float blink = blinkRaw * blinkRaw * blinkRaw;      // krotkie, ostre rozblyski
                 float fy = heightAt(wx, wz) + 0.7f + 0.45f * (float) Math.sin(ft * 0.6f + i);
-                moverShadows.addGlowDisc(wx, fy, wz, 0.22f + 0.10f * blink,
-                        0.62f, 1.0f, 0.45f, 0.35f * blink * fireflyDim);
+                solid.glow().mote(wx, fy, wz, 0.26f + 0.14f * blink, 0.62f, 1.0f, 0.35f, 0.9f * blink * fireflyDim);
             }
         }
 
@@ -2324,19 +2347,13 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             if (b.type == Building.Type.MONUMENT && b.progress >= 1.0 && !ruined) {
                 float bt = (System.currentTimeMillis() % 1000000L) / 1000f;
                 float pulse = 0.75f + 0.25f * (float) Math.sin(bt * 1.6);
-                for (int h = 0; h < 10; h++) {                  // kolumna: dyski coraz wyzej, wezsze i slabsze
-                    float hy = h / 9f;
-                    moverShadows.addGlowDisc(b.x + 0.5f, gy + 0.5f + hy * 9f, b.y + 0.5f,
-                            (1.1f - hy * 0.7f) * pulse, 1f, 0.9f, 0.45f,
-                            0.32f * (1f - hy * 0.6f) * (0.6f + 0.4f * nightAmt));   // jasniejszy noca
-                }
-                for (int k = 0; k < 6; k++) {                   // iskry wznoszace sie wzdluz slupa
-                    float rise = ((bt * 0.4f + hash01(k, 3.7f)) % 1f);
-                    float ang = hash01(k, 6.2f) * 6.283f;
-                    float rr = (1f - rise) * 0.8f;
-                    moverShadows.addGlowDisc(b.x + 0.5f + (float) Math.cos(ang) * rr,
-                            gy + 0.6f + rise * 8.5f, b.y + 0.5f + (float) Math.sin(ang) * rr,
-                            0.2f * (1f - rise), 1f, 0.95f, 0.6f, 0.5f * (1f - rise));
+                solid.glow().shaft(b.x + 0.5f, gy + 0.4f, b.y + 0.5f, 1.5f * (0.9f + 0.1f * pulse), 11f, 0.3f,
+                        1f, 0.86f, 0.42f, 0.55f * (0.5f + 0.5f * nightAmt));
+                for (int k = 0; k < 9; k++) {                   // iskry wznoszace sie wzdluz slupa
+                    float rise = ((bt * 0.14f + hash01(k, 3.7f)) % 1f);
+                    float ang = hash01(k, 6.2f) * 6.283f + bt * 0.5f, rr = 0.9f - 0.5f * rise;
+                    solid.glow().star(b.x + 0.5f + (float) Math.cos(ang) * rr, gy + 0.6f + rise * 8.5f, b.y + 0.5f + (float) Math.sin(ang) * rr,
+                            0.30f, hash01(k, 1.9f), 1f, 0.90f, 0.55f, (float) Math.sin(Math.PI * rise));
                 }
             }
             // NOCNE SWIATLA: cieple halo od ognisk, okien chat, piecow i kapliczek (ruiny nie swieca)
@@ -2392,18 +2409,10 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             float rise = soulRise(s[2]);                      // przyspiesza ku niebu, bez sufitu
             float sway = (float) Math.sin(s[2] * 2.2) * 0.5f; // lagodne kolysanie w locie
             float gy = heightAt(s[0], s[1]);
-            int sf = (int) (s[2] * 7) % 3;                    // trzepot skrzydel ~7 Hz
             float sy2 = gy + 1.0f + rise;
             // BEZ wygaszania: dusza ma doleciec poza krawedz ekranu, nie rozplynac sie w polowie
             float shrink = 1f / (1f + s[2] * 0.06f);          // subtelne malenie = wrazenie oddalania
-            movers.add(sprites.soul(sf), s[0] + sway, sy2, s[1], 0.95f * shrink, false);
-            moverShadows.addGlowDisc(s[0] + sway, sy2 + 0.3f, s[1],
-                    0.85f * shrink, 1f, 0.98f, 0.80f, 0.34f);              // aureola
-            for (int k = 1; k <= 4; k++) {                                  // swietlista smuga w dol
-                float back = k * 0.55f;
-                moverShadows.addGlowDisc(s[0] + sway * (1f - k * 0.2f), sy2 - back, s[1],
-                        (0.55f - k * 0.09f) * shrink, 1f, 0.96f, 0.72f, 0.20f * (1f - k / 5f));
-            }
+            solid.soul(s[0] + sway, sy2, s[1], 1.05f * shrink, s[2]);
         }
         // OGNISKA STRAZNICZE: noca ufortyfikowane osady plona ogniami warty na palisadzie.
         // Liczba i jasnosc rosna z fortLevel - twierdza czuwa, bezbronna osada trwa w ciemnosci.
@@ -2451,15 +2460,14 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             float ft = fe[2];
             float fg = heightAt(fe[0], fe[1]);
             float pulse = 0.6f + 0.4f * (float) Math.sin(ft * 4.0);
-            moverShadows.addGlowDisc(fe[0], fg + 0.05f, fe[1], 3f * pulse, 1f, 0.85f, 0.4f, 0.22f);
-            int sparks = 10;
-            for (int k = 0; k < sparks; k++) {
-                float ang = hash01(k, 3.3f) * 6.283f;
-                float rr = hash01(k, 6.7f) * 2.2f;
-                float rise = ((ft * 0.7f + hash01(k, 8.1f)) % 1f);
-                float sx = fe[0] + (float) Math.cos(ang) * rr;
-                float sz = fe[1] + (float) Math.sin(ang) * rr;
-                movers.add(sprites.spark(k % 2), sx, fg + 0.4f + rise * 4f, sz, 0.5f * (1f - rise), false);
+            solid.lamp(fe[0], fg + 1.5f, fe[1], 7f, 0.45f * pulse * Math.min(1f, 6f - ft));
+            for (int k = 0; k < 40; k++) {                     // konfetti i iskry nad placem
+                float ang = hash01(k, 3.3f) * 6.283f, rr = 0.4f + hash01(k, 6.7f) * 3.0f;
+                float rise = ((ft * 0.45f + hash01(k, 8.1f)) % 1f);
+                float sx = fe[0] + (float) Math.cos(ang) * rr, sz = fe[1] + (float) Math.sin(ang) * rr;
+                float[] c = FW_COLORS[k % FW_COLORS.length];
+                solid.glow().star(sx, fg + 0.5f + (float) Math.sin(Math.PI * rise) * 4.2f, sz, 0.30f, hash01(k, 1.2f),
+                        c[0], c[1], c[2], (1f - rise) * Math.min(1f, 6f - ft));
             }
         }
 
@@ -2511,7 +2519,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             float fade = Math.max(0f, 1f - at / 2.5f);
             moverShadows.addGlowDisc(al[0], g2 + 0.05f, al[1], 1.6f * (0.7f + 0.5f * pulse),
                     1f, 0.15f, 0.12f, 0.5f * pulse * fade);
-            movers.add(sprites.spark(0), al[0], g2 + 4.2f + pulse * 0.4f, al[1], 0.7f * fade, false);
+            solid.glow().star(al[0], g2 + 4.2f + pulse * 0.4f, al[1], 0.9f, 0.5f, 1f, 0.25f, 0.16f, fade);
         }
 
         // PIORUN: rozgaleziona blyskawica z rozblyskiem u stop
@@ -2528,14 +2536,13 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                     continue;
                 }
                 float cx = (float) t.homeX, cz = (float) t.homeY, g0 = heightAt(cx, cz);
-                for (int k = 0; k < 12; k++) {
+                for (int k = 0; k < 34; k++) {
                     float ang = hash01(k, 3.1f) * 6.283f;
-                    float rr = hash01(k, 5.9f) * 3f;
+                    float rr = hash01(k, 5.9f) * 6f;
                     float fall = ((pt * 0.5f + hash01(k, 7.3f)) % 1f);   // klosy opadaja z gory
                     float sx = cx + (float) Math.cos(ang) * rr;
                     float sz = cz + (float) Math.sin(ang) * rr;
-                    moverShadows.addGlowDisc(sx, g0 + 4f - fall * 4f, sz, 0.25f * (1f - fall),
-                            1f, 0.85f, 0.3f, 0.5f * (1f - fall) * pf);
+                        solid.glow().star(sx, g0 + 5f - fall * 5f, sz, 0.42f, hash01(k, 2.2f), 1f, 0.82f, 0.30f, (float) Math.sin(Math.PI * fall) * pf);
                 }
             }
         }
@@ -2553,15 +2560,14 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                         cx + (float) Math.cos(a1) * rad, cz + (float) Math.sin(a1) * rad,
                         0.30f, 0.62f, 0.60f, 0.55f, false, 0.16f);
             }
-            int sparks = 14;
+            int sparks = 26;
             for (int i = 0; i < sparks; i++) {
                 double ang = i / (double) sparks * Math.PI * 2;
                 float rise = ((ft * 0.8f + hash01(i, 4.6f)) % 1f);
                 float sx = cx + (float) Math.cos(ang) * rad;
                 float sz = cz + (float) Math.sin(ang) * rad;
                 float sy = heightAt(sx, sz) + 0.3f + rise * 2.5f;
-                moverShadows.addGlowDisc(sx, sy, sz, 0.3f * (1f - rise), 0.7f, 0.7f, 0.65f,
-                        0.5f * (1f - rise) * intensity);
+                solid.wisp(sx, sy, sz, 0.55f + 0.5f * rise, hash01(i, 2.8f), rise, 0.62f, 0.6f * (1f - rise) * intensity);
             }
         }
 
@@ -2579,11 +2585,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                         cx + (float) Math.cos(a1) * rad, cz + (float) Math.sin(a1) * rad,
                         0.18f, 1f, 0.85f, 0.2f, false, 0.14f);
             }
-            for (int h = 0; h < 5; h++) {                       // slup swiatla wskazujacy z gory
-                float hy = h / 4f;
-                moverShadows.addGlowDisc(cx, g0 + 1.5f + hy * 4f, cz, 0.5f * (1f - hy * 0.5f),
-                        1f, 0.9f, 0.35f, 0.4f * (1f - hy) * Math.min(1f, highlightLeft / 5f));
-            }
+            solid.glow().shaft(cx, g0 + 0.5f, cz, 1.7f, 8f, 0.7f, 1f, 0.88f, 0.40f, 0.85f * Math.min(1f, highlightLeft / 5f));
         }
 
         // ROZKWIT: zielone iskry zyznosci opadaja jak listki nad odnowionym terenem
@@ -2599,8 +2601,11 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 float fall = ((lt * 0.5f + hash01(i, 8.2f)) % 1f);        // opadanie 1..0
                 float my = heightAt(mx, mz) + 0.3f + (1f - fall) * 4.5f;
                 float sway = (float) Math.sin(lt * 2.0 + i) * 0.4f;       // listki wiruja opadajac
-                moverShadows.addGlowDisc(mx + sway, my, mz, 0.28f,
-                        0.35f, 0.9f, 0.30f, 0.4f * intensity * fall);
+                if (i % 3 != 0) {
+                    solid.leaf(mx + sway, my, mz, lt * (1.5f + hash01(i, 3.3f)) + i, 4 + i % 4);   // mlode liscie i platki
+                } else {
+                    solid.glow().star(mx + sway, my, mz, 0.50f, hash01(i, 4.9f), 0.62f, 1f, 0.42f, intensity * (float) Math.sin(Math.PI * fall));
+                }
             }
         }
 
@@ -2608,7 +2613,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         if (plagueLeft > 0f) {
             float pt = (System.currentTimeMillis() % 1000000L) / 1000f;
             float intensity = Math.min(1f, plagueLeft / 4.5f);
-            int clouds = Math.min(300, (int) (plagueR * plagueR * 2.5f));
+            int clouds = Math.min(160, (int) (plagueR * plagueR * 1.6f));
             for (int i = 0; i < clouds; i++) {
                 float ang = hash01(i, 2.7f) * 6.283f;
                 float rr = hash01(i, 5.4f) * plagueR;
@@ -2617,8 +2622,8 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 float rise = ((pt * 0.35f + hash01(i, 8.1f)) % 1f);
                 float py = heightAt(px, pz) + 0.1f + rise * 3.0f;
                 float sway = (float) Math.sin(pt * 1.5f + i) * 0.6f;
-                moverShadows.addGlowDisc(px + sway, py, pz, 1.4f + rise * 0.5f,
-                        0.45f, 0.75f, 0.25f, 0.40f * (1f - rise) * intensity);
+                solid.glow().vapour(px + sway, py + 0.3f, pz, 1.3f + rise * 0.9f, hash01(i, 3.8f),
+                        0.36f, 0.52f, 0.14f, 0.50f * (float) Math.sin(Math.PI * Math.min(1f, rise + 0.12f)) * intensity);
             }
         }
 
@@ -2627,12 +2632,9 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             float bt = (System.currentTimeMillis() % 1000000L) / 1000f;
             float intensity = Math.min(1f, blessLeft / 4f);
             float bgy = heightAt(blessX, blessZ);
-            for (int h = 0; h < 6; h++) {   // pionowy slup jasnych dyskow
-                float hy = h / 5f;
-                moverShadows.addGlowDisc(blessX, bgy + 0.05f + hy * 7f, blessZ,
-                        (blessR * 0.6f) * (1f - hy * 0.5f), 1f, 0.92f, 0.55f,
-                        0.28f * (1f - hy) * intensity);
-            }
+            solid.glow().shaft(blessX, bgy, blessZ, blessR * 0.95f, 13f, 0.4f, 1f, 0.88f, 0.52f, 0.85f * intensity);
+            solid.glow().ring(blessX, bgy + 0.08f, blessZ, blessR, 1f, 0.88f, 0.52f, 0.45f * intensity);
+            solid.lamp(blessX, bgy + 2f, blessZ, Math.min(15f, blessR + 4f), 0.55f * intensity);
             int sparks = Math.min(200, (int) (blessR * blessR));
             for (int i = 0; i < sparks; i++) {   // iskry laski wznosza sie i migocza
                 float ang = hash01(i, 3.7f) * 6.283f;
@@ -2641,8 +2643,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 float sz = blessZ + (float) Math.sin(ang) * rr;
                 float rise = ((bt * 0.6f + hash01(i, 8.3f)) % 1f);
                 float sy = heightAt(sx, sz) + 0.3f + rise * 5.5f;
-                float bl = 0.5f + 0.5f * (float) Math.sin(bt * 6.0 + i);
-                movers.add(sprites.spark(1), sx, sy, sz, 0.4f + 0.2f * bl, false);
+                solid.glow().star(sx, sy, sz, 0.36f, hash01(i, 2.9f), 1f, 0.92f, 0.60f, intensity * (float) Math.sin(Math.PI * rise));
             }
         }
 
@@ -2661,27 +2662,25 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             float t = f[2] / FW_LIFE;
             float groundY = heightAt(f[0], f[1]);
             float apexY = groundY + 8.5f;
-            int hue = (int) f[3];
+            float[] c = FW_COLORS[(int) f[3] % FW_COLORS.length];
             if (t < FW_LAUNCH) {
                 float k = t / FW_LAUNCH;
-                movers.add(sprites.spark(hue), f[0], groundY + 1.5f + k * 7f, f[1], 0.45f, false);
+                for (int q = 0; q < 6; q++) {                  // rakieta z ogonem iskier
+                    solid.glow().mote(f[0], groundY + 1.5f + Math.max(0f, k - q * 0.07f) * 7f, f[1], 0.34f - 0.04f * q, 1f, 0.82f, 0.50f, 1f - q * 0.15f);
+                }
             } else {
-                float tb = (t - FW_LAUNCH) / (1f - FW_LAUNCH);
-                float r = tb * 3.0f;
-                float scale = Math.max(0.12f, 0.95f * (1f - tb));
-                for (int k = 0; k < 12; k++) {
-                    float a = (float) (k * 0.5236f + f[4]);
-                    float e = -0.25f + 1.15f * (((k * 5 + (int) (f[4] * 10)) % 12) / 11f);
-                    float px = f[0] + (float) (Math.cos(a) * Math.cos(e)) * r;
-                    float pz = f[1] + (float) (Math.sin(a) * Math.cos(e)) * r;
-                    float py = apexY + (float) Math.sin(e) * r - 3.2f * tb * tb;
-                    movers.add(sprites.spark(hue), px, py, pz, scale, false);
+                float tb = (t - FW_LAUNCH) / (1f - FW_LAUNCH), out = 1f - (1f - tb) * (1f - tb), left = 1f - tb;
+                solid.glow().mote(f[0], apexY, f[1], 3.4f * (1f - tb * 0.5f), c[0], c[1], c[2], 0.75f * left * left * left);
+                for (int k = 0; k < 44; k++) {                 // kula iskier, kazda ciagnie slad
+                    double e = Math.asin(2.0 * (k + 0.5) / 44.0 - 1.0), a = k * 2.39996 + f[4];
+                    for (int q = 0; q < 3; q++) {
+                        float back = Math.max(0f, out - q * 0.055f), r = back * 3.6f;
+                        solid.glow().star(f[0] + (float) (Math.cos(a) * Math.cos(e)) * r, apexY + (float) Math.sin(e) * r - 2.6f * tb * tb,
+                                f[1] + (float) (Math.sin(a) * Math.cos(e)) * r, (0.85f - 0.20f * q) * (0.40f + 0.60f * left), k * 0.13f + q * 0.3f,
+                                c[0], c[1], c[2], left * (1f - 0.3f * q));
+                    }
                 }
-                if (tb < 0.25f) {   // blysk rozswietla ziemie pod rozblyskiem
-                    float k2 = 1f - tb / 0.25f;
-                    moverShadows.addGlowDisc(f[0], groundY + 0.04f, f[1], 4.5f,
-                            1.0f, 0.85f, 0.55f, 0.30f * k2);
-                }
+                solid.lamp(f[0], groundY + 3f, f[1], 13f, 0.75f * left * left);   // blask na dachach
             }
         }
 
@@ -2698,8 +2697,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                     j[3] > 0 ? -Math.PI / 4 : 3 * Math.PI / 4, 1.15f * (float) Math.cos(Math.PI * t));
             if (t < 0.18f || t > 0.80f) {
                 float k = t < 0.18f ? (1f - t / 0.18f) : ((t - 0.80f) / 0.20f);
-                moverShadows.addGlowDisc(j[0], baseY + 0.03f, j[1],
-                        0.22f + 0.45f * (1f - k), 0.85f, 0.92f, 1.0f, 0.30f * k);
+                solid.glow().ring(j[0], baseY + 0.03f, j[1], 0.22f + 0.55f * (1f - k), 0.85f, 0.94f, 1f, 0.55f * k);
             }
         }
 
@@ -2720,8 +2718,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             if (t.leader != null && !t.leader.dead
                     && inView((float) t.leader.x, (float) t.leader.y, 2f)) {
                 float lx = (float) t.leader.x, lz = (float) t.leader.y;
-                // Korona nie ma animacji, więc wywołujemy po prostu crown()
-                movers.add(sprites.crown(), lx, heightAt(lx, lz) + 2.0f, lz, 0.8f, false);
+                solid.crown(lx, heightAt(lx, lz) + 1.85f, lz);
                 if (t.threatened) {   // RALLY: zlota luna wokol dowodcy w godzinie proby
                     float rt = (System.currentTimeMillis() % 1000000L) / 1000f;
                     float pulse = 0.75f + 0.25f * (float) Math.sin(rt * 3.2);
@@ -2752,12 +2749,8 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             float pt = (System.currentTimeMillis() % 1000000L) / 1000f;
             float pulse = 0.6f + 0.4f * (float) Math.sin(pt * (1.5 + 2.5 * urgency));
             float g0 = heightAt((float) p.x, (float) p.y);
-            for (int h = 0; h < 7; h++) {
-                float hy = h / 6f;
-                moverShadows.addGlowDisc((float) p.x, g0 + 1f + hy * 9f, (float) p.y,
-                        (1.3f - hy * 0.8f) * pulse, 1f, 0.95f, 0.70f,
-                        0.18f * (1f - hy * 0.7f) * (float) p.fervour);
-            }
+            solid.glow().shaft((float) p.x, g0 + 0.5f, (float) p.y, 1.8f * (0.85f + 0.15f * pulse), 11f, (float) p.x * 0.1f,
+                    1f, 0.94f, 0.72f, 0.60f * (0.55f + 0.45f * pulse) * (float) p.fervour);
         }
 
         movers.apply(entityGeom);
@@ -2774,11 +2767,8 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         }
     }
 
-    /**
-     * Wszystko, co jest bryla: pora dnia i pogoda, potem to, co rosnie, stoi i
-     * chodzi. Budynki, wedrowcy i sztandary dochodza w refreshEntities.
-     */
-    private void beginSolid(float tpf) {
+    /** Pora dnia, roku i pogoda tak, jak je widac. */
+    private void fillSky(float tpf) {
         SimulationAppState s = app.getStateManager().getState(SimulationAppState.class);
         sky.night = nightAmt;
         sky.snow = snowAmt();
@@ -2794,6 +2784,14 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         sky.seconds = Math.min(tpf, 0.1f);
         sky.lived = s != null && s.paused ? 0f : sky.seconds;
         solid.aspect((float) app.getCamera().getWidth() / app.getCamera().getHeight());
+    }
+
+    /**
+     * Wszystko, co jest bryla: pora dnia i pogoda, potem to, co rosnie, stoi i
+     * chodzi. Budynki, wedrowcy i sztandary dochodza w refreshEntities.
+     */
+    private void beginSolid(float tpf) {
+        fillSky(tpf);
         solid.begin(sky);
         solid.trees(sim.getTrees());
         solid.flora(sim.getFlora());
@@ -2859,7 +2857,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 double a0 = i / (double) seg * Math.PI * 2, a1 = (i + 1) / (double) seg * Math.PI * 2;
                 groundLine(cx + (float) Math.cos(a0) * rad, cz + (float) Math.sin(a0) * rad,
                         cx + (float) Math.cos(a1) * rad, cz + (float) Math.sin(a1) * rad,
-                        0.14f, r, g, 0.18f, false, 0.12f);
+                        0.11f, 0.25f + r * 0.6f, 0.20f + g * 0.55f, 0.16f, false, 0.12f);   // stonowane: informuje, nie dominuje
             }
         }
     }
@@ -3116,18 +3114,19 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             if (len < 1e-5f) {
                 return;
             }
-            float nx2 = -dz / len * w * 0.5f, nz2 = dx / len * w * 0.5f;
-            ensure(4, 6);
-            int va  = putV(x0 + nx2, y0, z0 + nz2, r, g, b, a);
-            int vb = putV(x1 + nx2, y1, z1 + nz2, r, g, b, a);
-            int vc = putV(x1 - nx2, y1, z1 - nz2, r, g, b, a);
-            int vd = putV(x0 - nx2, y0, z0 - nz2, r, g, b, a);
-            idx[iCount++] = va;
-            idx[iCount++] = vb;
-            idx[iCount++] = vc;
-            idx[iCount++] = va;
-            idx[iCount++] = vc;
-            idx[iCount++] = vd;
+            // miekkie brzegi: pelna barwa w osi, nic na skraju
+            float nx2 = -dz / len * w, nz2 = dx / len * w;
+            ensure(6, 12);
+            int m0 = putV(x0, y0, z0, r, g, b, a), m1 = putV(x1, y1, z1, r, g, b, a);
+            for (int e = -1; e <= 1; e += 2) {
+                int s0 = putV(x0 + nx2 * e, y0, z0 + nz2 * e, r, g, b, 0f), s1 = putV(x1 + nx2 * e, y1, z1 + nz2 * e, r, g, b, 0f);
+                idx[iCount++] = m0;
+                idx[iCount++] = m1;
+                idx[iCount++] = s1;
+                idx[iCount++] = m0;
+                idx[iCount++] = s1;
+                idx[iCount++] = s0;
+            }
         }
 
         private void ensure(int addV, int addI) {

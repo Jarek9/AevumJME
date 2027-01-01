@@ -21,9 +21,7 @@ import com.simsilica.lemur.GuiGlobals;
 import com.simsilica.lemur.Insets3f;
 import com.simsilica.lemur.Label;
 import com.simsilica.lemur.component.BoxLayout;
-import com.simsilica.lemur.component.QuadBackgroundComponent;
 import com.simsilica.lemur.event.MouseAppState;
-import com.simsilica.lemur.style.BaseStyles;
 
 import pl.aevum.audio.Soundscape;
 import pl.aevum.i18n.I18n;
@@ -51,6 +49,8 @@ import java.util.Locale;
 import java.util.Random;
 import pl.aevum.sim.Prayer;
 import pl.aevum.sim.Scenario;
+import pl.aevum.ui.Skin;
+import pl.aevum.ui.Type;
 
 public class AevumApp extends SimpleApplication implements ActionListener {
 
@@ -203,16 +203,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         setDisplayFps(false);
 
         GuiGlobals.initialize(this);
-        BaseStyles.loadGlassStyle();
-        GuiGlobals.getInstance().getStyles().setDefaultStyle("glass");
-        // spojny rozmiar czcionki dla WSZYSTKICH etykiet i przyciskow (HUD, Lupa, panele) - jedno zrodlo prawdy
-        // spojny rozmiar czcionki I ODSTEPY dla WSZYSTKICH etykiet i przyciskow - jedno zrodlo prawdy
-        var lblStyle = GuiGlobals.getInstance().getStyles().getSelector(Label.ELEMENT_ID, "glass");
-        lblStyle.set("fontSize", 16f);
-        lblStyle.set("insets", new Insets3f(3f, 8f, 3f, 8f));    // oddech wokol tekstu (gora, lewo, dol, prawo)
-        var btnStyle = GuiGlobals.getInstance().getStyles().getSelector(Button.ELEMENT_ID, "glass");
-        btnStyle.set("fontSize", 16f);
-        btnStyle.set("insets", new Insets3f(4f, 8f, 4f, 8f));
+        Skin.install(assetManager);   // wyglad, kroj i rozmiar liter wszystkich paneli - jedno zrodlo prawdy
 
         // wczytaj zapamietany jezyk UI (preferencja miedzy sesjami)
         String savedLang = prefs.get("uiLang", null);
@@ -542,7 +533,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         helpPanel.setBackground(panelBg());
         helpPanel.setInsets(new Insets3f(10f, 12f, 10f, 12f));
         helpTitle = header(I18n.get("help.controls.title"));
-        helpTitle.setFontSize(20f);
+        Type.set(helpTitle, 20f);
         helpTabs = new Button[helpSections.length];
         for (int i = 0; i < helpSections.length; i++) {
             final int idx = i;
@@ -571,17 +562,17 @@ public class AevumApp extends SimpleApplication implements ActionListener {
 
         // 3. Nagłówek i wstęp (z powiększoną czcionką)
         Label headerLabel = header(I18n.get("welcome.title"));
-        headerLabel.setFontSize(32f); // Powiększona czcionka nagłówka
+        Type.set(headerLabel, 32f); // Powiększona czcionka nagłówka
         welcomePanel.addChild(headerLabel);
 
         Label introLabel = new Label(I18n.get("welcome.intro"));
-        introLabel.setFontSize(22f); // Powiększona czcionka wstępu
+        Type.set(introLabel, 22f); // Powiększona czcionka wstępu
         welcomePanel.addChild(introLabel);
 
         // 4. Cel gry (wyróżniony kolorem i rozmiarem)
         Label goalLabel = new Label(I18n.get("welcome.goal", goal));
         goalLabel.setColor(new ColorRGBA(1f, 0.85f, 0.4f, 1f)); // Cel na złoto
-        goalLabel.setFontSize(26f);
+        Type.set(goalLabel, 26f);
         welcomePanel.addChild(goalLabel);
 
         welcomePanel.addChild(spacer());
@@ -591,9 +582,9 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         Label act2 = new Label(I18n.get("welcome.act2"));
         Label act3 = new Label(I18n.get("welcome.act3"));
 
-        act1.setFontSize(20f);
-        act2.setFontSize(20f);
-        act3.setFontSize(20f);
+        Type.set(act1, 20f);
+        Type.set(act2, 20f);
+        Type.set(act3, 20f);
 
         welcomePanel.addChild(act1);
         welcomePanel.addChild(act2);
@@ -603,11 +594,12 @@ public class AevumApp extends SimpleApplication implements ActionListener {
 
         // 6. Pomoc i przycisk startu
         Label helpLabel = new Label(I18n.get("welcome.help"));
-        helpLabel.setFontSize(18f);
+        Type.set(helpLabel, 18f);
         welcomePanel.addChild(helpLabel);
 
-        Button startButton = new Button(I18n.get("welcome.start"));
-        startButton.setFontSize(22f); // Większy tekst na przycisku
+        Button startButton = Type.button(I18n.get("welcome.start"));
+        Type.set(startButton, 22f); // Większy tekst na przycisku
+        startButton.setTextHAlignment(com.simsilica.lemur.HAlignment.Center);
         startButton.addClickCommands((Command<Button>) s -> dismissWelcome());
         welcomePanel.addChild(startButton);
 
@@ -817,8 +809,8 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         sWeather.addChild(actionButton("weather.blizzard", src -> setWeather(Simulation.Weather.BLIZZARD)));
 
         Container sGame = flyoutBox();
-        Button diffBtn = new Button(I18n.get("god.difficulty", I18n.get(difficultyKey())));
-        diffBtn.setFontSize(18f);
+        Button diffBtn = Type.button(I18n.get("god.difficulty", I18n.get(difficultyKey())));
+        Type.set(diffBtn, 18f);
         diffBtn.addClickCommands((Command<Button>) src -> {
             difficulty = (difficulty + 1) % 4;
             applyPreset();
@@ -826,8 +818,8 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             showToast(I18n.get("msg.preset", I18n.get(difficultyKey())), TOAST_OK);
         });
         sGame.addChild(diffBtn);
-        Button sizeBtn = new Button(I18n.get("god.size", worldSize));
-        sizeBtn.setFontSize(18f);
+        Button sizeBtn = Type.button(I18n.get("god.size", worldSize));
+        Type.set(sizeBtn, 18f);
         sizeBtn.addClickCommands((Command<Button>) src -> {
             worldSize = worldSize == 256 ? 384 : (worldSize == 384 ? 512 : 256);
             src.setText(I18n.get("god.size", worldSize));
@@ -859,7 +851,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         godPanel.setInsets(new Insets3f(14f, 10f, 14f, 10f));   // grubszy pasek + tresc wysrodkowana pionowo
 
         godTitleLabel = header(I18n.get("god.title"));
-        godTitleLabel.setFontSize(20f);
+        Type.set(godTitleLabel, 20f);
         godTitleLabel.setTextHAlignment(com.simsilica.lemur.HAlignment.Center);
         godTitleLabel.setTextVAlignment(com.simsilica.lemur.VAlignment.Center);
         godPanel.addChild(godTitleLabel, com.simsilica.lemur.component.BorderLayout.Position.West);
@@ -898,7 +890,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
 
     private Button brushButton(String labelKey, Brush brush) {
         String label = I18n.get(labelKey);
-        Button b = new Button(label);
+        Button b = Type.button(label);
         b.addClickCommands((Command<Button>) src -> {
             selectedBrush = brush;
             brushLabel.setText(I18n.get("god.brush") + " " + label);
@@ -906,13 +898,13 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             brushDesc.setText(d);
             showToast(d, TOAST_OK);   // opis wybranego pedzla jako krotki komunikat
         });
-        b.setFontSize(18f);
+        Type.set(b, 18f);
         return b;
     }
 
     private Button actionButton(String labelKey, Command<Button> cmd) {
-        Button b = new Button(I18n.get(labelKey));
-        b.setFontSize(18f);
+        Button b = Type.button(I18n.get(labelKey));
+        Type.set(b, 18f);
         b.addClickCommands(cmd);
         return b;
     }
@@ -936,11 +928,10 @@ public class AevumApp extends SimpleApplication implements ActionListener {
      * paskow.
      */
     private Button barTab(String labelKey, Command<Button> onClick) {
-        Button b = new Button(I18n.get(labelKey));
-        b.setFontSize(18f);
+        Button b = Type.button(I18n.get(labelKey));
+        Type.set(b, 18f);
         b.setTextHAlignment(com.simsilica.lemur.HAlignment.Center);
         b.setTextVAlignment(com.simsilica.lemur.VAlignment.Center);
-        b.setInsets(new Insets3f(4f, 6f, 4f, 6f));   // ciasniejsze boki - wiecej miejsca na tekst w waskim oknie
         b.addClickCommands(onClick);
         return b;
     }
@@ -948,9 +939,9 @@ public class AevumApp extends SimpleApplication implements ActionListener {
     private Label header(String text) {
         Label l = new Label(text);
         l.setColor(HEADER_COLOR);   // ciepla zlota etykieta sekcji
-        l.setFontSize(18f);         // spojny rozmiar naglowka we wszystkich oknach
-        l.setBackground(new QuadBackgroundComponent(new ColorRGBA(0.14f, 0.16f, 0.24f, 0.95f)));  // pasek pod naglowkiem
-        l.setInsets(new Insets3f(5f, 8f, 5f, 8f));
+        Type.set(l, 18f);         // spojny rozmiar naglowka we wszystkich oknach
+        l.setBackground(Skin.strip());  // pasek pod naglowkiem
+        l.setInsets(new Insets3f(2f, 3f, 2f, 3f));
         return l;
     }
 
@@ -969,8 +960,8 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         return l;
     }
 
-    private static QuadBackgroundComponent panelBg() {
-        return new QuadBackgroundComponent(new ColorRGBA(0.05f, 0.07f, 0.11f, 0.97f));
+    private static com.simsilica.lemur.component.TbtQuadBackgroundComponent panelBg() {
+        return Skin.panel();
     }
 
     private static String graphicsText() {
@@ -993,14 +984,14 @@ public class AevumApp extends SimpleApplication implements ActionListener {
 
     private Container paramRow(Label valueLabel, Command<Button> dec, Command<Button> inc) {
         Container row = new Container(new BoxLayout(Axis.X, FillMode.None));
-        Button m = new Button(" - ");
-        m.setFontSize(18f);
+        Button m = Type.button(" - ");
+        Type.set(m, 18f);
         m.addClickCommands(dec);
         row.addChild(m);
-        valueLabel.setFontSize(18f);
+        Type.set(valueLabel, 18f);
         row.addChild(valueLabel);
-        Button p = new Button(" + ");
-        p.setFontSize(18f);
+        Button p = Type.button(" + ");
+        Type.set(p, 18f);
         p.addClickCommands(inc);
         row.addChild(p);
         return row;
@@ -1536,9 +1527,41 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         if (r != null) {
             r.setMinimapVisible(false);
             r.setNameLabelsVisible(false);
+            r.setTitleScene(true);        // zimowa osada w tle menu
         }
+        hideGamePanels();
         titleScreen = new TitleScreen(this);
         titleScreen.attach(guiNode, cam);
+    }
+
+    /** Panele gry znikaja pod ekranem tytulowym; HUD wraca po wyjsciu do gry. */
+    private void hideGamePanels() {
+        if (hudPanel != null) {
+            guiNode.detachChild(hudPanel);
+            hudPanel = null;
+        }
+        if (hoverPanel != null) {
+            guiNode.detachChild(hoverPanel);
+            hoverPanel = null;
+        }
+        if (overviewPanel != null) {
+            guiNode.detachChild(overviewPanel);
+            overviewPanel = null;
+        }
+        if (victoryBanner != null) {
+            guiNode.detachChild(victoryBanner);
+            victoryBanner = null;
+        }
+        if (welcomePanel != null) {
+            dismissWelcome();
+        }
+        if (showGod) {
+            toggleGod();
+        }
+        if (showHelp) {
+            toggleHelp();
+        }
+        closeInspect();
     }
 
     /**
@@ -1549,6 +1572,10 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         if (titleScreen != null) {
             titleScreen.detach();
             titleScreen = null;
+        }
+        RenderAppState scene = stateManager.getState(RenderAppState.class);
+        if (scene != null) {
+            scene.setTitleScene(false);
         }
         SimulationAppState sas = stateManager.getState(SimulationAppState.class);
         if (sas != null) {
@@ -1695,7 +1722,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         victoryBanner = new Container();
         victoryBanner.setBackground(panelBg());
         victoryBanner.addChild(header(I18n.get("victory.title")));
-        Button descBtn = new Button(I18n.get("victory.desc",
+        Button descBtn = Type.button(I18n.get("victory.desc",
                 t.name != null ? t.name : "#" + t.id, sim().victoryPop));   // klik = kamera do triumfatora
         final int winId = t.id;
         descBtn.addClickCommands((Command<Button>) src -> jumpToTribe(winId));
@@ -1704,7 +1731,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         victoryBanner.addChild(new Label(I18n.get("victory.hint")));
 
         // Przycisk "Nowy świat" dla wygody po zwycięstwie
-        Button newWorldBtn = new Button(I18n.get("btn.newworld"));
+        Button newWorldBtn = Type.button(I18n.get("btn.newworld"));
         newWorldBtn.addClickCommands((Command<Button>) src -> {
             newWorld();
             if (victoryBanner != null) {
@@ -1755,7 +1782,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         victoryBanner.addChild(new Label(I18n.get("victory.hint")));   // "F8 - nowy swiat"
 
         // Przycisk "Nowy świat" dla wygody gracza po przegranej
-        Button newWorldBtn = new Button(I18n.get("btn.newworld"));
+        Button newWorldBtn = Type.button(I18n.get("btn.newworld"));
         newWorldBtn.addClickCommands((Command<Button>) src -> {
             newWorld();
             if (victoryBanner != null) {
@@ -1869,10 +1896,6 @@ public class AevumApp extends SimpleApplication implements ActionListener {
     @Override
     public void simpleUpdate(float tpf) {
         if (inTitle) {
-            RenderAppState rt = stateManager.getState(RenderAppState.class);
-            if (rt != null) {
-                rt.cinematicDrift(tpf);        // leniwy dryf kamery pod tytulem
-            }
             if (toastPanel != null) {                       // toasty (np. pusty slot) zyja i tu
                 toastTimer -= tpf;
                 if (toastTimer <= 0f) {
@@ -2356,7 +2379,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             Building kb = key[i];
             if (kb != null) {
                 // zbudowane: klikalny przycisk - klik podswietla ten budynek w osadzie
-                Button tb = new Button(tags[i]);
+                Button tb = Type.button(tags[i]);
                 tb.setColor(kb.unlit ? new ColorRGBA(0.55f, 0.55f, 0.58f, 1f)
                         : new ColorRGBA(0.55f, 0.92f, 0.55f, 1f));   // zimne ognisko = szare
                 tb.addClickCommands((Command<Button>) s -> {
@@ -2736,7 +2759,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
                         tribeName(sim, t.id), sim.tribePopulation(t.id), sim.victoryPop,
                         fmt2(t.morale), fmt2(t.knowledge), bld, t.fortLevel);
                 final int tid = t.id;
-                Button line = new Button(row);
+                Button line = Type.button(row);
                 if (first) {
                     line.setColor(new ColorRGBA(1f, 0.85f, 0.35f, 1f));           // lider - zloto
                 } else if (t.id == threatId) {
@@ -2992,7 +3015,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             CollapsiblePanel prSec = hudSection("hud.sec.prayers", hudPrayersOpen, v -> hudPrayersOpen = v);
             for (Prayer p : sim.prayers) {
                 int secs = (int) Math.ceil(p.left);
-                Button line = new Button(I18n.get(p.key(), tribeName(sim, p.tribeId)) + " (" + secs + "s)");
+                Button line = Type.button(I18n.get(p.key(), tribeName(sim, p.tribeId)) + " (" + secs + "s)");
                 line.setColor(new ColorRGBA(1f, 0.92f, 0.55f, 1f));
                 final int tid = p.tribeId;
                 line.addClickCommands((Command<Button>) src -> jumpToTribe(tid));
@@ -3007,7 +3030,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             CollapsiblePanel ldSec = hudSection("hud.sec.leader", hudLeaderOpen, v -> hudLeaderOpen = v);
             int pop = sim.tribePopulation(best.id);
             boolean ally = hasLivingAlly(sim, best);
-            Button bestBtn = new Button(I18n.get("hud.best", tribeName(sim, best.id)));
+            Button bestBtn = Type.button(I18n.get("hud.best", tribeName(sim, best.id)));
             bestBtn.setColor(HEADER_COLOR);
             final int bestId = best.id;
             bestBtn.addClickCommands((Command<Button>) src -> jumpToTribe(bestId));
@@ -3033,7 +3056,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
                 ColorRGBA ec = chronColor(e.key);
                 if (e.a >= 0) {
                     final int tid = e.a;
-                    Button line = new Button(txt);               // klik = kamera leci do tej osady
+                    Button line = Type.button(txt);               // klik = kamera leci do tej osady
                     line.setColor(ec);
                     line.addClickCommands((Command<Button>) src -> jumpToTribe(tid));
                     evSec.content.addChild(line);
@@ -3300,11 +3323,11 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         cp.content = new Container(new BoxLayout(Axis.Y, FillMode.None));
         cp.open = defaultOpen;
 
-        Button header = new Button((defaultOpen ? "[-] " : "[+] ") + I18n.get(titleKey));
-        header.setFontSize(18f);
+        Button header = Type.button((defaultOpen ? "[-] " : "[+] ") + I18n.get(titleKey));
+        Type.set(header, 18f);
         header.setColor(HEADER_COLOR);
-        header.setBackground(new QuadBackgroundComponent(new ColorRGBA(0.12f, 0.14f, 0.20f, 0.9f)));
-        header.setInsets(new Insets3f(4f, 6f, 4f, 6f));
+        header.setBackground(Skin.strip());
+        header.setInsets(new Insets3f(2f, 3f, 2f, 3f));
 
         final String tk = titleKey;
         header.addClickCommands(src -> {
@@ -3350,7 +3373,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
 
     private Label createStyledLabel(String text) {
         Label l = new Label(text);
-        l.setFontSize(18f);
+        Type.set(l, 18f);
 //        l.setColor(new ColorRGBA(0.45f, 0.45f, 0.50f, 1f));
         l.setInsets(new Insets3f(2f, 6f, 2f, 6f));
         return l;
@@ -3364,11 +3387,11 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         CollapsiblePanel cp = new CollapsiblePanel();
         cp.root = new Container(new BoxLayout(Axis.Y, FillMode.None));
         cp.content = flyoutBox();
-        Button header = new Button(I18n.get(titleKey));
-        header.setFontSize(18f);
+        Button header = Type.button(I18n.get(titleKey));
+        Type.set(header, 18f);
         header.setTextHAlignment(com.simsilica.lemur.HAlignment.Center);
         header.setTextVAlignment(com.simsilica.lemur.VAlignment.Center);
-        header.setInsets(new Insets3f(4f, 10f, 4f, 10f));
+        header.setInsets(new Insets3f(2f, 3f, 2f, 3f));
         header.addClickCommands((Command<Button>) src -> {
             setter.accept(!open);
             rebuildHud();
@@ -3386,9 +3409,9 @@ public class AevumApp extends SimpleApplication implements ActionListener {
      */
     private void styleFonts(com.jme3.scene.Spatial s, float size) {
         if (s instanceof Label l) {
-            l.setFontSize(size);
+            Type.set(l, size);
         } else if (s instanceof Button b) {
-            b.setFontSize(size);
+            Type.set(b, size);
         }
         if (s instanceof com.jme3.scene.Node n) {
             for (com.jme3.scene.Spatial c : n.getChildren()) {
@@ -3574,7 +3597,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         hoverPanel = new Container();
         hoverPanel.setBackground(panelBg());
         Label l = new Label(txt);
-        l.setFontSize(16f);
+        Type.set(l, 16f);
         l.setColor(new ColorRGBA(0.95f, 0.93f, 0.82f, 1f));
         hoverPanel.addChild(l);
         Vector3f size = hoverPanel.getPreferredSize();
@@ -3721,7 +3744,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
 
         int pages = Math.max(1, (licenseLines.size() + LICENSE_ROWS - 1) / LICENSE_ROWS);
         Label head = new Label(I18n.get("lic.title", licensePage + 1, pages));
-        head.setFontSize(20f);
+        Type.set(head, 20f);
         head.setColor(HEADER_COLOR);
         licensePanel.addChild(head);
 
@@ -3729,14 +3752,14 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         for (int i = from; i < Math.min(licenseLines.size(), from + LICENSE_ROWS); i++) {
             String ln = licenseLines.get(i);
             Label l = new Label(ln.isEmpty() ? " " : ln);
-            l.setFontSize(14f);
+            Type.set(l, 14f);
             l.setColor(new ColorRGBA(0.88f, 0.86f, 0.78f, 1f));
             licensePanel.addChild(l);
         }
 
         Container nav = new Container();
         if (licensePage > 0) {
-            Button prev = new Button(I18n.get("lic.prev"));
+            Button prev = Type.button(I18n.get("lic.prev"));
             prev.addClickCommands((Command<Button>) s -> {
                 licensePage--;
                 buildLicensePanel();
@@ -3744,14 +3767,14 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             nav.addChild(prev, 0);
         }
         if (licensePage < pages - 1) {
-            Button next = new Button(I18n.get("lic.next"));
+            Button next = Type.button(I18n.get("lic.next"));
             next.addClickCommands((Command<Button>) s -> {
                 licensePage++;
                 buildLicensePanel();
             });
             nav.addChild(next, 1);
         }
-        Button close = new Button(I18n.get("lic.close"));
+        Button close = Type.button(I18n.get("lic.close"));
         close.addClickCommands((Command<Button>) s -> closeLicenses());
         nav.addChild(close, 2);
         licensePanel.addChild(nav);

@@ -638,6 +638,9 @@ public class Simulation implements Serializable {
 
     // ---------- pętla ----------
     public void update(double dt) {
+        if (npcGrid == null) {
+            rebuildGrids();   // nowy swiat albo wczytany zapis: pozar i osady pytaja o sasiadow przed recount()
+        }
         jobTimer -= dt;
         blockAcc += dt;
         clashTimer -= dt;
@@ -977,7 +980,14 @@ public class Simulation implements Serializable {
                 }
             }
         }
-        if (npcGrid == null) {   // takze po deserializacji (transient)
+        rebuildGrids();
+    }
+
+    /**
+     * Siatki sasiedztwa (transient, wiec po wczytaniu zapisu ich nie ma).
+     */
+    private void rebuildGrids() {
+        if (npcGrid == null) {
             npcGrid = new SpatialGrid<>(world.getWidth(), world.getHeight());
             animalGrid = new SpatialGrid<>(world.getWidth(), world.getHeight());
             npcQueryBuf = new ArrayList<>(64);

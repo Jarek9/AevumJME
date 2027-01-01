@@ -79,6 +79,7 @@ public final class SolidWorld {
     private final Folk folk;
     private final Aloft aloft;
     private final Wonders wonders;
+    private final Glow glow;
     private final Smoke smoke;
     private final Flames flames;
     private final Wind wind;
@@ -107,6 +108,8 @@ public final class SolidWorld {
         aloft = new Aloft(alive);
         smoke = new Smoke(app.getAssetManager());
         flames = new Flames(app.getAssetManager());
+        glow = new Glow(app.getAssetManager());
+        node.attachChild(glow.geometry());
         wonders = new Wonders(flames, smoke, still, (x, y, z, reach, strong) -> light(x, y, z, reach, strong * (0.35f + 0.65f * sky.night)));
         smoke.geometry().setCullHint(com.jme3.scene.Spatial.CullHint.Never);
         node.attachChild(smoke.geometry());
@@ -201,7 +204,7 @@ public final class SolidWorld {
         float clouds = 0.30f * (1f - sky.rain) * (1f - sky.blizzard) * (1f - 0.7f * sky.drought) * (1f - 0.8f * sky.night);
         float mist = Math.max(0f, 0.55f * sky.rain * 0.5f + 0.5f * sky.blizzard + 0.35f * hump(sky.night, 0.35f, 0.30f));
         Crowd.light(still.material(), time, tint, clouds, mist, wind, sky.snow, wet);
-        Crowd.light(swaying.material(), time, tint, clouds, mist, wind, sky.snow, wet * 0.6f);
+        Crowd.light(swaying.material(), time, tint, clouds, mist, wind, sky.snow * 0.74f, wet * 0.6f);
         Crowd.light(alive.material(), time, tint, clouds, mist, wind, 0f, wet * 0.4f);
         ground.grain();
         Material m = ground.material();
@@ -239,12 +242,13 @@ public final class SolidWorld {
         swaying.begin();
         alive.begin();
         village.begin();
-        folk.begin(screen, sky.lived);
+        folk.begin(screen, sky.lived, time);
         smoke.setAir(wind, sky.rain);
         smoke.tint(tint);
         smoke.begin(time);
         flames.setWind(wind);
         flames.begin();
+        glow.begin();
         lit.clear();
         this.sky = sky;
         this.screen = screen;
@@ -293,6 +297,7 @@ public final class SolidWorld {
         alive.end();
         smoke.end();
         flames.end(time);
+        glow.end(time);
     }
 
     private void light(float x, float y, float z, float reach, float strong) {
@@ -329,13 +334,18 @@ public final class SolidWorld {
     }
 
     public void trees(List<Tree> trees) {
+        trees(trees, false);
+    }
+
+    /** @param firs whether they are firs all of them, wherever they stand */
+    public void trees(List<Tree> trees, boolean firs) {
         for (Tree t : trees) {
             float x = t.x + 0.5f, z = t.y + 0.5f;
             if (t.dead || !land.seen(x, z, 3f) || land.cleared(x, z)) {
                 continue;
             }
             float a = own(t.shapeSeed, 1), b = own(t.shapeSeed, 2), c = own(t.shapeSeed, 3), y = land.heightAt(x, z);
-            boolean fir = conifer(t);
+            boolean fir = firs || conifer(t);
             // One turns sooner than another.
             int season = (int) ((sky.year + 4f + (b - 0.5f) * 0.30f) % 4f);
             int form = c < 0.5f ? 0 : 1, kind;
@@ -661,6 +671,36 @@ public final class SolidWorld {
 
     // ------------------------------------------------------------ what a god does
 
+    /** Light that comes of no fire. */
+    public Glow glow() {
+        return glow;
+    }
+
+    /** Lights up what stands about a place: how far, how strongly. */
+    public void lamp(float x, float y, float z, float reach, float strong) {
+        light(x, y, z, reach, strong * (0.25f + 0.75f * sky.night));
+    }
+
+    /** A puff of dust or smoke. @param grey 0 black .. 1 white */
+    public void wisp(float x, float y, float z, float size, float own, float age, float grey, float opacity) {
+        smoke.wisp(x, y, z, size, own, age, grey, opacity);
+    }
+
+    /** The soul of one who has died, on its way up. @param lived seconds it has been under way */
+    public void soul(float x, float y, float z, float size, float lived) {
+        aloft.soul(x, y, z, size, lived);
+        glow.mote(x, y + 0.45f * size, z, 1.5f * size, 1f, 0.95f, 0.75f, 0.50f);
+        for (int k = 0; k < 7; k++) {
+            float back = 0.3f + k * 0.42f, sway = (float) Math.sin(lived * 2.2f - k * 0.5f) * 0.18f;
+            glow.star(x + sway, y - back, z - sway, (0.34f - 0.035f * k) * size, k * 0.37f + x * 0.1f, 1f, 0.93f, 0.70f, 0.8f - 0.10f * k);
+        }
+    }
+
+    /** The gold crown over the head of a village. */
+    public void crown(float x, float y, float z) {
+        aloft.crown(x, y, z, time * 0.8f);
+    }
+
     /** Lightning. @param left how much of it is still to come, 1 .. 0 */
     public void bolt(float x, float z, float left) {
         wonders.bolt(x, land.heightAt(x, z), z, left, sky.view);
@@ -801,6 +841,11 @@ public final class SolidWorld {
         }
     }
 
+    /** Somebody of no name who sits or stands about, for the picture behind the menu. */
+    public void idler(int who, float x, float z, double heading, boolean byFire) {
+        folk.idler(who, x, z, heading, byFire, land.hue(who % 3));
+    }
+
     public void animals(List<Animal> all) {
         for (Animal a : all) {
             if (!a.dead && land.seen((float) a.x, (float) a.y, 2f)) {
@@ -845,7 +890,7 @@ public final class SolidWorld {
     }
 
     public void leaf(float x, float y, float z, float spin, int kind) {
-        aloft.leaf(x, y, z, spin, kind);
+        aloft.leaf(x, y, z, spin, kind, kind > 3 ? 1.7f : 1.15f);
     }
 
     private static final String TRADER = "trader", SAGE = "sage", ROBBER = "robber", CARAVAN = "caravan";

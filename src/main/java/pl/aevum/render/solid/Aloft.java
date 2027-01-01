@@ -16,8 +16,8 @@ final class Aloft {
 
     /** Moments of one beat of the wings. */
     private static final int BEAT = 12, FLUTTER = 6;
-    private static final int BIRD = 0, SITS = 40, BUTTERFLY = 50, BEE = 90, FISH = 100, LEAF = 110;
-    private static final int[] WINGS = {0xF2EBB0, 0xE08A36, 0x6F97D8, 0xF4F1EA}, LEAVES = {0xD08A26, 0xB4491C, 0xD9B23A, 0x8A5A22};
+    private static final int BIRD = 0, SITS = 40, BUTTERFLY = 50, BEE = 90, FISH = 100, LEAF = 110, SOUL = 130, CROWN = 150;
+    private static final int[] WINGS = {0xF2EBB0, 0xE08A36, 0x6F97D8, 0xF4F1EA}, LEAVES = {0xD08A26, 0xB4491C, 0xD9B23A, 0x8A5A22, 0x86B83C, 0xA6CC58, 0xF4D4DE, 0xFFF4F2};
 
     private final Map<Integer, Mesh> made = new HashMap<>();
     private final Crowd crowd;
@@ -158,9 +158,48 @@ final class Aloft {
         }), x, y, z, turned, nose, 0f, 1.25f);
     }
 
+    /** One who has died: a pale robe, two wings that beat slowly, a ring of gold over the head. */
+    void soul(float x, float y, float z, float size, float lived) {
+        int f = Math.floorMod((int) (lived * 9f), BEAT);
+        put(mesh(SOUL + f, c -> {
+            float[] robe = Carpentry.dye(0xFFFDF6, 1.25f), skin = Carpentry.dye(0xF6DCC4, 1.15f);
+            c.log(0f, 0f, 0f, 0f, 0.52f, 0f, 0.19f, 0.075f, Carpentry.CAP, 0.4f, robe, 0f, 0f, 0f);
+            for (int e = -1; e <= 1; e += 2) {
+                c.log(0.07f * e, 0.47f, 0f, 0.10f * e, 0.30f, 0.15f, 0.045f, 0.030f, Carpentry.CAP, 0.4f, robe, 0f, 0f, 0f);
+                float up = 0.45f + 0.55f * (float) Math.cos(f * 2 * Math.PI / BEAT), cos = (float) Math.cos(up), sin = (float) Math.sin(up);
+                for (int k = 0; k < 4; k++) {
+                    // Four broad feathers to a wing, the lower ones shorter.
+                    float l = 0.62f - 0.09f * k, a = up - 0.34f * k;
+                    blade(c, 0.05f * e, 0.45f - 0.02f * k, -0.07f, (0.05f + l * (float) Math.cos(a)) * e, 0.45f + l * (float) Math.sin(a), -0.14f - 0.03f * k, 0f, 0.15f, 1f, 0.10f, 0xFFFFFF);
+                }
+            }
+            Wayside.ball(c, 0f, 0.63f, 0f, 0.105f, 0xF4DCC6);
+            Wayside.ball(c, 0f, 0.665f, -0.03f, 0.108f, 0xE2C27A);
+            for (int k = 0; k < 12; k++) {
+                double a = k * Math.PI / 6, b = a + Math.PI / 6;
+                c.log(0.12f * (float) Math.cos(a), 0.84f, 0.12f * (float) Math.sin(a), 0.12f * (float) Math.cos(b), 0.84f, 0.12f * (float) Math.sin(b), 0.014f, 0.014f, Carpentry.CAP, 0.5f, Carpentry.dye(0xFFDC6A, 1.4f), 0f, 0f, 0f);
+            }
+        }), x, y, z, (float) Math.PI + 0.785f, 0f, 0.06f * (float) Math.sin(lived * 2f), size);
+    }
+
+    void crown(float x, float y, float z, float turned) {
+        put(mesh(CROWN, c -> {
+            float[] gold = Carpentry.dye(0xF0C040, 1.25f);
+            for (int k = 0; k < 10; k++) {
+                double a = k * Math.PI / 5, b = a + Math.PI / 5;
+                float ax = 0.15f * (float) Math.cos(a), az = 0.15f * (float) Math.sin(a), bx = 0.15f * (float) Math.cos(b), bz = 0.15f * (float) Math.sin(b);
+                c.log(ax, 0f, az, bx, 0f, bz, 0.026f, 0.026f, Carpentry.CAP, 0.5f, gold, 0f, 0f, 0f);
+                if (k % 2 == 0) {
+                    c.log(ax, 0f, az, ax * 1.25f, 0.17f, az * 1.25f, 0.032f, 0.008f, Carpentry.CAP, 0.5f, gold, 0f, 0f, 0f);
+                    Wayside.ball(c, ax * 1.27f, 0.185f, az * 1.27f, 0.026f, k == 0 ? 0xE03A3A : 0xF8E8B0);
+                }
+            }
+        }), x, y, z, turned, 0f, 0f, 1f);
+    }
+
     /** A leaf on its way down, turning over. */
-    void leaf(float x, float y, float z, float spin, int kind) {
-        int k = Math.floorMod(kind, LEAVES.length);
-        put(mesh(LEAF + k, c -> blade(c, 0f, 0f, -0.10f, 0f, 0f, 0.11f, 0f, 1f, 0f, 0.075f, LEAVES[k])), x, y, z, spin * 0.7f, spin * 1.3f, spin, 1f);
+    void leaf(float x, float y, float z, float spin, int kind, float size) {
+        int k = Math.max(0, kind) % LEAVES.length;
+        put(mesh(LEAF + k, c -> blade(c, 0f, 0f, -0.10f, 0f, 0f, 0.11f, 0f, 1f, 0f, 0.075f, LEAVES[k])), x, y, z, spin * 0.7f, spin * 1.3f, spin, size);
     }
 }

@@ -125,7 +125,7 @@ void main() {
     float covered = 0.0;
     vec2 gpos = worldPos.xz;
     vec4 tile = vec4(0.5), litter = vec4(0.5, 0.5, 0.5, 0.0), kind = vec4(1.0, 0.0, 0.0, 0.0);
-    vec4 herb = vec4(0.5), wild = vec4(0.0), surface = vec4(0.5, 0.5, 0.5, 0.0);
+    vec4 herb = vec4(0.5), wild = vec4(0.0), surface = vec4(0.0, 0.0, 0.5, 0.0);
     float shingle = 0.5, pick = 0.0, lace = 0.5;
     // From far off it has all run together, and need not be read at all.
     bool close = m_Zoom < 170.0;
@@ -280,7 +280,7 @@ void main() {
         }
         // The sky's clouds drift across the open water as brighter patches.
         float cloudSky = 1.0 - cloudShade(vec3(p.x + 37.0, 0.0, p.y - 21.0), m_Air, 1.0);
-        rgb += vec3(0.07, 0.08, 0.09) * cloudSky * deep * sea;
+        rgb += vec3(0.07, 0.08, 0.09) * cloudSky * deep * sea * (1.0 - 0.65 * smoothstep(140.0, 380.0, m_Zoom));
         float shore = smoothstep(0.55, 0.78, c.a);
         float breathe = 0.5 + 0.5 * sin(t * 1.3 + swell * 9.0);
         rgb = mix(rgb, vec3(0.88, 0.92, 0.94), shore * mix(breathe * 0.35, foamed(0.20 + 0.45 * breathe, lace) * 0.62, close ? 0.8 : 0.0));

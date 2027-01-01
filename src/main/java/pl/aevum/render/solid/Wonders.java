@@ -211,7 +211,7 @@ final class Wonders {
                 way.fromAngleNormalAxis(time * (3f + 4f * h) + k, Vector3f.UNIT_Y).multLocal(tip.fromAngleNormalAxis(time * (5f + 3f * h), Vector3f.UNIT_X));
                 crowd.add(plank, fx, fy, fz, 0.7f + 0.5f * h, way.getX(), way.getY(), way.getZ(), way.getW(), 1f, 1f, 1f, 0f, 1f, 0f, 0f, 1f);
             } else {
-                aloft.leaf(fx, fy, fz, time * (6f + 4f * h) + k, k);
+                aloft.leaf(fx, fy, fz, time * (6f + 4f * h) + k, k % 4, 1.2f);
             }
         }
     }

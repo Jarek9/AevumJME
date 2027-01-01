@@ -1,0 +1,21 @@
+MaterialDef AowGlow {
+
+    MaterialParameters {
+        Float Time
+    }
+
+    Technique {
+        VertexShader GLSL150 GLSL100 : Shaders/Smoke.vert
+        FragmentShader GLSL150 GLSL100 : Shaders/Glow.frag
+
+        WorldParameters {
+            ViewProjectionMatrix
+        }
+
+        RenderState {
+            Blend PremultAlpha
+            DepthWrite Off
+            FaceCull Off
+        }
+    }
+}

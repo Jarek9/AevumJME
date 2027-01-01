@@ -48,7 +48,7 @@ final class Folk {
     private final SolidWorld.Land land;
     private int level = Bodies.MID, made;
     private long picture;
-    private float seconds;
+    private float seconds, clock;
 
     Folk(Crowd crowd, SolidWorld.Land land) {
         this.crowd = crowd;
@@ -56,7 +56,8 @@ final class Folk {
     }
 
     /** @param dots how many dots of the screen a tile takes; {@code seconds} since the last picture, nought while the world stands still */
-    void begin(float dots, float seconds) {
+    void begin(float dots, float seconds, float clock) {
+        this.clock = clock;
         float unit = dots * 0.56f;
         level = unit > 20f * (level == Bodies.NEAR ? 0.92f : 1f) ? Bodies.NEAR : unit > 7.5f * (level <= Bodies.MID ? 0.92f : 1f) ? Bodies.MID : unit > 2.6f * (level <= Bodies.FAR ? 0.92f : 1f) ? Bodies.FAR : Bodies.TINY;
         this.seconds = seconds;
@@ -306,6 +307,27 @@ final class Folk {
             return 10 + (int) ((at - 10f) % 14f);
         }
         return Math.floorMod((int) Math.floor(at), anim.frames);
+    }
+
+    private final Object[] idlers = new Object[32];
+
+    /** One who only stands about: warms his hands, sits, claps, drinks. */
+    void idler(int who, float x, float z, double heading, boolean byFire, ColorRGBA hue) {
+        if (idlers[who] == null) {
+            idlers[who] = new Object();
+        }
+        Gone g = follow(idlers[who], x, z, heading);
+        // He has a life of his own though the world stands still.
+        g.idle = clock * 1f + who * 3.7f;
+        Figure.Body[] some = {Figure.Body.MAN, Figure.Body.WOMAN, Figure.Body.NEIGHBOUR, Figure.Body.MAID, Figure.Body.CLOAKED, Figure.Body.BOY, Figure.Body.WOMAN};
+        Figure.Anim[] do1 = {Figure.Anim.WARM, Figure.Anim.SIT, Figure.Anim.WARM, Figure.Anim.CLAP, Figure.Anim.WARM};
+        Figure.Body body = some[who % some.length];
+        Figure.Anim anim = byFire ? do1[who % do1.length] : Figure.Anim.EASE;
+        float ticks = g.idle * (anim == Figure.Anim.CLAP ? 7f : 2.4f);
+        int f = Math.floorMod((int) Math.floor(ticks * anim.frames / anim.cycle), anim.frames);
+        int c = HOMESPUN[who % HOMESPUN.length];
+        homespun.set((c >> 16 & 255) / 255f * 0.7f + hue.r * 0.3f, (c >> 8 & 255) / 255f * 0.7f + hue.g * 0.3f, (c & 255) / 255f * 0.7f + hue.b * 0.3f, 1f);
+        stand(mesh(Bodies.PEOPLE + body.ordinal() * 16 + Figure.Item.NONE.ordinal(), anim.ordinal(), f, anim.frames, level), x, land.heightAt(x, z), z, g.way, MAN, false, homespun, 1f);
     }
 
     /** Someone who belongs to no village: a merchant, a sage, a robber. */
