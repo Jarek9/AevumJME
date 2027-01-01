@@ -88,6 +88,7 @@ public final class SolidWorld {
     private final Haze haze;
     private final Yard yard;
     private final Aftermath aftermath;
+    private final Craft craft;
     private final Smoke smoke;
     private final Flames flames;
     private final Wind wind;
@@ -127,6 +128,7 @@ public final class SolidWorld {
         glow = new Glow(app.getAssetManager());
         node.attachChild(glow.geometry());
         wonders = new Wonders(flames, smoke, still, (x, y, z, reach, strong) -> light(x, y, z, reach, strong * (0.35f + 0.65f * sky.night)));
+        craft = new Craft(land, still, flames, smoke);
         aftermath = new Aftermath(land, ground, still, flames, smoke);
         smoke.geometry().setCullHint(com.jme3.scene.Spatial.CullHint.Never);
         node.attachChild(smoke.geometry());
@@ -178,6 +180,7 @@ public final class SolidWorld {
         if (world != laid) {
             laid = world;
             aftermath.clear();
+            craft.clear();
         }
         ripples.lay(world);
         haze.lay(world);
@@ -479,8 +482,26 @@ public final class SolidWorld {
         trees(trees, false);
     }
 
+    private final Quaternion leans = new Quaternion();
+
+    /** A tree that has been cut and goes over: {kind, x, y, z, size, turned, tall, age, which way it falls}. */
+    private void timber(float[] f) {
+        if (!land.seen(f[1], f[3], 6f)) {
+            return;
+        }
+        // It trembles under the axe, hangs for a moment, and then goes faster and faster; and lies, and sinks away.
+        float t = f[7], k = Math.max(0f, Math.min(1f, (t - Craft.STANDS) / Craft.FALLS)), over = 1.50f * k * k * k, sunk = Math.max(0f, t - Craft.STANDS - Craft.FALLS - 1.6f) * 0.7f;
+        over += k <= 0f ? 0.015f * (float) Math.sin(t * 38f) : k >= 1f ? -0.06f * (float) (Math.exp(-(t - Craft.STANDS - Craft.FALLS) * 5f) * Math.abs(Math.sin((t - Craft.STANDS - Craft.FALLS) * 11f))) : 0f;
+        leans.fromAngleNormalAxis(over, new Vector3f((float) Math.cos(f[8]), 0f, -(float) Math.sin(f[8])));
+        leans.multLocal(lie.fromAngleNormalAxis(f[5], Vector3f.UNIT_Y));
+        still.add(wood((int) f[0], near(f[4])), f[1], f[2] - 0.03f - sunk, f[3], f[4], leans.getX(), leans.getY(), leans.getZ(), leans.getW(), 1f, 1f, 1f, 0f, 1f, 0.5f, 1f, f[6]);
+    }
+
     /** @param firs whether they are firs all of them, wherever they stand */
     public void trees(List<Tree> trees, boolean firs) {
+        for (float[] f : craft.felled()) {
+            timber(f);
+        }
         for (Tree t : trees) {
             float x = t.x + 0.5f, z = t.y + 0.5f;
             if (t.dead || !land.seen(x, z, 3f) || land.cleared(x, z) || scenery.taken(x, z)) {
@@ -501,6 +522,7 @@ public final class SolidWorld {
             if (!fir) {
                 litter(kind >> 4 & 3, x + (c - 0.5f) * 0.5f, z + (b - 0.5f) * 0.5f, size, b);
             }
+            craft.stands(t, kind, x + (c - 0.5f) * 0.5f, y, z + (b - 0.5f) * 0.5f, size, b * 6.2832f, 0.92f + 0.16f * a);
             swaying.add(wood(kind, near(size)), x + (c - 0.5f) * 0.5f, y - 0.03f, z + (b - 0.5f) * 0.5f, size, b * 6.2832, 1f, 1f, 0.92f + 0.16f * a);
         }
     }
@@ -775,6 +797,18 @@ public final class SolidWorld {
         ground.tread(ways, squares);
     }
 
+    /** Looks who has come to work in which workshop; before the buildings are drawn. */
+    public void work(List<Npc> people, List<Building> buildings) {
+        craft.look(people, buildings);
+    }
+
+    private int[] stores;
+
+    /** What the village has put by whose granary is drawn next. */
+    public void stores(int food, int wood, int stone) {
+        stores = new int[]{food, wood, stone};
+    }
+
     /**
      * One building. @param tribe whose it is, or -1; @param herd beasts in it, for a pen
      */
@@ -837,6 +871,12 @@ public final class SolidWorld {
         }
         spill(b, look, x, z, size, sin, cos, glow);
         ice(b, look, x, y, z, size, turned, sin, cos, level);
+        craft.shop(b, x, y, z, size, sin, cos, sky.lived, sky.view < 24f);
+        float at = craft.busy(b);
+        if (b.type == Building.Type.GRANARY && stores != null && sky.view < 60f) {
+            craft.stores(stores[0], stores[1], stores[2], x, y, z, size, turned);
+        }
+        stores = null;
         if (b.type == Building.Type.HUT && glow > 0.3f && sky.night > 0.25f && land.seen(x, z, 0f)) {
             awake.add(new float[]{x, z});
         }
@@ -846,7 +886,7 @@ public final class SolidWorld {
         boolean trade = b.type == Building.Type.BAKERY || b.type == Building.Type.FORGE || b.type == Building.Type.TAVERN;
         if (vent != null && sky.view < 130f && (trade || own(b.shapeSeed, 6) < 0.25f + 0.6f * warm)) {
             float vx = vent[0] * size, vz = vent[2] * size, sx = x + vx * cos + vz * sin, sz = z - vx * sin + vz * cos;
-            smoke.column(sx, y + vent[1] * size, sz, 0.8f, a * 7f % 1f, 8, trade ? 0.60f : 0.46f, trade ? 0.75f : 0.60f, b.type == Building.Type.FORGE ? 0.45f : 0.80f, 0f);
+            smoke.column(sx, y + vent[1] * size, sz, 0.8f, a * 7f % 1f, 8, (trade ? 0.60f : 0.46f) * (1f + 0.30f * at), Math.min(0.95f, (trade ? 0.75f : 0.60f) + 0.25f * at), b.type == Building.Type.FORGE ? 0.45f : 0.80f, 0f);
         }
         if (b.type == Building.Type.BAKERY) {
             Joinery j = new Joinery(1, false);
@@ -1066,6 +1106,8 @@ public final class SolidWorld {
                 folk.person(n, land.hue(n.group));
             }
         }
+        craft.watch(folk.heard, wet);
+        craft.draw(sky, folk.heard);
         aftermath.watch(folk.heard, sky, wet);
         aftermath.draw(sky, folk.heard);
     }
@@ -1125,9 +1167,20 @@ public final class SolidWorld {
     private static final String TRADER = "trader", SAGE = "sage", ROBBER = "robber", CARAVAN = "caravan";
     private static final ColorRGBA PURPLE = new ColorRGBA(0.55f, 0.30f, 0.62f, 1f), DARK = new ColorRGBA(0.22f, 0.18f, 0.18f, 1f), GREEN = new ColorRGBA(0.34f, 0.52f, 0.30f, 1f);
 
+    /** Whoever is on the road after dark has a light with him. */
+    private void lantern(float x, float z) {
+        float much = Ground.smooth(0.25f, 0.55f, sky.night);
+        if (much > 0.05f) {
+            float y = land.heightAt(x, z), swing = 0.06f * (float) Math.sin(time * 2.3f);
+            light(x, y + 1.1f, z, 4.2f, 0.45f * much);
+            glow.mote(x - 0.30f + swing, y + 0.95f, z - 0.20f, 0.34f, 1f, 0.72f, 0.34f, 0.9f * much);
+        }
+    }
+
     public void trader(float x, float z) {
         folk.stranger(TRADER, Figure.Body.NEIGHBOUR, Figure.Item.CROOK, x, z, PURPLE);
         folk.burden(TRADER, Bodies.MULE, 1.3f, PURPLE);
+        lantern(x, z);
     }
 
     public void sage(float x, float z) {
@@ -1142,5 +1195,6 @@ public final class SolidWorld {
         folk.stranger(CARAVAN, Figure.Body.MAN, Figure.Item.NONE, x, z, PURPLE);
         folk.burden(CARAVAN, Bodies.MULE, 1.2f, PURPLE);
         folk.burden(CARAVAN, Bodies.MULE, 2.6f, GREEN);
+        lantern(x, z);
     }
 }

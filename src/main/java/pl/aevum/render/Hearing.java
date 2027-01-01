@@ -209,7 +209,7 @@ final class Hearing {
         float woods = Math.min(1f, 0.25f * Math.min(1f, woodland * k * 1.6f) + thick), side = trees > 0f ? pt / trees : pw / Math.max(1e-3f, woodland);
         Sfx.setForest(Math.min(1f, under / 22f));
         // The village nearest the middle, a market, ripe corn, and what burns.
-        float village = 0f, pv = 0f, market = 0f, pm = 0f, camp = 0f, feast = 0f, pf = 0f;
+        float mx = 0f, mz = 0f, village = 0f, pv = 0f, market = 0f, pm = 0f, camp = 0f, feast = 0f, pf = 0f;
         for (Building b : sim.getBuildings()) {
             if (b.progress < 1.0 || b.abandonedAt >= 0) {
                 continue;
@@ -224,6 +224,8 @@ final class Hearing {
             }
             if (b.type == Building.Type.MARKET && v > market) {
                 market = v;
+                mx = b.x;
+                mz = b.y;
                 pm = pan(b.x, b.y);
             } else if (b.type == Building.Type.BONFIRE && !b.unlit) {
                 camp = Math.max(camp, near(b.x, b.y));
@@ -265,6 +267,16 @@ final class Hearing {
         beds.setBlaze(Math.min(1f, loud * 1.3f * (1f + 0.12f * Math.min(4f, burns))), burns > 0f ? pb / burns : 0f);
         beds.setCorn(Math.min(1f, corn), corn > 0f ? pc / corn : 0f);
         beds.setCamp(camp * 0.8f);
+        if (market > 0f) {
+            // As loud as there are people at it.
+            int buyers = 0;
+            for (pl.aevum.npc.Npc who : sim.getNpcs()) {
+                if (!who.dead && Math.abs(who.x - mx) < 7 && Math.abs(who.y - mz) < 7) {
+                    buyers++;
+                }
+            }
+            market *= 0.25f + 0.75f * Math.min(1f, buyers / 9f);
+        }
         beds.setMarket(market * (1f - oldNight), pm);
         beds.setFeast(feast * 0.7f, pf);
         pl.aevum.audio.Soundtrack.giveWay(feast * 0.7f);

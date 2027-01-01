@@ -37,6 +37,7 @@ final class Foley {
             case FIRE -> fire(r);
             case CLICK -> click();
             case STEP_LEAVES -> leaves(r, take);
+            case LOOM -> loom(r, take);
             case HORN -> horn(r, take);
             case CAPTURE -> capture(r);
             case FANFARE -> fanfare(r);
@@ -52,7 +53,7 @@ final class Foley {
     static int takes(Sfx.Cue cue) {
         return switch (cue) {
             case CHIRP, CLASH, CHOP, DEATH, STEP_LEAVES -> 4;
-            case BLEAT, LAMB, HAMMER, SNAP, CLATTER, SPLASH, ARROW_HIT -> 3;
+            case BLEAT, LAMB, HAMMER, SNAP, CLATTER, SPLASH, ARROW_HIT, LOOM -> 3;
             case COO, HORN, CHEER -> 2;
             default -> 0;
         };
@@ -279,6 +280,22 @@ final class Foley {
         }
         Synth.lowPass(s, 5200);
         strike(s, 0.02, 0.22, 120 + 8 * take, new double[][]{{1, 1, 0.03}}, 1);
+        Synth.fadeEnds(s, 0.01);
+        return s;
+    }
+
+    private static float[] loom(Random r, int take) {
+        float[] s = Synth.buffer(0.95);
+        // A treadle goes down, the shuttle runs across, and the batten beats the thread home, twice.
+        strike(s, 0.004, 0.40, 165 + 8 * take, WOOD, 1.2);
+        noise(s, 0.10, 0.05, 0.05, 900, 3800, 0.30, r);
+        strike(s, 0.27, 0.22, 980 + 40 * take, WOOD, 0.7);
+        for (int k = 0; k < 2; k++) {
+            double at = 0.42 + 0.17 * k + 0.01 * r.nextDouble();
+            strike(s, at, 0.75 - 0.25 * k, 255 + 10 * take, WOOD, 1.1);
+            noise(s, at, 0.0008, 0.010, 300, 2600, 0.45, r);
+        }
+        Synth.reverb(s, 0.3, 0.6, 0.12, false);
         Synth.fadeEnds(s, 0.01);
         return s;
     }

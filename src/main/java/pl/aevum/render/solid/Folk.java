@@ -368,6 +368,9 @@ final class Folk {
             return;
         }
         float x = g.x - (float) Math.sin(g.way) * back, z = g.z - (float) Math.cos(g.way) * back;
+        for (int k = (int) ((g.ticks - g.step) / 0.40f) + 1; g.step > 0f && k * 0.40f <= g.ticks; k++) {
+            prints.step(x, z, g.way, Footprints.HOOF, 0.09f, 0.085f, (k & 1) == 0);
+        }
         Animals.Anim anim = g.speed > 0.12f ? Animals.Anim.WALK : Animals.Anim.IDLE;
         beast(kind, anim, g.speed > 0.12f ? g.ticks * 5f : g.idle * 2f, x, z, g.way, BEAST * 1.02f, hue);
     }

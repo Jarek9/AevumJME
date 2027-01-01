@@ -1,6 +1,6 @@
 # CLAUDE.md: kontekst dla kolejnych sesji
 
-Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 09**.
+Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 10**.
 
 ## Zasady współpracy
 
@@ -26,7 +26,7 @@ Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 09**.
 | `ui` | `Skin`, `Type`, `Relief`, `TitleBanner` |
 | `assets/Shaders`, `assets/MatDefs` | Shadery |
 
-Klasy w `render/solid`: `Ground` (teren i mapa zużycia), `Crowd` (instancje siatek), `Carpentry` (budowanie siatek), `Village`/`Joinery`/`Workshops` (budynki), `Folk`/`Bodies`/`Gait` (ludzie i zwierzęta), `Woods`/`Nature`/`Fields` (rośliny), `Scenery`/`Shoreline` (trawa, brzegi, pomosty), `Yard` (kury, psy, pranie), `Aftermath` (ślady walki i kratery), `Footprints`, `Ripples`, `Haze`, `Smoke`, `Flames`, `Glow`, `Wonders` (moce), `Precipitation`, `Reflections`, `Sunlight`, `Quality`.
+Klasy w `render/solid`: `Ground` (teren i mapa zużycia), `Crowd` (instancje siatek), `Carpentry` (budowanie siatek), `Village`/`Joinery`/`Workshops` (budynki), `Folk`/`Bodies`/`Gait` (ludzie i zwierzęta), `Woods`/`Nature`/`Fields` (rośliny), `Scenery`/`Shoreline` (trawa, brzegi, pomosty), `Yard` (kury, psy, pranie), `Aftermath` (ślady walki i kratery), `Craft` (praca: drzewa, warsztaty, zapasy), `Footprints`, `Ripples`, `Haze`, `Smoke`, `Flames`, `Glow`, `Wonders` (moce), `Precipitation`, `Reflections`, `Sunlight`, `Quality`.
 
 ## Ustalenia techniczne
 
@@ -40,6 +40,9 @@ Klasy w `render/solid`: `Ground` (teren i mapa zużycia), `Crowd` (instancje sia
 - Muzyka nie może przypominać Crown and Blade (drugi projekt Jarka, źródło części kodu grafiki).
 - Nowe dekoracje trzymać poza zapisem gry i czyścić przy zmianie świata (`lay`).
 - Wydanie działa z `-Xmx2G`.
+- W symulacji ścięcie drzewa, kopanie, kucie, mielenie, pieczenie i szycie trwają jedną klatkę. `Craft` rozciąga je w czasie tylko w obrazie i dźwięku.
+- Klasy zapisywane do pliku mają `serialVersionUID = 1L`; nowe pola w nich muszą mieć bezpieczną wartość po wczytaniu starego zapisu.
+- Dojrzała osada (55 osób) ma około 300 jedzenia, 65-100 drewna i 50-80 kamienia: do tego dobrane są progi stosów przy spichlerzu.
 
 ## Sprawdzanie
 
@@ -51,9 +54,9 @@ Przed oddaniem: kompilacja, zrzuty z pór roku, nocy i przybliżeń, krótka sym
 - Ocena nowej muzyki i efektów na słuch (patch 08) oraz FPS na prawdziwej karcie, najbardziej na łące przy dużym zbliżeniu.
 - Tłumaczenia dodane przez Claude do przejrzenia, zrzuty ekranu na Steam do wymiany.
 
-## Plan następnej iteracji: patch 10, praca i rzemiosło
+## Plan następnej iteracji: patch 11, budowa i pola
 
-1. Ruch przy warsztatach: iskry z kuźni, mąka przy młynie, wióry przy tartaku.
-2. Zapasy widoczne przy spichlerzu, zależnie od stanu magazynu (tylko odczyt).
-3. Karawany i handlarz: ślady kół, juki, postoje przy ognisku.
-4. Dźwięk: tła warsztatów i targu zależne od liczby pracujących.
+1. Plac budowy: stosy desek i kamieni malejące z postępem, kurz i stuk przy wznoszeniu, moment ukończenia domu.
+2. Pola: oracz i ślad pługa, snopy po żniwach, strach na wróble i ptaki na zasiewach.
+3. Kopanie złóż rozciągnięte w obrazie jak ścinka drzew, kamień ubywający na oczach.
+4. Dźwięk: żniwa, wiatr w zbożu i osobne odgłosy wznoszenia ścian i krycia dachu.

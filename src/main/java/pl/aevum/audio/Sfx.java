@@ -159,6 +159,8 @@ public final class Sfx {
         TALK,
         /** A foot through fallen leaves. */
         STEP_LEAVES,
+        /** A loom: the shuttle through, and the batten home. */
+        LOOM,
         /** One beat of a heart, for an enemy who draws near. */
         HEART
     }
@@ -882,6 +884,8 @@ public final class Sfx {
         switch (cue) {
             case STEP_LEAVES:
                 return 0.10f;
+            case LOOM:
+                return 0.16f;
             case FANFARE:
                 return 0.700f;
             case THUD:

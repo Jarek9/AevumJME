@@ -12,7 +12,7 @@ final class Workshops extends Joinery {
     private static final float[][] SIZE = {{1.70f, 1.22f}, {1.55f, 1.18f}, {1.78f, 1.26f}, {1.75f, 1.28f}, {1.85f, 1.20f}};
     private static final float[] EAVES = {3.10f, 2.42f, 2.50f, 3.12f, 2.50f}, RIDGE = {5.00f, 4.40f, 4.65f, 4.55f, 4.45f};
     /** In the smithy's own axes, across, up and out: its fire, the top of its chimney and its tub; and the fish house's louvre. */
-    static final double[] FORGE = {0.85, 1.12, 1.66}, FLUE = {0.95, 5.45, 0}, TUB = {0.42, 0.90, 2.62}, VENT = {0, 4.95, 0};
+    static final double[] FORGE = {0.85, 1.12, 1.66}, ANVIL = {-0.57, 1.26, 2.30}, FLUE = {0.95, 5.45, 0}, TUB = {0.42, 0.90, 2.62}, VENT = {0, 4.95, 0};
     private static final int STRAWS = 0xE0CE9A, POLE = 0xB8A482, BRIGHT = 0xC4CCD4, CUT = 0xDCC298, BARK = 0x94806A, HORN = 0xE6DCC2;
 
     Workshops(int trade) {
@@ -404,19 +404,24 @@ final class Workshops extends Joinery {
         }
         rick(c, -2.62f, 0.5f, 0.74f);
         rick(c, 2.56f, -0.1f, 0.66f);
-        // A fork against the one, sacks in a row, corn spilt from a split seam.
+        // A fork against the one, corn spilt from a split seam. The sacks are as many as there is corn; see Craft.
         pole(c, -1.94f, 0.03f, 1.34f, -2.12f, 2.05f, 1.06f, 0.028f, POLE);
         for (int e = -1; e <= 1; e++) {
             iron(c, -2.12f, 2.03f, 1.06f, -2.14f + 0.09f * e, 2.36f, 1.01f, 0.017f, 0.008f, IRON);
         }
-        int[] dye = {0xCCBA92, 0xBEAA82, 0xD6C6A0};
-        for (int i = 0; i < 4; i++) {
-            sack(c, 0.92f + 0.46f * i, 0f, 1.96f - 0.13f * i, 0.98f + 0.12f * hash(i, 4f, 1071), dye[i % 3]);
-        }
-        sack(c, 1.36f, 0.62f, 1.80f, 0.86f, dye[2]);
         for (int i = 0; i < 46; i++) {
             float h = hash(i, 5f, 1071), a = i * 2.4f, d = 0.24f * (float) Math.sqrt((i + 0.5f) / 46f);
             Wayside.ball(c, 0.72f + d * cos(a), 0.025f + 0.06f * (1f - d / 0.24f), 2.26f + d * sin(a), 0.020f + 0.006f * h, 0xE8CC86);
+        }
+    }
+
+    /** Sacks before the granary, as many as there is corn for: a row, another before it, and more on top. */
+    static void sacks(Carpentry c, int n) {
+        int[] dye = {0xCCBA92, 0xBEAA82, 0xD6C6A0};
+        for (int i = 0; i < n; i++) {
+            float h = hash(i, 4f, 1071);
+            int row = i < 4 ? 0 : i < 7 ? 1 : 2, k = i - (row == 0 ? 0 : row == 1 ? 4 : 7);
+            sack(c, (row == 0 ? 0.92f : 1.15f) + 0.46f * k, row == 2 ? 0.60f : 0f, (row == 0 ? 1.96f : row == 1 ? 2.40f : 2.12f) - 0.11f * k, (row == 2 ? 0.86f : 0.98f) + 0.12f * h, dye[i % 3]);
         }
     }
 

@@ -2379,6 +2379,10 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 }
             }
             Tribe owner = ownerOf(b);
+            if (owner != null && b.type == Building.Type.GRANARY) {
+                solid.stores(owner.stock(pl.aevum.sim.Resource.FOOD) + owner.stock(pl.aevum.sim.Resource.FLOUR) + owner.stock(pl.aevum.sim.Resource.BREAD),
+                        owner.stock(pl.aevum.sim.Resource.WOOD), owner.stock(pl.aevum.sim.Resource.STONE));
+            }
             solid.building(b, owner == null ? -1 : owner.id, ruined, owner == null ? 0 : owner.livestock);
             // SLUP SWIATLA POMNIKA: cud swiata jasnieje zlota kolumna widoczna z daleka (dzien i noc).
             if (b.type == Building.Type.MONUMENT && b.progress >= 1.0 && !ruined) {
@@ -2841,6 +2845,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         solid.graves(sim.graves);
         solid.animals(sim.getAnimals());
         solid.people(sim.getNpcs());
+        solid.work(sim.getNpcs(), sim.getBuildings());
         solid.burning(sim.burning);
         List<Tribe> living = new ArrayList<>();
         for (Tribe t : sim.getTribes()) {
