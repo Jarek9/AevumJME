@@ -180,6 +180,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         settings.setFullscreen(true);
         settings.setFrameRate(60);
         settings.setGammaCorrection(false);
+        settings.setSamples(4);   // wygladzanie krawedzi bryl
         try {   // ikona okna gry - jME bierze ja z AppSettings, nie z jpackage
             settings.setIcons(new java.awt.image.BufferedImage[]{
                 javax.imageio.ImageIO.read(AevumApp.class.getResourceAsStream("/Interface/AOW128.png")),

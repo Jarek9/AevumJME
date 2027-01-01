@@ -25,13 +25,11 @@ import com.jme3.scene.VertexBuffer;
 import com.simsilica.lemur.Label;
 import pl.aevum.npc.Npc;
 import pl.aevum.render.SpriteFactory.Shape;
+import pl.aevum.render.solid.SolidWorld;
 import pl.aevum.sim.Animal;
 import pl.aevum.sim.Bee;
 import pl.aevum.sim.Bird;
 import pl.aevum.sim.Building;
-import pl.aevum.sim.Crop;
-import pl.aevum.sim.Flora;
-import pl.aevum.sim.ResourceNode;
 import pl.aevum.sim.Simulation;
 import pl.aevum.sim.SimulationAppState;
 import pl.aevum.sim.Tree;
@@ -54,22 +52,20 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
 
     private static final float MAX_RELIEF = 22f;
     private static final float WATER_LEVEL = 0.37f;
-    private static final float SHADOW_ALPHA = 0.30f;
     private static final float GRASS_INTERVAL = 0.15f;   // pasmo na przebieg (4 pasma = dawne 0.6 s)
-    private static final int CHUNKS = 8;                 // siatka kafli scenerii (CHUNKS x CHUNKS)
 
     private SimpleApplication app;
     private World world;
     private Simulation sim;
-    private int gw, gh, chunkSize, nChunks;
+    private int gw, gh;
     private float[][] height;
 
-    private Geometry terrainGeom;
+    private SolidWorld solid;                            // teren i wszystko, co stoi lub chodzi, jako bryly w jednym swietle
+    private final SolidWorld.Sky sky = new SolidWorld.Sky();
     private Geometry entityGeom, overlayGeom, entityShadowGeom;
-    private Geometry[] chunkGeom, chunkShadowGeom;       // sceneria podzielona na kafle
 
     private SpriteFactory sprites;
-    private Material spriteMat, shadowMat, terrainMat;
+    private Material spriteMat, shadowMat;
 
     // cykl dnia i nocy (wygladzany)
     private float nightAmt = 0f;
@@ -98,8 +94,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
     private final Merger movers = new Merger();
     private final Merger moverShadows = new Merger();
     private final Merger overlay = new Merger();
-    private final Merger chunkMerger = new Merger();
-    private final Merger chunkShadowMerger = new Merger();
 
     private final Vector3f focus = new Vector3f(192, 0, 192);
     private float viewSize = 70f;
@@ -118,7 +112,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
     private float brushPreview;   // promien podgladu pedzla (0 = brak)
     private boolean brushSquare;  // true = kwadrat kaflowy (teren), false = okrag (gumka/celownik)
 
-    private int chunkCursor = 0;
     private float grassTimer = 0f;
 
     // ---------- skaczace ryby przy brzegu ----------
@@ -160,7 +153,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
     private final List<float[]> souls = new ArrayList<>();   // {x, y, wiek}
     private static final float SOUL_LIFE = 30f;   // sekundy wznoszenia do zaniku
     private static final float[] ZERO12 = new float[12];
-    private float[] tileRGB;                  // kolory kafli w tablicy float - zero alokacji na kafel
     private int grassBand;                    // ktore pasmo mapy odswiezamy w tym przebiegu
     private static final int GRASS_BANDS = 4;
     private boolean showDiploLines = true;
@@ -184,8 +176,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         this.sim = s.getSimulation();
         this.gw = world.getWidth();
         this.gh = world.getHeight();
-        this.chunkSize = (Math.max(gw, gh) + CHUNKS - 1) / CHUNKS;
-        this.nChunks = CHUNKS * CHUNKS;
         computeHeights();
         computeShore();
 
@@ -200,15 +190,29 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         shadowMat.getAdditionalRenderState().setBlendMode(RenderState.BlendMode.Alpha);
         shadowMat.getAdditionalRenderState().setDepthWrite(false);
 
-        terrainGeom = buildTerrain();
-        this.app.getRootNode().attachChild(terrainGeom);
+        solid = new SolidWorld(this.app, new SolidWorld.Land() {
+            @Override
+            public float heightAt(float x, float z) {
+                return RenderAppState.this.heightAt(x, z);
+            }
 
-        chunkGeom = new Geometry[nChunks];
-        chunkShadowGeom = new Geometry[nChunks];
-        for (int c = 0; c < nChunks; c++) {
-            chunkShadowGeom[c] = newGeom("scShadow" + c, shadowMat, RenderQueue.Bucket.Transparent);
-            chunkGeom[c] = newGeom("scenery" + c, spriteMat, RenderQueue.Bucket.Opaque);
-        }
+            @Override
+            public boolean seen(float x, float z, float margin) {
+                return inView(x, z, margin);
+            }
+
+            @Override
+            public boolean cleared(float x, float z) {
+                return inSettlement(x, z);
+            }
+
+            @Override
+            public ColorRGBA hue(int tribe) {
+                return tribeHue(tribe);
+            }
+        });
+        solid.lay(world, height);
+
         entityShadowGeom = newGeom("entityShadows", shadowMat, RenderQueue.Bucket.Transparent);
         overlayGeom = newGeom("overlay", spriteMat, RenderQueue.Bucket.Opaque);
         entityGeom = newGeom("entities", spriteMat, RenderQueue.Bucket.Opaque);
@@ -218,12 +222,9 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         centerOnMap();
         this.app.getCamera().setParallelProjection(true);
         updateCamera();
-        for (int c = 0; c < nChunks; c++) {
-            rebuildChunk(c); // pierwsze wypelnienie scenerii
-        }
-        refreshEntities();
         nightAmt = sim.isNight() ? 1f : 0f;
         applyDaylight();
+        refreshEntities(0f);
         buildMinimap();
         setupPostFx();
         setupInput();
@@ -1075,23 +1076,12 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         this.sim = s.getSimulation();
         this.gw = world.getWidth();
         this.gh = world.getHeight();
-        this.chunkSize = (Math.max(gw, gh) + CHUNKS - 1) / CHUNKS;
-        this.nChunks = CHUNKS * CHUNKS;
-
         computeHeights();
         computeShore();     // przelicza takze waterTiles
         fishJumps.clear();
 
-        if (terrainGeom != null) {
-            terrainGeom.removeFromParent();
-        }
-        terrainGeom = buildTerrain();
-        app.getRootNode().attachChild(terrainGeom);
-
-        for (int c = 0; c < nChunks; c++) {
-            rebuildChunk(c);
-        }
-        refreshEntities();
+        solid.lay(world, height);
+        refreshEntities(0f);
 
         focus.x = Math.max(0, Math.min(gw, focus.x));   // utrzymaj widok w granicach
         focus.z = Math.max(0, Math.min(gh, focus.z));
@@ -1463,14 +1453,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
     }
 
     /**
-     * Odwrotnosc nocy (1 w dzien, ~0.35 w noc) - dym widoczny gl. za dnia, ale
-     * nie znika calkiem.
-     */
-    private float nightAmtInv() {
-        return 1f - nightAmt * 0.65f;
-    }
-
-    /**
      * Deterministyczny szum 0..1 (opad: pozycje/fazy drobin bez trzymania
      * stanu).
      */
@@ -1525,27 +1507,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
     }
 
     /**
-     * Cieniowanie stokow (hillshading) per naroznik siatki: normalna z roznic
-     * centralnych x swiatlo NW. Zwraca mnoznik jasnosci ~0.62..1.28: stok do
-     * slonca jasniejszy, od slonca ciemniejszy, plus lekkie rozjasnienie
-     * szczytow i przyciemnienie dolin.
-     */
-    private float shadeAt(int i, int j) {
-        int i0 = Math.max(0, i - 1), i1 = Math.min(gw, i + 1);
-        int j0 = Math.max(0, j - 1), j1 = Math.min(gh, j + 1);
-        float dhx = (height[i1][j] - height[i0][j]) / (i1 - i0);   // nachylenie wzdluz X
-        float dhz = (height[i][j1] - height[i][j0]) / (j1 - j0);   // nachylenie wzdluz Z
-        // swiatlo z polnocnego zachodu (klasyka map: -X, -Z), skladowa pionowa dominuje
-        final float lx = -0.55f, lz = -0.55f, ly = 0.62f;
-        // normalna nieznormalizowana: (-dhx, 1, -dhz); iloczyn skalarny ze swiatlem
-        float dot = (-dhx * lx + ly + -dhz * lz)
-                / (float) Math.sqrt(dhx * dhx + 1f + dhz * dhz);
-        float slopeShade = 0.72f + 0.50f * Math.max(0f, dot);      // 0.72..1.22
-        float altShade = 0.90f + 0.16f * (height[i][j] / MAX_RELIEF);   // doliny -10%, szczyty +6%
-        return slopeShade * altShade;
-    }
-
-    /**
      * Punkt na POWIERZCHNI terenu pod kursorem (picking dla trybu Boga).
      * Przeciecie z plaszczyzna y=0 nie wystarcza - relief siega MAX_RELIEF,
      * wiec przy kamerze izometrycznej klik na wzgorzu trafialby kilka kafli
@@ -1594,80 +1555,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
     }
 
     // ---------- teren ----------
-    private Geometry buildTerrain() {
-        int tiles = gw * gh;
-        float[] pos = new float[tiles * 4 * 3];
-        float[] col = new float[tiles * 4 * 4];
-        int[] idx = new int[tiles * 6];
-        int vi = 0, ci = 0, ii = 0, base = 0;
-        // kolory kafli policzone raz (unikamy 4x tileColor na kazdy naroznik)
-        ColorRGBA[][] tc = new ColorRGBA[gw][gh];
-        for (int x = 0; x < gw; x++) {
-            for (int z = 0; z < gh; z++) {
-                tc[x][z] = tileColor(x, z);
-            }
-        }
-        for (int x = 0; x < gw; x++) {
-            for (int z = 0; z < gh; z++) {
-                pos[vi++] = x;
-                pos[vi++] = height[x][z];
-                pos[vi++] = z;
-                pos[vi++] = x + 1;
-                pos[vi++] = height[x + 1][z];
-                pos[vi++] = z;
-                pos[vi++] = x + 1;
-                pos[vi++] = height[x + 1][z + 1];
-                pos[vi++] = z + 1;
-                pos[vi++] = x;
-                pos[vi++] = height[x][z + 1];
-                pos[vi++] = z + 1;
-                // naroznik = srednia kolorow stykajacych sie kafli * hillshading
-                int[][] corners = {{x, z}, {x + 1, z}, {x + 1, z + 1}, {x, z + 1}};
-                for (int k = 0; k < 4; k++) {
-                    int ci2 = corners[k][0], cj = corners[k][1];
-                    float r = 0, g = 0, bl = 0;
-                    int cnt = 0;
-                    for (int dx = -1; dx <= 0; dx++) {
-                        for (int dz = -1; dz <= 0; dz++) {
-                            int tx = ci2 + dx, tz = cj + dz;
-                            if (tx >= 0 && tx < gw && tz >= 0 && tz < gh) {
-                                ColorRGBA t = tc[tx][tz];
-                                r += t.r;
-                                g += t.g;
-                                bl += t.b;
-                                cnt++;
-                            }
-                        }
-                    }
-                    float sh = shadeAt(ci2, cj);
-                    col[ci++] = Math.min(1f, r / cnt * sh);
-                    col[ci++] = Math.min(1f, g / cnt * sh);
-                    col[ci++] = Math.min(1f, bl / cnt * sh);
-                    col[ci++] = 1f;
-                }
-                idx[ii++] = base;
-                idx[ii++] = base + 1;
-                idx[ii++] = base + 2;
-                idx[ii++] = base;
-                idx[ii++] = base + 2;
-                idx[ii++] = base + 3;
-                base += 4;
-            }
-        }
-        Mesh mesh = new Mesh();
-        mesh.setBuffer(VertexBuffer.Type.Position, 3, pos);
-        mesh.setBuffer(VertexBuffer.Type.Color, 4, col);
-        mesh.setBuffer(VertexBuffer.Type.Index, 3, idx);
-        mesh.updateBound();
-        Material mat = new Material(app.getAssetManager(), "Common/MatDefs/Misc/Unshaded.j3md");
-        mat.setBoolean("VertexColor", true);
-        mat.getAdditionalRenderState().setFaceCullMode(RenderState.FaceCullMode.Off);
-        terrainMat = mat;
-        Geometry g = new Geometry("terrain", mesh);
-        g.setMaterial(mat);
-        return g;
-    }
-
     private ColorRGBA tileColor(int x, int z) {
         Biome b = world.biomeAt(x, z);
         ColorRGBA green = b.color;
@@ -1694,56 +1581,11 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         return Math.max(base, blizAmt * 0.7f);   // zamiec bieli laki niezaleznie od pory roku
     }
 
-    private void updateGrassColors() {
-        float snow = snowAmt();                 // raz na przebieg, nie raz na kafel
-        if (tileRGB == null || tileRGB.length != gw * gh * 3) {
-            tileRGB = new float[gw * gh * 3];
-            for (int x = 0; x < gw; x++) {
-                for (int z = 0; z < gh; z++) {
-                    tileColorInto(x, z, snow, tileRGB, (x * gh + z) * 3);
-                }
-            }
-            grassBand = 0;
-        }
+    private void updateGrass() {
         // PASMAMI: cwiartka mapy na przebieg - ten sam efekt, cztery razy mniejszy skok
         int x0 = gw * grassBand / GRASS_BANDS, x1 = gw * (grassBand + 1) / GRASS_BANDS;
         grassBand = (grassBand + 1) % GRASS_BANDS;
-        for (int x = x0; x < x1; x++) {
-            for (int z = 0; z < gh; z++) {
-                tileColorInto(x, z, snow, tileRGB, (x * gh + z) * 3);
-            }
-        }
-        VertexBuffer vb = terrainGeom.getMesh().getBuffer(VertexBuffer.Type.Color);
-        FloatBuffer cb = (FloatBuffer) vb.getData();
-        for (int x = x0; x < x1; x++) {
-            for (int z = 0; z < gh; z++) {
-                int o = (x * gh + z) * 16;
-                int[][] corners = {{x, z}, {x + 1, z}, {x + 1, z + 1}, {x, z + 1}};
-                for (int k = 0; k < 4; k++) {
-                    int ci2 = corners[k][0], cj = corners[k][1];
-                    float r = 0, g = 0, bl = 0;
-                    int cnt = 0;
-                    for (int dx = -1; dx <= 0; dx++) {
-                        for (int dz = -1; dz <= 0; dz++) {
-                            int tx = ci2 + dx, tz = cj + dz;
-                            if (tx >= 0 && tx < gw && tz >= 0 && tz < gh) {
-                                int o2 = (tx * gh + tz) * 3;
-                                r += tileRGB[o2];
-                                g += tileRGB[o2 + 1];
-                                bl += tileRGB[o2 + 2];
-                                cnt++;
-                            }
-                        }
-                    }
-                    float sh = shadeAt(ci2, cj);
-                    cb.put(o + k * 4, Math.min(1f, r / cnt * sh));
-                    cb.put(o + k * 4 + 1, Math.min(1f, g / cnt * sh));
-                    cb.put(o + k * 4 + 2, Math.min(1f, bl / cnt * sh));
-                    cb.put(o + k * 4 + 3, 1f);
-                }
-            }
-        }
-        vb.updateData(cb);
+        solid.graze(x0, x1);
     }
 
     private void setupInput() {
@@ -1874,7 +1716,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         }
 
         updateCamera();
-        refreshEntities();
+        refreshEntities(tpf);
 
         // Sprawdzamy, czy symulacja jest spauzowana. Jeśli tak, zamrażamy wszystkie
         // animacje czasowe (wędrowcy, pogoda, efekty), ale pozostawiamy kamerę i renderowanie aktywne.
@@ -1904,14 +1746,9 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             }
         }
         if (!paused) {
-            // jeden kafel scenerii na klatke -> maly upload, brak przyciosu; pelny obieg ~0.4 s
-            rebuildChunk(chunkCursor);
-
-            chunkCursor = (chunkCursor + 1) % nChunks;
-
             grassTimer -= tpf;
             if (grassTimer <= 0f) {
-                updateGrassColors();
+                updateGrass();
                 grassTimer = GRASS_INTERVAL;
             }
 
@@ -2125,9 +1962,8 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             tint = lerpColor(tint, new ColorRGBA(1f, 1f, 1f, 1f), fl * fl * 0.7f);
         }
         spriteMat.setColor("Color", tint);
-        if (terrainMat != null) {
-            terrainMat.setColor("Color", tint);
-        }
+        // bryly maja wlasne barwy lisci i sniegu: pora roku barwi je tylko lekko
+        sky.light.set(tint.r * (float) Math.pow(season.r, -0.65), tint.g * (float) Math.pow(season.g, -0.65), tint.b * (float) Math.pow(season.b, -0.65), 1f);
         ColorRGBA sky = lerpColor(DAY_SKY, NIGHT_SKY, nightAmt);
         sky = lerpColor(sky, SUNSET_SKY, golden * 0.75f);   // niebo plonie o swicie i zmierzchu
         if (bloodMoon && nightAmt > 0.3f) {                 // czerwona luna na nieboskłonie
@@ -2198,58 +2034,15 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         return false;
     }
 
-    private void rebuildChunk(int c) {
-        int cx = c % CHUNKS, cz = c / CHUNKS;
-        float x0 = cx * chunkSize, x1 = x0 + chunkSize, z0 = cz * chunkSize, z1 = z0 + chunkSize;
-        billboardAxes(chunkMerger);
-        chunkShadowMerger.reset();
-        // wiatr: kazdy kafel scenerii ma wlasna faze kolysania (podmuch idzie przez las,
-        // zamiast synchronicznego machania cala mapa); zamiec przyspiesza rytm
-        long swayMs = (sim.weather == Simulation.Weather.BLIZZARD || sim.weather == Simulation.Weather.RAIN) ? 140 : 300;
-        int treeFrame = (int) ((System.currentTimeMillis() / swayMs + c) % 3);
-        int treeSeason = (int) (sim.seasonPhase() * 4) % 4;   // ta sama formula co seasonKey w UI
-        for (Flora f : sim.getFlora()) {
-            if (f.dead || f.x < x0 || f.x >= x1 || f.y < z0 || f.y >= z1) {
-                continue;
-            }
-            float grow = 0.5f + 0.5f * (float) Math.min(1.0, f.age / 3.0);
-            float gy = heightAt((float) f.x, (float) f.y);
-            chunkMerger.add(sprites.flora(f.type, f.seed), (float) f.x, gy + 0.05f, (float) f.y, grow, false);
-        }
-        for (Tree t : sim.getTrees()) {
-            float txp = t.x + 0.5f, tzp = t.y + 0.5f;
-            if (t.dead || txp < x0 || txp >= x1 || tzp < z0 || tzp >= z1) {
-                continue;
-            }
-            if (inSettlement(txp, tzp)) {
-                continue; // bez drzew na terenie osady
-            }
-            float scl = (float) (0.6 + 0.9 * t.size);
-            float gy = heightAt(txp, tzp);
-            chunkMerger.add(sprites.tree(t.shapeSeed, treeFrame, treeSeason), txp, gy + 0.05f, tzp, scl, false);
-            chunkShadowMerger.addGroundDisc(txp, gy + 0.02f, tzp, 0.5f * scl, SHADOW_ALPHA);
-        }
-        for (ResourceNode nd : sim.getNodes()) {
-            float nx = nd.x + 0.5f, nz = nd.y + 0.5f;
-            if (nd.depleted || nx < x0 || nx >= x1 || nz < z0 || nz >= z1) {
-                continue;
-            }
-            float gy = heightAt(nx, nz);
-            chunkMerger.add(sprites.mineral(nd.type, nd.shapeSeed), nx, gy + 0.05f, nz, 1f, false);
-            chunkShadowMerger.addGroundDisc(nx, gy + 0.02f, nz, 0.45f, SHADOW_ALPHA);
-        }
-        chunkMerger.apply(chunkGeom[c]);
-        chunkShadowMerger.apply(chunkShadowGeom[c]);
-    }
-
     // ---------- encje ruchome (co klatke) ----------
-    private void refreshEntities() {
+    private void refreshEntities(float tpf) {
         computeViewBounds();   // prostokat kadru w swiecie - fundament testow inView w tej klatce
         updateMinimapView();   // ramka widoku na minimapie
         boolean detail = viewSize < 130f;   // z orbity drobiazgi i tak sa niewidoczne
         billboardAxes(movers);
         moverShadows.reset();
         overlay.reset();
+        beginSolid(tpf);
 
         // Klatki animacji (0,1,2): zmiana co 200 ms (150 ms dla ptakow); wspolne dla calej sceny
         int animFrame = (int) (System.currentTimeMillis() / 200) % 3;
@@ -2290,15 +2083,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             }
         }
 
-        for (Crop c : sim.getCrops()) {
-            if (c.dead || !inView(c.x + 0.5f, c.y + 0.5f, 1f)) {
-                continue;
-            }
-            int bk = (int) Math.round(Math.min(1.0, c.growth) * 5);
-            float gy = heightAt(c.x + 0.5f, c.y + 0.5f);
-            movers.add(sprites.crop(bk, c.mature(), animFrame), c.x + 0.5f, gy + 0.05f, c.y + 0.5f, 1f, false);
-        }
-
         // ZNACZNIK OBSERWATORA: zlote halo + iskra nad glowa sledzonego mieszkanca
         if (followNpc != null && !followNpc.dead) {
             float fx = (float) followNpc.x, fz = (float) followNpc.y;
@@ -2312,7 +2096,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         float precip = Math.max(rainAmt, blizAmt);
         if (precip > 0.03f) {
             boolean snow = blizAmt >= rainAmt;
-            int drops = Math.max(10, (int) (70 * precip * Math.min(1f, viewSize / 70f)));   // gestosc stala przy kazdym zoomie
+            int drops = Math.max(40, (int) (420 * precip * Math.min(1f, viewSize / 70f)));   // gestosc stala przy kazdym zoomie
             float t = (System.currentTimeMillis() % 1000000L) / 1000f;
             float span = viewSize * 1.1f;
             float fallH = 13f;
@@ -2327,33 +2111,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 float ground = heightAt(wx, wz);
                 movers.add(snow ? sprites.snowflake() : sprites.raindrop(),
                         wx, ground + 0.4f + yy, wz, snow ? 0.85f : 1f, false);
-            }
-        }
-
-        // CIENIE CHMUR: male obloki dryfuja wiatrem po SWIECIE (nie po kadrze) - kazdy to grupka
-        // kilku dyskow (klebiasty obrys), stala niska alfa, bez pulsowania. Rysujemy tylko w kadrze.
-        float cloudDim = (1f - rainAmt) * (1f - blizAmt) * (1f - droughtAmt * 0.6f) * (1f - nightAmt * 0.7f);
-        if (cloudDim > 0.08f) {
-            float ct = (System.currentTimeMillis() % 10000000L) / 1000f;
-            int nClouds = Math.max(6, (gw * gh) / 3500);          // gestosc wg rozmiaru swiata
-            float windX = ct * 1.1f, windZ = ct * 0.45f;          // wolny, staly wiatr (skos)
-            for (int i = 0; i < nClouds; i++) {
-                // pozycja bazowa w swiecie + dryf, zawijanie na krawedziach mapy
-                float cx = (((hash01(i, 4.2f) * gw + windX) % gw) + gw) % gw;
-                float cz = (((hash01(i, 8.1f) * gh + windZ) % gh) + gh) % gh;
-                if (!inView(cx, cz, 6f)) {
-                    continue;                                     // oblok poza kadrem - nie rysuj
-                }
-                float size = 1.6f + hash01(i, 6.6f) * 1.8f;       // maly oblok: 1.6..3.4
-                // klebiasty ksztalt: 4 dyski przesuniete wzgledem srodka (deterministycznie per oblok)
-                for (int p = 0; p < 4; p++) {
-                    float ox = (hash01(i * 7 + p, 2.3f) - 0.5f) * size * 1.6f;
-                    float oz = (hash01(i * 7 + p, 5.9f) - 0.5f) * size * 1.0f;
-                    float pr = size * (0.55f + 0.35f * hash01(i * 7 + p, 9.1f));
-                    float px = cx + ox, pz = cz + oz;
-                    moverShadows.addGroundDisc(px, heightAt(px, pz) + 0.015f, pz,
-                            pr, 0.11f * cloudDim);                // niska, stala alfa - miekki cien
-                }
             }
         }
 
@@ -2411,53 +2168,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 float my = heightAt(wx, wz) + 0.3f + 0.4f * (float) Math.sin(mt * 0.25f + i);
                 moverShadows.addGlowDisc(wx, my, wz, (1.4f + hash01(i, 5.9f) * 1.2f) * swell,
                         0.92f, 0.95f, 0.98f, 0.10f * dawnPhase * swell);
-            }
-        }
-
-        // BLASKI NA WODZIE: migoczace refleksy slonca/ksiezyca na tafli (bezstanowo, jak opad).
-        // Chmury (deszcz/zamiec) gasza blaski, noc sciemnia je do ksiezycowego sladu.
-        float glintDim = (1f - nightAmt * 0.55f) * (1f - rainAmt * 0.75f) * (1f - blizAmt * 0.75f);
-        if (detail && glintDim > 0.05f) {                            // blaski na wodzie
-            float gt = (System.currentTimeMillis() % 1000000L) / 1000f;
-            float gspan = viewSize * 1.05f;
-            for (int i = 0; i < 40; i++) {
-                float wx = focus.x + (hash01(i, 3.3f) * 2f - 1f) * gspan;
-                float wz = focus.z + (hash01(i, 8.6f) * 2f - 1f) * gspan;
-                int tx = (int) Math.floor(wx), tz = (int) Math.floor(wz);
-                if (!world.inBounds(tx, tz) || !world.isWater(tx, tz)) {
-                    continue;
-                }
-                float blink = 0.5f + 0.5f * (float) Math.sin(gt * (2.0 + 3.0 * hash01(i, 7.7f)) + i);
-                float alpha = 0.22f * blink * glintDim;
-                if (alpha < 0.02f) {
-                    continue;
-                }
-                moverShadows.addGlowDisc(wx, heightAt(wx, wz) + 0.05f, wz,
-                        0.30f + 0.30f * hash01(i, 5.5f), 1f, 0.97f, 0.82f, alpha);
-            }
-        }
-
-        // LOD NA WODZIE: w glebi zimy tafla zamarza - biale, blekitne platy szronu na wodzie.
-        // Narasta ku srodkowi zimy i topnieje na jej krancach; szron znika w innych porach.
-        {
-            float iceAmt = (float) sim.iceAmount();                       // wspolna definicja z mechanika
-            iceAmt = Math.max(iceAmt, blizAmt * 0.5f);                    // zamiec przyspiesza zamarzanie
-            if (iceAmt > 0.05f) {
-                float ispan = viewSize * 1.05f;
-                for (int i = 0; i < 46; i++) {
-                    float wx = focus.x + (hash01(i, 4.1f) * 2f - 1f) * ispan;
-                    float wz = focus.z + (hash01(i, 6.3f) * 2f - 1f) * ispan;
-                    int tx = (int) Math.floor(wx), tz = (int) Math.floor(wz);
-                    if (!world.inBounds(tx, tz) || !world.isWater(tx, tz)) {
-                        continue;
-                    }
-                    if (hash01(i, 9.4f) > iceAmt) {
-                        continue;               // stopniowe pokrywanie tafli
-                    }
-                    float sz = 0.6f + 1.1f * hash01(i, 2.2f);             // nieregularne platy lodu
-                    moverShadows.addGlowDisc(wx, heightAt(wx, wz) + 0.04f, wz, sz,
-                            0.82f, 0.90f, 0.97f, 0.5f * iceAmt);          // bialo-blekitny szron
-                }
             }
         }
 
@@ -2637,9 +2347,8 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                     }
                 }
             }
-            movers.add(sprites.building(b.type, b.shapeSeed, b.progress >= 1.0, ruined ? 0 : animFrame, ruined),
-                    b.x + 0.5f, gy + 0.05f, b.y + 0.5f, 1f, false);
-            castShadow(b.x + 0.5f, gy, b.y + 0.5f, ruined ? 0.8f : 1.2f, 1.1f);
+            Tribe owner = ownerOf(b);
+            solid.building(b, owner == null ? -1 : owner.id, ruined, owner == null ? 0 : owner.livestock);
             // SLUP SWIATLA POMNIKA: cud swiata jasnieje zlota kolumna widoczna z daleka (dzien i noc).
             if (b.type == Building.Type.MONUMENT && b.progress >= 1.0 && !ruined) {
                 float bt = (System.currentTimeMillis() % 1000000L) / 1000f;
@@ -2657,25 +2366,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                     moverShadows.addGlowDisc(b.x + 0.5f + (float) Math.cos(ang) * rr,
                             gy + 0.6f + rise * 8.5f, b.y + 0.5f + (float) Math.sin(ang) * rr,
                             0.2f * (1f - rise), 1f, 0.95f, 0.6f, 0.5f * (1f - rise));
-                }
-            }
-            // DYM Z KOMINOW: piekarnie, kuznie i ogniska snuja smugi dymu - osada tetni praca.
-            // Bezstanowo: kilka szarych klebkow wznosi sie i rozwiewa; slabnie w deszcz (ogien gasnie).
-            if (b.progress >= 1.0 && !ruined && !b.unlit
-                    && (b.type == Building.Type.BONFIRE || b.type == Building.Type.BAKERY
-                    || b.type == Building.Type.FORGE || b.type == Building.Type.TAVERN)) {
-                float smokeDim = (1f - rainAmt * 0.7f);
-                if (smokeDim > 0.1f) {
-                    float st = (System.currentTimeMillis() % 1000000L) / 1000f;
-                    int puffs = 5;
-                    for (int s = 0; s < puffs; s++) {
-                        float rise = ((st * 0.35f + s / (float) puffs) % 1f);   // klebek wznosi sie cyklicznie
-                        float sway = (float) Math.sin(st * 1.2f + s * 2f) * (0.3f + rise * 0.8f);  // dym znosi wiatr
-                        float sy = gy + 0.8f + rise * 3.5f;
-                        float alpha = 0.14f * (1f - rise) * smokeDim * nightAmtInv();
-                        moverShadows.addGlowDisc(b.x + 0.5f + sway, sy, b.y + 0.5f,
-                                (0.35f + rise * 0.9f), 0.55f, 0.55f, 0.58f, alpha);
-                    }
                 }
             }
             // NOCNE SWIATLA: cieple halo od ognisk, okien chat, piecow i kapliczek (ruiny nie swieca)
@@ -2713,8 +2403,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 continue;
             }
             float gy = heightAt(g[0], g[1]);
-            movers.add(sprites.grave((long) (g[0] * 31 + g[1])), g[0], gy + 0.05f, g[1], 1f, false);
-            castShadow(g[0], gy, g[1], 0.22f, 0.9f);
             // DZIEN PAMIECI: nocna swieca u stop plyty, drzaca jak prawdziwy plomyk
             if (sim.remembranceUntil > sim.elapsed && nightAmt > 0.10f) {
                 float ct = (System.currentTimeMillis() % 1000000L) / 1000f;
@@ -2746,23 +2434,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                         (0.55f - k * 0.09f) * shrink, 1f, 0.96f, 0.72f, 0.20f * (1f - k / 5f));
             }
         }
-        // POZAR LASU: kazdy plonacy kafel to jezyk ognia i slup dymu
-        if (!sim.burning.isEmpty()) {
-            float bt2 = (System.currentTimeMillis() % 1000000L) / 1000f;
-            for (float[] f : sim.burning) {
-                if (!inView(f[0], f[1], 2f)) {
-                    continue;
-                }
-                float g2 = heightAt(f[0] + 0.5f, f[1] + 0.5f);
-                float flick = 0.7f + 0.4f * (float) Math.sin(bt2 * 7.0 + f[0] + f[1]);
-                moverShadows.addGlowDisc(f[0] + 0.5f, g2 + 0.4f, f[1] + 0.5f,
-                        0.9f * flick, 1f, 0.55f, 0.15f, 0.55f);
-                moverShadows.addGlowDisc(f[0] + 0.5f, g2 + 0.9f, f[1] + 0.5f,
-                        0.4f * flick, 1f, 0.85f, 0.40f, 0.7f);
-                movers.add(sprites.smoke((int) ((bt2 * 2 + f[0]) % 4)),
-                        f[0] + 0.5f, g2 + 2.2f, f[1] + 0.5f, 1.1f, false);
-            }
-        }
         // OGNISKA STRAZNICZE: noca ufortyfikowane osady plona ogniami warty na palisadzie.
         // Liczba i jasnosc rosna z fortLevel - twierdza czuwa, bezbronna osada trwa w ciemnosci.
         if (nightAmt > 0.15f) {
@@ -2785,23 +2456,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                     moverShadows.addGlowDisc(rx, heightAt(rx, rz) + 0.05f, rz,
                             0.5f + 0.5f * hash01(r, 3.1f), 1f, 0.72f, 0.32f,
                             0.18f * shimmer * nightAmt);   // cieply zloty refleks na tafli
-                }
-                int fort = Math.max(0, Math.min(5, t.fortLevel));
-                if (fort == 0) {
-                    continue;
-                }
-                int fires = 2 + fort;                    // 3-7 ognisk warty wg poziomu obrony
-                float cx = (float) t.homeX, cz = (float) t.homeY, prad = 4.1f;
-                for (int i = 0; i < fires; i++) {
-                    double a = (i / (double) fires) * Math.PI * 2 + 0.3;
-                    float fx = cx + (float) Math.cos(a) * prad;
-                    float fz = cz + (float) Math.sin(a) * prad;
-                    float fy = heightAt(fx, fz);
-                    float flick = 0.75f + 0.35f * (float) Math.sin(wt * 6.0 + i * 2.1);   // migot plomienia
-                    moverShadows.addGlowDisc(fx, fy + 0.25f, fz, 1.1f * flick, 1.0f, 0.60f, 0.20f,
-                            0.30f * nightAmt);
-                    moverShadows.addGlowDisc(fx, fy + 0.5f, fz, 0.25f * flick, 1.0f, 0.80f, 0.35f,
-                            0.5f * nightAmt);   // jasny rdzen ognia
                 }
             }
         }   // <- KONIEC bloku "if (nightAmt > 0.15f)"
@@ -2857,28 +2511,13 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 }
             }
         }
-        for (Animal a : sim.getAnimals()) {
-            if (a.dead || !inView((float) a.x, (float) a.y, 2f)) {
-                continue;
-            }
-            float sc = (float) (0.5 * a.species.size * a.displayScale());
-            boolean mir = (Math.sin(a.heading) - Math.cos(a.heading)) < 0;
-            float gy = heightAt((float) a.x, (float) a.y);
-            movers.add(sprites.animal(a.species, a.displayScale() > 0.9, a.shapeSeed, animFrame), (float) a.x, gy + 0.05f, (float) a.y, sc, mir);
-            castShadow((float) a.x, gy, (float) a.y, 0.5f + 0.5f * sc, 1f);
-        }
-        int wf = (int) (System.currentTimeMillis() / 150) % 4;
         for (Npc n : sim.getNpcs()) {
             if (n.dead || !inView((float) n.x, (float) n.y, 2f)) {
                 continue;
             }
-            boolean mir = (Math.sin(n.heading) - Math.cos(n.heading)) < 0;
             float gy = heightAt((float) n.x, (float) n.y);
-            movers.add(sprites.npc(n.group, n.armed, n.role == Npc.Role.FISHER, n.shapeSeed,
-                    n.task, n.atWork, n.carrying, wf), (float) n.x, gy + 0.05f, (float) n.y, 1f, mir);
-            castShadow((float) n.x, gy, (float) n.y, 0.35f, 1f);
             if (n.sick) {
-                movers.add(sprites.sickMarker(), (float) n.x, gy + 2.2f, (float) n.y, 1f, false);
+                movers.add(sprites.sickMarker(), (float) n.x, gy + 1.9f, (float) n.y, 0.8f, false);
             }
         }
         for (float[] fe : festivals) {
@@ -2900,30 +2539,17 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             }
         }
 
-        if (traderActive && inView(traderX, traderZ, 2f)) {
-            float ty = heightAt(traderX, traderZ);
-            int tf = (int) (System.currentTimeMillis() / 180) % 3;
-            movers.add(sprites.trader(tf), traderX, ty + 0.05f, traderZ, 1.1f, false);
-            castShadow(traderX, ty, traderZ, 0.4f, 1f);
+        if (traderActive && inView(traderX, traderZ, 4f)) {
+            solid.trader(traderX, traderZ);
         }
         if (sageActive && inView(sageX, sageZ, 2f)) {
-            float sy = heightAt(sageX, sageZ);
-            int sf = (int) (System.currentTimeMillis() / 200) % 3;
-            movers.add(sprites.sage(sf), sageX, sy + 0.05f, sageZ, 1.1f, false);
-            moverShadows.addGroundDisc(sageX, sy + 0.02f, sageZ, 0.4f, SHADOW_ALPHA);
+            solid.sage(sageX, sageZ);
         }
         if (banditActive && inView(banditX, banditZ, 2f)) {
-            float by = heightAt(banditX, banditZ);
-            int bf = (int) (System.currentTimeMillis() / 160) % 3;
-            movers.add(sprites.bandit(bf), banditX, by + 0.05f, banditZ, 1.1f, banditFacingLeft);
-            moverShadows.addGroundDisc(banditX, by + 0.02f, banditZ, 0.4f, SHADOW_ALPHA);
+            solid.robber(banditX, banditZ);
         }
-        boolean caravanMir = (Math.sin(caravanHeading) - Math.cos(caravanHeading)) < 0;
-        if (caravanActive && inView(caravanX, caravanZ, 2f)) {
-            float cy = heightAt(caravanX, caravanZ);
-            int cf = (int) (System.currentTimeMillis() / 190) % 3;
-            movers.add(sprites.caravan(cf), caravanX, cy + 0.05f, caravanZ, 1.15f, caravanMir);
-            moverShadows.addGroundDisc(caravanX, cy + 0.02f, caravanZ, 0.5f, SHADOW_ALPHA);
+        if (caravanActive && inView(caravanX, caravanZ, 4f)) {
+            solid.caravan(caravanX, caravanZ);
         }
 
         boolean beeSeason = sim.seasonalWarmth() > 0.30;   // zima: ule zamkniete
@@ -2933,7 +2559,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             }
             int dir8 = (int) Math.round(be.heading / (Math.PI / 4.0)) & 7;   // heading -> 8 rumbow
             float gy = heightAt((float) be.x, (float) be.y);
-            movers.add(sprites.bee(animFrame, dir8), (float) be.x, gy + 0.4f, (float) be.y, 1f, false);
+            movers.add(sprites.bee(animFrame, dir8), (float) be.x, gy + 0.4f, (float) be.y, 0.45f, false);
         }
 
         boolean birdSeason = sim.seasonalWarmth() > 0.32;   // zima: stada odlecialy
@@ -3197,32 +2823,21 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             // PALISADA: pierscien fortyfikacji ZA ogniskami wartowniczymi (mury osadzone w progresji 1-5)
             if (t.fortLevel > 0 && t.granary != null) {
                 float cx = t.granary.x + 0.5f, cz = t.granary.y + 0.5f;
-                if (inView(cx, cz, 10f)) {
-                    int segs = 10 + t.fortLevel * 2;                     // gestosc pierscienia z poziomem
-                    float prad2 = 7.5f;                                   // tuz za ogniami (6.8)
-                    float gap = (float) Math.atan2(inlandSignZ(t), inlandSignX(t));   // brama od strony ladu
-                    for (int i = 0; i < segs; i++) {
-                        float ang = (float) (i * Math.PI * 2 / segs);
-                        float dAng = Math.abs(normAng(ang - gap));
-                        if (dAng < 0.35f) {
-                            continue;                                     // przerwa bramna
-                        }
-                        float px = cx + (float) Math.cos(ang) * prad2;
-                        float pz = cz + (float) Math.sin(ang) * prad2;
-                        if (!inView(px, pz, 2f)) {
-                            continue;
-                        }
-                        float py = heightAt(px, pz);
-                        movers.add(sprites.palisade(t.fortLevel, t.id * 31L + i),
-                                px, py + 0.05f, pz, 1.0f, Math.sin(ang) < 0);
+                float ring = 7.5f;                     // obejmuje cala zabudowe osady, nie tylko srodek
+                for (Building b : sim.getBuildings()) {
+                    if (ownerOf(b) == t) {
+                        ring = Math.max(ring, Math.min(17f, (float) Math.hypot(b.x + 0.5f - cx, b.y + 0.5f - cz) + 3.4f));
                     }
+                }
+                if (inView(cx, cz, ring + 3f)) {
+                    solid.palisade(cx, cz, ring, t.fortLevel, Math.atan2(inlandSignZ(t), inlandSignX(t)), sim.getBuildings(), world);
                 }
             }
             if (t.leader != null && !t.leader.dead
                     && inView((float) t.leader.x, (float) t.leader.y, 2f)) {
                 float lx = (float) t.leader.x, lz = (float) t.leader.y;
                 // Korona nie ma animacji, więc wywołujemy po prostu crown()
-                movers.add(sprites.crown(), lx, heightAt(lx, lz) + 2.3f, lz, 1f, false);
+                movers.add(sprites.crown(), lx, heightAt(lx, lz) + 2.0f, lz, 0.8f, false);
                 if (t.threatened) {   // RALLY: zlota luna wokol dowodcy w godzinie proby
                     float rt = (System.currentTimeMillis() % 1000000L) / 1000f;
                     float pulse = 0.75f + 0.25f * (float) Math.sin(rt * 3.2);
@@ -3235,8 +2850,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 continue;   // sztandar, ognie i palisada tylko nad ZYWA osada
             }
             float gx = t.granary.x + 0.5f, gz = t.granary.y + 0.5f;
-            // Usunięto błędny przecinek na końcu i dodano animFrame do flagi
-            movers.add(sprites.flag(t.id, animFrame), gx, heightAt(gx, gz) + 2.0f, gz, 1f, false);
+            solid.banner(gx + 2.1f, gz - 1.9f, t.id);
         }
 
         // TORNADO: Gęsta, wirująca kolumna zniszczenia z latającym gruzem
@@ -3296,12 +2910,73 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         movers.apply(entityGeom);
         moverShadows.apply(entityShadowGeom);
 
-        buildPaths();
         buildDiplomacyLines();
         drawMoraleRings();
         drawBrushPreview();
 
         overlay.apply(overlayGeom);
+        solid.end();
+    }
+
+    /**
+     * Wszystko, co jest bryla: pora dnia i pogoda, potem to, co rosnie, stoi i
+     * chodzi. Budynki, wedrowcy i sztandary dochodza w refreshEntities.
+     */
+    private void beginSolid(float tpf) {
+        SimulationAppState s = app.getStateManager().getState(SimulationAppState.class);
+        sky.night = nightAmt;
+        sky.snow = snowAmt();
+        sky.rain = rainAmt;
+        sky.blizzard = blizAmt;
+        sky.drought = droughtAmt;
+        sky.ice = Math.max((float) sim.iceAmount(), blizAmt * 0.5f);
+        sky.day = (float) Math.max(0.0, Math.min(1.0, (sim.timeOfDay() - 0.25) * 2.0));
+        sky.year = (float) (sim.seasonPhase() * 4.0) % 4f;
+        sky.view = viewSize;
+        sky.x = focus.x;
+        sky.z = focus.z;
+        sky.seconds = Math.min(tpf, 0.1f);
+        sky.lived = s != null && s.paused ? 0f : sky.seconds;
+        solid.aspect((float) app.getCamera().getWidth() / app.getCamera().getHeight());
+        solid.begin(sky);
+        solid.trees(sim.getTrees());
+        solid.flora(sim.getFlora());
+        solid.nodes(sim.getNodes());
+        solid.crops(sim.getCrops());
+        solid.graves(sim.graves);
+        solid.animals(sim.getAnimals());
+        solid.people(sim.getNpcs());
+        solid.burning(sim.burning);
+        List<Tribe> living = new ArrayList<>();
+        for (Tribe t : sim.getTribes()) {
+            if (t.granary == null || sim.tribePopulation(t.id) == 0) {
+                continue;   // martwe osady bez uliczek i bez warty
+            }
+            living.add(t);
+            int fort = Math.max(0, Math.min(5, t.fortLevel));
+            for (int i = 0; i < (fort > 0 ? 2 + fort : 0); i++) {   // 3-7 pochodni warty wg poziomu obrony
+                double a = (i / (double) (2 + fort)) * Math.PI * 2 + 0.3;
+                float x = (float) (t.homeX + Math.cos(a) * 4.1), z = (float) (t.homeY + Math.sin(a) * 4.1);
+                if (inView(x, z, 2f)) {
+                    solid.torch(x, z, hash01(i, 2.7f));
+                }
+            }
+        }
+        solid.paths(sim.getBuildings(), living, sky.seconds);
+    }
+
+    /** Osada, do ktorej nalezy budynek: najblizszy srodek, nie dalej niz 30 kafli. */
+    private Tribe ownerOf(Building b) {
+        Tribe home = null;
+        double least = 30;
+        for (Tribe t : sim.getTribes()) {
+            double d = Math.hypot(b.x - t.homeX, b.y - t.homeY);
+            if (d < least) {
+                least = d;
+                home = t;
+            }
+        }
+        return home;
     }
 
     /**
@@ -3329,20 +3004,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 groundLine(cx + (float) Math.cos(a0) * rad, cz + (float) Math.sin(a0) * rad,
                         cx + (float) Math.cos(a1) * rad, cz + (float) Math.sin(a1) * rad,
                         0.14f, r, g, 0.18f, false, 0.12f);
-            }
-            // PALISADA: sluppy wala obronnego wokol osady - ich liczba rosnie z fortLevel (0-5)
-            int fort = Math.max(0, Math.min(5, t.fortLevel));
-            if (fort > 0) {
-                int posts = 6 + fort * 4;                        // gestsza palisada = wyzsza obrona
-                float prad = 4.1f;
-                for (int i = 0; i < posts; i++) {
-                    double a = i / (double) posts * Math.PI * 2;
-                    float px = cx + (float) Math.cos(a) * prad;
-                    float pz = cz + (float) Math.sin(a) * prad;
-                    float py = heightAt(px, pz);
-                    moverShadows.addGlowDisc(px, py + 0.25f, pz, 0.22f, 0.55f, 0.48f, 0.35f, 0.5f);
-                    moverShadows.addGlowDisc(px, py + 0.6f, pz, 0.16f, 0.60f, 0.52f, 0.38f, 0.4f);
-                }
             }
         }
     }
@@ -3376,41 +3037,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                         p.x + (float) Math.cos(a1) * brushPreview, p.z + (float) Math.sin(a1) * brushPreview,
                         w, r, g, b, false, yo);
             }
-        }
-    }
-
-    /**
-     * Sciezki/uliczki: kazda budowla polaczona z centrum osady L-ksztaltem
-     * wzdluz siatki.
-     */
-    private void buildPaths() {
-        List<Tribe> ts = new java.util.ArrayList<>();
-        for (Tribe t : sim.getTribes()) {
-            if (t.granary != null && sim.tribePopulation(t.id) > 0) {
-                ts.add(t);   // martwe osady bez uliczek
-            }
-        }
-        for (Building b : sim.getBuildings()) {
-            if (!inView(b.x + 0.5f, b.y + 0.5f, 30f)) {
-                continue;   // uliczki poza kadrem kosztowaly tyle samo co widoczne
-            }
-            Tribe home = null;
-            double bd = 30;
-            for (Tribe t : ts) {
-                double d = Math.hypot(b.x - t.homeX, b.y - t.homeY);
-                if (d < bd) {
-                    bd = d;
-                    home = t;
-                }
-            }
-            if (home == null) {
-                continue;
-            }
-            float cx = (float) home.homeX, cz = (float) home.homeY;
-            float bx = b.x + 0.5f, bz = b.y + 0.5f;
-            // szerszy, jasniejszy i WYZEJ nad gruntem - przy 0.10 trakt tonal w kazdym zboczu
-            groundLine(cx, cz, bx, cz, 0.8f, 0.58f, 0.48f, 0.34f, false, 0.20f); // odcinek wzdluz x
-            groundLine(bx, cz, bx, bz, 0.8f, 0.58f, 0.48f, 0.34f, false, 0.20f); // odcinek wzdluz z
         }
     }
 
@@ -3514,14 +3140,10 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             app.getViewPort().removeProcessor(fpp);
             fppAttached = false;
         }
-        terrainGeom.removeFromParent();
+        solid.stop();
         entityGeom.removeFromParent();
         overlayGeom.removeFromParent();
         entityShadowGeom.removeFromParent();
-        for (int c = 0; c < nChunks; c++) {
-            chunkGeom[c].removeFromParent();
-            chunkShadowGeom[c].removeFromParent();
-        }
         if (mmNode != null) {
             mmNode.removeFromParent();
         }
@@ -3798,72 +3420,10 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
     }
 
     /**
-     * Kierunek i dlugosc cienia wg pozycji slonca: rano dlugi ku zachodowi, w
-     * poludnie krotki pod obiektem, wieczorem dlugi ku wschodowi.
-     */
-    private float sunAngle() {
-        double t = sim.timeOfDay();                 // 0..1, 0.25 = wschod, 0.75 = zachod
-        return (float) ((t - 0.25) * Math.PI * 2);  // slonce wedruje po nieboskonie
-    }
-
-    private float sunLength() {
-        double day = sim.daylight();                             // 0 noc .. 1 poludnie
-        return (float) (0.35 + 2.2 * Math.max(0.0, 1.0 - day));  // nisko = dlugi cien
-    }
-
-    /**
-     * Cien rzucany: lancuch dyskow ciagnacy sie od stop obiektu w strone
-     * przeciwna do slonca. Zastepuje plaski dysk pod sprite'em - to on osadza
-     * plaska sylwetke w scenie 3D.
-     */
-    private void castShadow(float x, float gy, float z, float rad, float alphaMul) {
-        float day = (float) sim.daylight();
-        float a = SHADOW_ALPHA * alphaMul * (0.25f + 0.75f * day);   // noca cienie zanikaja
-        if (a < 0.02f) {
-            return;
-        }
-        float ang = sunAngle();
-        float len = sunLength() * rad;
-        float dx = (float) Math.cos(ang) * len, dz = (float) Math.sin(ang) * len;
-        int steps = len > rad * 1.2f ? 4 : 2;                         // dluzszy cien = wiecej ogniw
-        for (int i = 0; i < steps; i++) {
-            float t = i / (float) (steps - 1);
-            float px = x + dx * t, pz = z + dz * t;
-            float pr = rad * (1f - 0.55f * t);                         // zweza sie ku koncowi
-            moverShadows.addGroundDisc(px, heightAt(px, pz) + 0.02f, pz, pr, a * (1f - 0.5f * t));
-        }
-    }
-
-    /**
      * Wysokosc duszy nad gruntem - przyspiesza ku gorze, bez sufitu.
      */
     private static float soulRise(float age) {
         return age * age * 1.6f + age * 2.2f;
-    }
-
-    /**
-     * Kolor kafla zapisany WPROST do tablicy - bez tworzenia ColorRGBA.
-     */
-    private void tileColorInto(int x, int z, float snow, float[] out, int off) {
-        Biome b = world.biomeAt(x, z);
-        ColorRGBA green = b.color;
-        double soil = world.soilAt(x, z);
-        if ((b != Biome.GRASS && b != Biome.FOREST) || soil <= 0) {
-            out[off] = green.r;
-            out[off + 1] = green.g;
-            out[off + 2] = green.b;
-            return;
-        }
-        float frac = (float) Math.max(0, Math.min(1, world.grassAt(x, z) / soil));
-        float br = green.r * 1.35f, bg = green.g * 1.25f, bb = green.b;
-        out[off] = br + (green.r - br) * frac;
-        out[off + 1] = bg + (green.g - bg) * frac;
-        out[off + 2] = bb + (green.b - bb) * frac;
-        if (snow > 0) {
-            out[off] += (SNOW_COLOR.r - out[off]) * snow;
-            out[off + 1] += (SNOW_COLOR.g - out[off + 1]) * snow;
-            out[off + 2] += (SNOW_COLOR.b - out[off + 2]) * snow;
-        }
     }
 
     /**

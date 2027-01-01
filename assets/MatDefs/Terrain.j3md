@@ -1,0 +1,61 @@
+MaterialDef AowTerrain {
+
+    MaterialParameters {
+        Texture2D ColorMap
+        // The light of the hour and the weather, linear.
+        Color Color
+        // What the ground is made of: turf, earth, sand, rock; the rest litter.
+        Texture2D KindMap
+        // The grain of each kind, drawn on repeating tiles (render.solid.GroundTiles).
+        Texture2D GrainMap
+        Texture2D LitterMap
+        // Tussocks, clover, scree and mud, and where they are.
+        Texture2D HerbMap
+        Texture2D WildMap
+        // Of water: the slope of its ripples, foam, weed on the bottom.
+        Texture2D WaterMap
+        // Paths worn by feet, paved squares.
+        Texture2D WearMap
+        // How much grass the beasts have left.
+        Texture2D GrassMap
+        // The level of ColorMap that spreads the water's edge inland.
+        Float Shoal
+        Float Time
+        Float Snow
+        Float Frost
+        Float Ice
+        Float Bloom
+        Float Zoom
+        Float Clouds
+        Float Mist
+        Float Wind
+        // How far the wind has carried the clouds, and the gusts (render.solid.Wind).
+        Vector2 Air
+        Vector2 Gusts
+        Float Wet
+        // Standing water in the hollows, 0..1; it outlasts the mud.
+        Float Puddle
+        Float Rain
+        // Fires near by: xyz, and reach in eighths plus strength as the fraction.
+        Vector4Array Fires
+        Int FireCount : 0
+        // What the sun sees; see render.solid.Sunlight.
+        Texture2D ShadeMap
+        Matrix4 ShadeView
+        Vector4 ShadeHow
+    }
+
+    Technique {
+        VertexShader GLSL150 GLSL100 : Shaders/Terrain.vert
+        FragmentShader GLSL150 GLSL100 : Shaders/Terrain.frag
+
+        WorldParameters {
+            WorldViewProjectionMatrix
+            WorldMatrix
+        }
+
+        Defines {
+            SHADED : ShadeMap
+        }
+    }
+}

@@ -1,0 +1,69 @@
+MaterialDef AowTimber {
+
+    MaterialParameters {
+        // The light of the hour and the weather, linear.
+        Color Tint : 1.0 1.0 1.0 1.0
+        Float Time
+        Float Clouds
+        Float Mist
+        Vector2 Air
+        // Snow lying and rain soaked in, 0..1.
+        Float Snow : 0.0
+        Float Wet : 0.0
+        // How much brighter fire is drawn.
+        Float Blaze : 1.0
+        // Toward the sun.
+        Vector3 Sun
+        // Fires near by: xyz, and reach in eighths plus strength as the fraction.
+        Vector4Array Fires
+        Int FireCount : 0
+        // What the sun sees, how the world lies to it, and how dark, how fine and how careful; see render.solid.Sunlight.
+        Texture2D ShadeMap
+        Matrix4 ShadeView
+        Vector4 ShadeHow
+        // Trees and crops: they bend in the wind.
+        Boolean Sway
+        Float Wind : 0.3
+        Vector2 Gusts
+        Float Across : 0.0
+    }
+
+    Technique {
+        VertexShader GLSL150 : Shaders/Timber.vert
+        FragmentShader GLSL150 : Shaders/Timber.frag
+
+        WorldParameters {
+            ViewProjectionMatrix
+        }
+
+        Defines {
+            SWAY : Sway
+            SHADED : ShadeMap
+        }
+
+        RenderState {
+            FaceCull Off
+        }
+    }
+
+    // Seen from the sun: only how far off it is.
+    Technique Cast {
+        VertexShader GLSL150 : Shaders/Timber.vert
+        FragmentShader GLSL150 : Shaders/Cast.frag
+
+        WorldParameters {
+            ViewProjectionMatrix
+        }
+
+        Defines {
+            SWAY : Sway
+        }
+
+        RenderState {
+            FaceCull Off
+            DepthTest On
+            DepthWrite On
+            Blend Off
+        }
+    }
+}
