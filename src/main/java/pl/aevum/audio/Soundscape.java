@@ -32,7 +32,7 @@ public final class Soundscape {
     private final Ambience ambience = new Ambience();
     private final List<Due> due = new ArrayList<>();
     private Soundtrack music;
-    private double volume = 0.20;
+    private double volume = 0.20, tunes = 1.0;
     private boolean title;
     private float heat, heed, high = 1f;
     private Season season = Season.SPRING;
@@ -66,7 +66,13 @@ public final class Soundscape {
         // The ear hears halves, not differences: the first steps do as much as the last.
         float loud = (float) Math.sqrt(volume / 0.5);
         Sfx.setVolume(loud);
-        Soundtrack.setVolume(loud * 0.85f);
+        Soundtrack.setVolume(loud * 0.85f * (float) tunes);
+    }
+
+    /** How loud the music is against all the rest: 0 none, 1 as it was meant. */
+    public void setMusic(double v) {
+        tunes = Math.max(0.0, Math.min(1.5, v));
+        setVolume(volume);
     }
 
     public void setMuted(boolean m) {

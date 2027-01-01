@@ -1,0 +1,27 @@
+MaterialDef AowPrint {
+
+    MaterialParameters {
+        Float Snow : 1.0
+        Float Fill : 0.0
+        // The same for prints in earth: how far wind and rain have worn them away.
+        Float Worn : 0.0
+        Float Wet : 0.0
+        Float Newest : 0.0
+        Float Most : 7000.0
+    }
+
+    Technique {
+        VertexShader GLSL150 GLSL100 : Shaders/Print.vert
+        FragmentShader GLSL150 GLSL100 : Shaders/Print.frag
+
+        WorldParameters {
+            ViewProjectionMatrix
+        }
+
+        RenderState {
+            Blend ModulateX2
+            DepthWrite Off
+            FaceCull Off
+        }
+    }
+}

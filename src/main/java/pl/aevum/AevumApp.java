@@ -97,9 +97,10 @@ public class AevumApp extends SimpleApplication implements ActionListener {
     private int helpOpen = -1;
     private float helpBarLeftX, helpBarRightX, helpBarTopY, helpBarBottomY, helpFlyoutLeftX, helpFlyoutTopY;
     private int brushRadius = 2;
-    private Label brushLabel, brushDesc, radiusLabel, vegLabel, dayLabel, seasonLabel, capLabel, volLabel, gfxLabel, goalLabel, limitLabel;
+    private Label brushLabel, brushDesc, radiusLabel, vegLabel, dayLabel, seasonLabel, capLabel, volLabel, musLabel, gfxLabel, goalLabel, limitLabel;
 
     private double vegMul = 1.0, dayLen = 150, seasonSev = 1.0, animalCap = 1.0;
+    private double musMul = Math.max(0.0, Math.min(1.5, prefs.getDouble("music", 1.0)));   // glosnosc samej muzyki wzgledem reszty, zapamietana
     private double volMul = Math.max(0.0, Math.min(2.5, prefs.getDouble("volume", 1.0)));   // mnoznik glosnosci (1.0 = domyslna), zapamietany
     private int worldSize = 384;   // 256 / 384 / 512 - obowiazuje od nastepnego F8
     private int victoryGoal = 50;  // prog populacyjny zwyciestwa (regulowany)
@@ -789,16 +790,9 @@ public class AevumApp extends SimpleApplication implements ActionListener {
                 }));
         volLabel = new Label(fmtParam("param.volume", volMul));
         sLaws.addChild(paramRow(volLabel,
-                src -> {
-                    volMul = clamp(volMul - 0.25, 0.0, 2.5);
-                    volLabel.setText(fmtParam("param.volume", volMul));
-                    applyVolume();
-                },
-                src -> {
-                    volMul = clamp(volMul + 0.25, 0.0, 2.5);
-                    volLabel.setText(fmtParam("param.volume", volMul));
-                    applyVolume();
-                }));
+                src -> stepVolume(-1), src -> stepVolume(1)));
+        musLabel = new Label(fmtParam("param.music", musMul));
+        sLaws.addChild(paramRow(musLabel, src -> stepMusic(-1), src -> stepMusic(1)));
         gfxLabel = new Label(graphicsText());
         sLaws.addChild(paramRow(gfxLabel, src -> stepGraphics(-1), src -> stepGraphics(1)));
 
@@ -982,7 +976,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         }
     }
 
-    private Container paramRow(Label valueLabel, Command<Button> dec, Command<Button> inc) {
+    Container paramRow(Label valueLabel, Command<Button> dec, Command<Button> inc) {
         Container row = new Container(new BoxLayout(Axis.X, FillMode.None));
         Button m = Type.button(" - ");
         Type.set(m, 18f);
@@ -1521,6 +1515,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             if (ss != null) {
                 ss.setTitleMode(true);   // muzyka tytulowa zamiast ambientu
                 ss.setVolume(0.20 * volMul);   // glosnosc z poprzedniej sesji
+                ss.setMusic(musMul);
             }
         }
         RenderAppState r = stateManager.getState(RenderAppState.class);
@@ -2657,6 +2652,38 @@ public class AevumApp extends SimpleApplication implements ActionListener {
      */
     private String limitText() {
         return I18n.get("param.timelimit", dayLimit == 0 ? I18n.get("param.off") : String.valueOf(dayLimit));
+    }
+
+    /**
+     * Glosnosc samej muzyki, o krok w gore lub w dol; 0 = bez muzyki.
+     */
+    void stepMusic(int by) {
+        musMul = clamp(musMul + 0.25 * by, 0.0, 1.5);
+        prefs.putDouble("music", musMul);
+        Soundscape ss = stateManager.getState(SimulationAppState.class).getSoundscape();
+        if (ss != null) {
+            ss.setMusic(musMul);
+        }
+        if (musLabel != null) {
+            musLabel.setText(musicText());
+        }
+    }
+
+    /** Glosnosc wszystkiego, o krok; z ekranu tytulowego i z panelu Boga. */
+    void stepVolume(int by) {
+        volMul = clamp(volMul + 0.25 * by, 0.0, 2.5);
+        applyVolume();
+        if (volLabel != null) {
+            volLabel.setText(volumeText());
+        }
+    }
+
+    String musicText() {
+        return fmtParam("param.music", musMul);
+    }
+
+    String volumeText() {
+        return fmtParam("param.volume", volMul);
     }
 
     /**

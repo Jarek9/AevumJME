@@ -43,6 +43,8 @@ final class Scenery {
     private final List<float[]> shore = new ArrayList<>();
     /** What a village has by the water, as above; and boats that lie afloat. */
     private final List<float[]> landing = new ArrayList<>(), boats = new ArrayList<>();
+    /** Of the shore, the reeds and the rocks by themselves, for whoever listens. */
+    private final List<float[]> reeds = new ArrayList<>(), rocks = new ArrayList<>();
     private World world;
     private int villages;
     private final Quaternion way = new Quaternion(), tip = new Quaternion();
@@ -100,7 +102,7 @@ final class Scenery {
                 } else if (b == Biome.FOREST) {
                     // Ferns keep to damp hollows; a thrown trunk is a rare thing.
                     float damp = Ground.noise(x * 0.17f + 31f, z * 0.17f + 5f);
-                    kind = h < (damp > 0.58f ? 0.42f : 0.05f) ? FERN + (int) (e * 2.99f) : h > 0.9975f ? TRUNK + (int) (e * 2.99f) : h > 0.992f ? STUMP + (int) (e * 1.99f) : h > 0.55f ? GRASS + (int) (e * 3.99f) : -1;
+                    kind = h < (damp > 0.58f ? 0.42f : 0.05f) ? FERN + (int) (e * 2.99f) : h > 0.9875f ? TRUNK + (int) (e * 2.99f) : h > 0.980f ? STUMP + (int) (e * 1.99f) : h > 0.55f ? GRASS + (int) (e * 3.99f) : -1;
                     size = kind >= TRUNK ? 0.52f : kind >= FERN ? 0.55f + 0.35f * e : 0.8f + 0.5f * e;
                 } else if (b == Biome.HILL) {
                     kind = h < 0.20f ? PEBBLES + (int) (e * 2.99f) : h < 0.48f ? GRASS + (int) (e * 3.99f) : -1;
@@ -301,6 +303,8 @@ final class Scenery {
 
     private void coast() {
         shore.clear();
+        reeds.clear();
+        rocks.clear();
         int w = world.getWidth(), h = world.getHeight(), wrecks = 0;
         for (int z = 2; z < h - 2; z++) {
             for (int x = 2; x < w - 2; x++) {
@@ -314,7 +318,7 @@ final class Scenery {
                             float e = Hash.of(x + k, z, 2153);
                             put(shore, REED + (int) (e * 7.99f), x + Hash.of(k, x + z, 2154), -0.05f, z + Hash.of(x - z, k, 2155), e * 6.28, 0.38f + 0.12f * e);
                         }
-                    } else if (!edge && !bay && r > 0.9955f && landWithin(x, z, 7)) {
+                    } else if (!edge && !bay && r > 0.9855f && landWithin(x, z, 7)) {
                         put(shore, ROCKS + (int) (g * 3.99f), px, 0f, pz, g * 6.28, 0.62f + 0.35f * g);
                     }
                     continue;
@@ -337,6 +341,25 @@ final class Scenery {
                 }
             }
         }
+        for (float[] s : shore) {
+            if (s[0] < BOAT) {
+                reeds.add(s);
+            } else if (s[0] >= ROCKS) {
+                rocks.add(s);
+            }
+        }
+    }
+
+    List<float[]> boats() {
+        return boats;
+    }
+
+    List<float[]> reeds() {
+        return reeds;
+    }
+
+    List<float[]> rocks() {
+        return rocks;
     }
 
     private boolean narrow(int x, int z) {

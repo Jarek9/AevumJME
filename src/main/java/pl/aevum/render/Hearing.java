@@ -47,7 +47,7 @@ final class Hearing {
     private final Random rng = new Random();
     private final float[] rest = new float[CUES.length];
     private final float[] echo = new float[Sfx.REFLECTIONS * 3];
-    private float x, z, view, wide = 1.78f, gap, survey, bleat = 3f, howl = 8f, roar = 8f, caw = 20f, oldNight;
+    private float x, z, view, wide = 1.78f, gap, survey, bleat = 3f, howl = 8f, roar = 8f, caw = 20f, creak = 2f, oldNight;
     private float dawn;
 
     Hearing(Soundscape sound, Heights land) {
@@ -118,6 +118,7 @@ final class Hearing {
         strokes(tpf, solid.heard(), world, sky);
         if (!paused && !sound.isTitleMode()) {
             beasts(tpf, sim, sky);
+            moorings(tpf, solid.boats(), sky);
         }
     }
 
@@ -226,6 +227,19 @@ final class Hearing {
                 pc += v * pan(c.x, c.y);
             }
         }
+        // Reeds in the wind are as dry as corn.
+        for (float[] r : solid.shore(false)) {
+            float v = 0.07f * near(r[1], r[3]);
+            if (v > 0f) {
+                corn += v;
+                pc += v * pan(r[1], r[3]);
+            }
+        }
+        // The swell breaks on what stands in its way.
+        float crags = 0f;
+        for (float[] r : solid.shore(true)) {
+            crags += near(r[1], r[3]);
+        }
         float burns = 0f, pb = 0f, loud = 0f;
         for (float[] f : sim.burning) {
             float v = near(f[0], f[1]);
@@ -240,7 +254,7 @@ final class Hearing {
         beds.setFeast(feast * 0.7f, pf);
         pl.aevum.audio.Soundtrack.giveWay(feast * 0.7f);
         beds.setLand(woods * (trees > 0f ? firs / trees : 0.4f), side, Math.min(1f, heights * k * 1.5f), ph / Math.max(1e-3f, heights),
-                Math.min(1f, open * k * 1.3f), po / Math.max(1e-3f, open), Math.min(1f, heights * k * 2f));
+                Math.min(1f, open * k * 1.3f), po / Math.max(1e-3f, open), Math.min(1f, heights * k * 2f + crags * 0.5f));
         beds.setPlacePans(ps / Math.max(1e-3f, shore), pr / Math.max(1e-3f, lakes), side, pr / Math.max(1e-3f, lakes), pv);
         // Frogs sit where there is still water with land about it.
         beds.setPlace(Math.min(1f, shore * k * 3f), Math.min(1f, lakes * k * 3f), woods, Math.min(0.7f, lakes * k * 2.5f), village);
@@ -323,6 +337,24 @@ final class Hearing {
         gap = GAP;
         // A field full of hoes is a rhythm, not a rattle. The hammer's voice is four blows long.
         rest[cue.ordinal()] = cue == Sfx.Cue.HOE ? 0.38f : cue == Sfx.Cue.HAMMER ? 1.3f : SAME;
+    }
+
+    /** Boats lift on their ropes, now one and now another; not when they are frozen in. */
+    private void moorings(float tpf, List<float[]> boats, SolidWorld.Sky sky) {
+        creak -= tpf;
+        if (creak > 0f) {
+            return;
+        }
+        creak = 2.5f + 4f * rng.nextFloat();
+        if (!boats.isEmpty() && sky.ice < 0.4f) {
+            for (int i = 0; i < 6; i++) {
+                float[] b = boats.get(rng.nextInt(boats.size()));
+                if (near(b[1], b[3]) > FAINT) {
+                    say(Sfx.Cue.HULL, b[1], b[3], 0.55f + 0.35f * Math.max(sky.rain, sky.blizzard));
+                    return;
+                }
+            }
+        }
     }
 
     private static Sfx.Cue tread(World world, float ax, float az, SolidWorld.Sky sky) {

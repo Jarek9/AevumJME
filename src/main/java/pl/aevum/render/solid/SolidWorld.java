@@ -81,6 +81,7 @@ public final class SolidWorld {
     private final Wonders wonders;
     private final Glow glow;
     private final Scenery scenery;
+    private final Footprints prints;
     private final Smoke smoke;
     private final Flames flames;
     private final Wind wind;
@@ -105,7 +106,9 @@ public final class SolidWorld {
         still = new Crowd(node, Crowd.timber(app.getAssetManager(), false));
         swaying = new Crowd(node, Crowd.timber(app.getAssetManager(), true));
         alive = new Crowd(node, Crowd.timber(app.getAssetManager(), false));
-        folk = new Folk(alive, land);
+        prints = new Footprints(app.getAssetManager(), land, ground);
+        node.attachChild(prints.geometry());
+        folk = new Folk(alive, land, prints);
         aloft = new Aloft(alive);
         smoke = new Smoke(app.getAssetManager());
         flames = new Flames(app.getAssetManager());
@@ -159,6 +162,7 @@ public final class SolidWorld {
     public void lay(World world, float[][] height) {
         ground.lay(world, height);
         scenery.lay(world);
+        prints.lay(world);
         trod = 0;
     }
 
@@ -173,6 +177,16 @@ public final class SolidWorld {
     }
 
     /** What was seen to make a sound in the last picture: {cue, x, z, how loud}. */
+    /** Boats tied up: {.., x, .., z, ..}, see Scenery. */
+    public List<float[]> boats() {
+        return scenery.boats();
+    }
+
+    /** What stands in the water or by it: reeds, and rocks off the coast where {@code rocks}; each as boats(). */
+    public List<float[]> shore(boolean rocks) {
+        return rocks ? scenery.rocks() : scenery.reeds();
+    }
+
     public List<float[]> heard() {
         return folk.heard;
     }
@@ -245,6 +259,7 @@ public final class SolidWorld {
         swaying.begin();
         alive.begin();
         village.begin();
+        prints.update(sky, wet);
         folk.begin(screen, sky.lived, time);
         smoke.setAir(wind, sky.rain);
         smoke.tint(tint);

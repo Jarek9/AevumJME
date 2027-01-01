@@ -50,9 +50,12 @@ final class Folk {
     private long picture;
     private float seconds, clock;
 
-    Folk(Crowd crowd, SolidWorld.Land land) {
+    private final Footprints prints;
+
+    Folk(Crowd crowd, SolidWorld.Land land, Footprints prints) {
         this.crowd = crowd;
         this.land = land;
+        this.prints = prints;
     }
 
     /** @param dots how many dots of the screen a tile takes; {@code seconds} since the last picture, nought while the world stands still */
@@ -99,12 +102,22 @@ final class Folk {
         return g;
     }
 
+    /** Leaves a print wherever a stride was done. */
+    private void tread(Gone g, float x, float z, float kind, float stride, float apart, float half) {
+        // At a quick pace more than one is done between two pictures.
+        for (int k = (int) ((g.ticks - g.step) / stride) + 1; g.step > 0f && k * stride <= g.ticks; k++) {
+            float back = g.ticks - k * stride;
+            prints.step(x - (float) Math.sin(g.way) * back, z - (float) Math.cos(g.way) * back, g.way, kind, apart, half, (k & 1) == 0);
+        }
+    }
+
     // ------------------------------------------------------------------ people
 
     void person(Npc n, ColorRGBA hue) {
         float x = (float) n.x, z = (float) n.y;
         Gone g = follow(n, x, z, n.heading);
         boolean moves = g.speed > 0.12f, grown = n.adult();
+        tread(g, x, z, Footprints.SHOE, grown ? 0.50f : 0.36f, 0.07f, grown ? 0.125f : 0.09f);
         long own = n.shapeSeed & 0xFFFF;
         boolean woman = (own & 1) == 0;
         boolean fights = n.armed && (n.role == Npc.Role.WARRIOR || n.task == Npc.Task.FIGHT || n.task == Npc.Task.RAID || n.task == Npc.Task.MUSTER);
@@ -335,6 +348,7 @@ final class Folk {
         Gone g = all.get(who);
         double heading = g == null ? 0 : Math.hypot(x - g.x, z - g.z) > 1e-4 ? Math.atan2(z - g.z, x - g.x) : Math.atan2(Math.cos(g.way), Math.sin(g.way));
         g = follow(who, x, z, heading);
+        tread(g, x, z, Footprints.SHOE, 0.50f, 0.07f, 0.125f);
         Figure.Anim anim = g.speed > 0.12f ? Figure.Anim.WALK : Figure.Anim.IDLE;
         int f = moment(anim, g.speed > 0.12f ? g.ticks * STRIDE : g.idle * 2f, g);
         stand(mesh(Bodies.PEOPLE + body.ordinal() * 16 + item.ordinal(), anim.ordinal(), f, anim.frames, level), x, land.heightAt(x, z), z, g.way, MAN, false, hue, 1f);
@@ -358,6 +372,8 @@ final class Folk {
         Gone g = follow(a, x, z, a.heading);
         boolean moves = g.speed > 0.10f;
         long own = a.shapeSeed;
+        boolean paws = a.species == Species.WOLF || a.species == Species.HARE;
+        tread(g, x, z, paws ? Footprints.PAW : Footprints.CLOVEN, a.species == Species.DEER ? 0.30f : 0.22f, 0.05f, (a.species == Species.HARE ? 0.045f : a.species == Species.DEER ? 0.075f : 0.06f) * (0.5f + 0.5f * (float) a.displayScale()));
         float size = BEAST * (float) a.displayScale();
         boolean young = a.displayScale() < 0.9;
         if (a.species == Species.HARE) {

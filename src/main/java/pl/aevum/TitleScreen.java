@@ -9,7 +9,11 @@ import com.jme3.scene.Geometry;
 import com.jme3.scene.Mesh;
 import com.jme3.scene.Node;
 import com.jme3.scene.VertexBuffer;
+import com.simsilica.lemur.Axis;
 import com.simsilica.lemur.Button;
+import com.simsilica.lemur.FillMode;
+import com.simsilica.lemur.VAlignment;
+import com.simsilica.lemur.component.BoxLayout;
 import com.simsilica.lemur.Command;
 import com.simsilica.lemur.Container;
 import com.simsilica.lemur.HAlignment;
@@ -73,9 +77,41 @@ public final class TitleScreen {
         open();
         add(tr("btn.newgame", "New game"), src -> showScenarios());
         add(tr("btn.loadgame", "Load game"), src -> showSlots());
+        add(tr("btn.sound", "Sound"), src -> showSound());
         add(tr("btn.licenses", "Licenses"), src -> app.openLicenses());
         add(tr("btn.exit", "Exit"), src -> app.stop());
         place();
+    }
+
+    /** Glosnosc wszystkiego i samej muzyki, te same co w panelu Boga. */
+    private void showSound() {
+        open();
+        dial(app.volumeText(), () -> app.stepVolume(-1), () -> app.stepVolume(1));
+        dial(app.musicText(), () -> app.stepMusic(-1), () -> app.stepMusic(1));
+        add(tr("btn.back", "Back"), src -> showMain());
+        place();
+    }
+
+    private void dial(String text, Runnable less, Runnable more) {
+        Container row = menu.addChild(new Container(new BoxLayout(Axis.X, FillMode.None)));
+        row.setBackground(null);
+        Label l = row.addChild(new Label(text));
+        Type.set(l, letters);
+        l.setTextVAlignment(VAlignment.Center);
+        l.setInsets(new Insets3f(3f, 10f, 3f, 4f));
+        l.setPreferredSize(new Vector3f(Math.max(letters * 9f, l.getPreferredSize().x), l.getPreferredSize().y, 1f));
+        for (boolean up : new boolean[]{false, true}) {
+            Button b = row.addChild(new Button(up ? "+" : "-"));
+            Type.set(b, letters);
+            b.setTextHAlignment(HAlignment.Center);
+            b.setTextVAlignment(VAlignment.Center);
+            b.setInsets(new Insets3f(3f, 2f, 3f, 2f));
+            b.setPreferredSize(new Vector3f(letters * 2.2f, b.getPreferredSize().y, 1f));
+            b.addClickCommands(src -> {
+                (up ? more : less).run();
+                showSound();
+            });
+        }
     }
 
     private void showSlots() {
