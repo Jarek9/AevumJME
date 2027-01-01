@@ -2817,6 +2817,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             }
         }
         solid.paths(sim.getBuildings(), living, sky.seconds);
+        solid.scenery(living, sim.getBuildings());
     }
 
     /** Osada, do ktorej nalezy budynek: najblizszy srodek, nie dalej niz 30 kafli. */
@@ -2921,14 +2922,14 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 // delikatniej: cienszy pas i przygaszone barwy - linie maja informowac, nie dominowac
                 float r = hostile ? 0.62f : 0.28f, g = hostile ? 0.24f : 0.56f, bl = hostile ? 0.24f : 0.34f;
                 groundLine((float) a.homeX, (float) a.homeY, (float) b.homeX, (float) b.homeY,
-                        0.30f, r, g, bl, hostile, 0.14f);
+                        hostile ? 0.17f : 0.13f, r, g, bl, true, 0.14f);
             }
         }
     }
 
     private void groundLine(float x0, float z0, float x1, float z1, float w, float r, float g, float b, boolean dashed, float yOff) {
         float dist = (float) Math.hypot(x1 - x0, z1 - z0);
-        int seg = Math.max(2, Math.min(60, (int) (dist * 0.7f)));   // dosc gesto, by lezec na zboczu
+        int seg = Math.max(2, Math.min(400, (int) (dist * (dashed ? 1.3f : 0.7f))));   // dosc gesto, by lezec na zboczu
         for (int i = 0; i < seg; i++) {
             if (dashed && (i % 2 == 1)) {
                 continue;
@@ -2936,7 +2937,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             float t0 = i / (float) seg, t1 = (i + 1) / (float) seg;
             float ax = x0 + (x1 - x0) * t0, az = z0 + (z1 - z0) * t0;
             float bx = x0 + (x1 - x0) * t1, bz = z0 + (z1 - z0) * t1;
-            overlay.addGroundQuad(ax, heightAt(ax, az) + yOff, az, bx, heightAt(bx, bz) + yOff, bz, w, r, g, b, 1f);
+            overlay.addGroundQuad(ax, heightAt(ax, az) + yOff, az, bx, heightAt(bx, bz) + yOff, bz, w, r, g, b, dashed ? 0.62f : 1f);
         }
     }
 
@@ -3221,7 +3222,10 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
      */
     private boolean inView(float x, float z, float margin) {
         return x >= viewMinX - margin && x <= viewMaxX + margin
-                && z >= viewMinZ - margin && z <= viewMaxZ + margin;
+                && z >= viewMinZ - margin && z <= viewMaxZ + margin
+                // kadr to romb na mapie: bez tego rysowalibysmy dwa razy tyle, ile widac
+                && z - x >= viewMinS - margin * 1.5f && z - x <= viewMaxS + margin * 1.5f
+                && x + z >= viewMinD - margin * 1.5f && x + z <= viewMaxD + margin * 1.5f;
     }
 
     /**
@@ -3230,11 +3234,15 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
      * sprite'y: ptaki, slup Pomnika). Dokladne dla dowolnego kata kamery i
      * zoomu - liczone raz na klatke.
      */
+    private float viewMinS, viewMaxS, viewMinD, viewMaxD;   // te same granice w osiach ekranu
+
     private void computeViewBounds() {
         com.jme3.renderer.Camera cam = app.getCamera();
         float w = cam.getWidth(), h = cam.getHeight();
         float minX = Float.MAX_VALUE, maxX = -Float.MAX_VALUE;
         float minZ = Float.MAX_VALUE, maxZ = -Float.MAX_VALUE;
+        viewMinS = viewMinD = Float.MAX_VALUE;
+        viewMaxS = viewMaxD = -Float.MAX_VALUE;
         float[][] corners = {{0, 0}, {w, 0}, {0, h}, {w, h}};
         float[] planes = {0f, MAX_RELIEF, 25f};
         for (float[] c : corners) {
@@ -3252,6 +3260,10 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 maxX = Math.max(maxX, px);
                 minZ = Math.min(minZ, pz);
                 maxZ = Math.max(maxZ, pz);
+                viewMinS = Math.min(viewMinS, pz - px);     // w poprzek ekranu
+                viewMaxS = Math.max(viewMaxS, pz - px);
+                viewMinD = Math.min(viewMinD, px + pz);     // w glab ekranu
+                viewMaxD = Math.max(viewMaxD, px + pz);
             }
         }
         viewMinX = minX;

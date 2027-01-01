@@ -119,7 +119,7 @@ final class Folk {
         ColorRGBA cloth = hue;
         if (!fights) {
             int c = HOMESPUN[(int) (n.shapeSeed >>> 5 & 7)];
-            float k = 0.24f;
+            float k = 0.13f;
             homespun.set((c >> 16 & 255) / 255f * (1f - k) + hue.r * k, (c >> 8 & 255) / 255f * (1f - k) + hue.g * k, (c & 255) / 255f * (1f - k) + hue.b * k, 1f);
             cloth = homespun;
         }
@@ -272,7 +272,7 @@ final class Folk {
         return now > before && Math.floor((before - at) / every) != Math.floor((now - at) / every);
     }
 
-    private static final int[] HOMESPUN = {0x8C6E4C, 0xB8A888, 0x6E7450, 0x8A8478, 0xA4785A, 0x5E6878, 0xC4B48C, 0x7A5C54};
+    private static final int[] HOMESPUN = {0xA04C3C, 0xD8CDB4, 0x6C7E48, 0x8E8C88, 0xC4A044, 0x4E6C94, 0xC8BC9C, 0x78583E};
     private final ColorRGBA homespun = new ColorRGBA();
 
     /** What is carried to the work and home again. */

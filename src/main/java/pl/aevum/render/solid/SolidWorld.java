@@ -80,6 +80,7 @@ public final class SolidWorld {
     private final Aloft aloft;
     private final Wonders wonders;
     private final Glow glow;
+    private final Scenery scenery;
     private final Smoke smoke;
     private final Flames flames;
     private final Wind wind;
@@ -108,6 +109,7 @@ public final class SolidWorld {
         aloft = new Aloft(alive);
         smoke = new Smoke(app.getAssetManager());
         flames = new Flames(app.getAssetManager());
+        scenery = new Scenery(land, ground, still, swaying);
         glow = new Glow(app.getAssetManager());
         node.attachChild(glow.geometry());
         wonders = new Wonders(flames, smoke, still, (x, y, z, reach, strong) -> light(x, y, z, reach, strong * (0.35f + 0.65f * sky.night)));
@@ -156,6 +158,7 @@ public final class SolidWorld {
     /** Takes over a land, or what has changed in it. */
     public void lay(World world, float[][] height) {
         ground.lay(world, height);
+        scenery.lay(world);
         trod = 0;
     }
 
@@ -316,6 +319,13 @@ public final class SolidWorld {
 
     // --------------------------------------------------------- what the land bears
 
+    /** Grass, ferns, reeds, what lies on the beaches, and the jetties of the villages. */
+    public void scenery(List<Tribe> living, List<Building> buildings) {
+        scenery.settle(living, buildings);
+        scenery.grow(sky, screen);
+        scenery.shores(sky, screen, time);
+    }
+
     /** How near a plant is seen, by the dots it stands high. */
     private int near(float size) {
         float unit = screen * size;
@@ -341,7 +351,7 @@ public final class SolidWorld {
     public void trees(List<Tree> trees, boolean firs) {
         for (Tree t : trees) {
             float x = t.x + 0.5f, z = t.y + 0.5f;
-            if (t.dead || !land.seen(x, z, 3f) || land.cleared(x, z)) {
+            if (t.dead || !land.seen(x, z, 3f) || land.cleared(x, z) || scenery.taken(x, z)) {
                 continue;
             }
             float a = own(t.shapeSeed, 1), b = own(t.shapeSeed, 2), c = own(t.shapeSeed, 3), y = land.heightAt(x, z);
@@ -381,6 +391,8 @@ public final class SolidWorld {
         }
         int season = (int) (sky.year % 4f);
         boolean plain = screen < 14f;
+        // Small things are all but buried in the snow.
+        float buried = Math.min(1f, sky.snow * 1.6f), white = 0.3f + 0.7f * buried;
         for (Flora f : all) {
             float x = (float) f.x, z = (float) f.y;
             if (f.dead || !land.seen(x, z, 1f)) {
@@ -389,26 +401,35 @@ public final class SolidWorld {
             float a = own(f.seed, 1), grow = 0.5f + 0.5f * (float) Math.min(1.0, f.age / 3.0), y = land.heightAt(x, z);
             int v = (int) (a * 3.99f);
             switch (f.type) {
-                case FLOWER -> swaying.add(made(FLOWERS + v, plain, c -> flower(c, v)), x, y, z, 0.62f * grow, a * 6.28, 0.3f, 1f, 1f);
+                case FLOWER -> {
+                    // In the snow only the dry heads are left.
+                    boolean dry = sky.snow > 0.35f;
+                    swaying.add(made(FLOWERS + v + (dry ? 4 : 0), plain, c -> flower(c, v, dry)), x, y, z, 0.62f * grow, a * 6.28, 0.3f, 1f, dry ? 0.75f : 1f);
+                }
                 case MUSHROOM -> still.add(made(TOADS + v, plain, c -> {
                     Nature.mushrooms(c, 0f, 0f, 0.1f + 0.24f * v, v % 2 == 0);
-                }), x, y, z, 1.05f * grow, a * 6.28, 0.3f, 1f, 1f);
+                }), x, y - 0.07f * buried, z, 1.05f * grow * (1f - 0.3f * buried), a * 6.28, white, 1f, 1f);
                 case BERRY -> {
                     float size = 0.34f * grow;
                     swaying.add(wood(Woods.BUSH << 6 | (v % 2 == 0 ? 1 : 3) << 4 | (v > 1 ? 8 : 0) | season, near(size * 1.3f)), x, y, z, size, a * 6.28, 1f, 1f, 1f);
                 }
-                default -> swaying.add(made(HERBS + v, plain, c -> herb(c, v)), x, y, z, 0.60f * grow, a * 6.28, 0.3f, 1f, 1f);
+                default -> swaying.add(made(HERBS + v, plain, c -> herb(c, v)), x, y - 0.05f * buried, z, 0.60f * grow * (1f - 0.25f * buried), a * 6.28, white, 1f, 1f);
             }
         }
     }
 
-    private static void flower(Carpentry c, int v) {
+    private static void flower(Carpentry c, int v, boolean dry) {
         int[] bloom = {0xEEE8D8, 0xE8C850, 0x8E9EE0, 0xD8605A}, eye = {0xE0B840, 0xB07830, 0xECE0A0, 0x3A2E34};
         int n = c.plain ? 5 : 9, level = c.plain ? Fields.MID : Fields.NEAR;
         for (int k = 0; k < n; k++) {
             float h = Hash.of(k, v, 1951), g = Hash.of(v, k, 1952), a = k * 2.4f, d = 0.42f * (float) Math.sqrt((k + 0.3f) / n), x = d * (float) Math.cos(a), z = d * (float) Math.sin(a), high = 0.34f + 0.26f * h;
-            Fields.blade(c, x, 0f, z, h * 6.28f, 0.16f, high * 0.7f, 0.10f, c.plain ? 0.04f : 0.022f, 2, Carpentry.dye(0x7C9858, 0.7f), Carpentry.dye(0x9CB474, 1f), h * 0.98f);
-            Fields.strip(c, x, 0f, z, x + 0.05f * (g - 0.5f), high, z + 0.05f * (h - 0.5f), g * 6.28f, 0.012f, 0.008f, Carpentry.dye(0x7C9858, 0.8f), Carpentry.dye(0x94AC6C, 1f), h * 0.98f);
+            int low = dry ? 0x9C8660 : 0x7C9858, top = dry ? 0xB8A27A : 0x98B070;
+            Fields.blade(c, x, 0f, z, h * 6.28f, 0.16f, high * 0.7f, 0.10f, c.plain ? 0.04f : 0.022f, 2, Carpentry.dye(low, 0.7f), Carpentry.dye(top, 1f), h * 0.98f);
+            Fields.strip(c, x, 0f, z, x + 0.05f * (g - 0.5f), high, z + 0.05f * (h - 0.5f), g * 6.28f, 0.012f, 0.008f, Carpentry.dye(low, 0.8f), Carpentry.dye(top, 1f), h * 0.98f);
+            if (dry) {
+                Wayside.ball(c, x + 0.05f * (g - 0.5f), high, z + 0.05f * (h - 0.5f), 0.028f, 0x8A6C48);
+                continue;
+            }
             Fields.flower(c, x + 0.05f * (g - 0.5f), high, z + 0.05f * (h - 0.5f), c.plain ? 0.105f : 0.085f, bloom[v], eye[v], level, h * 0.98f);
         }
     }

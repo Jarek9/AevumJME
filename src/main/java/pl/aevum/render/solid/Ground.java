@@ -452,6 +452,16 @@ final class Ground {
         send(wearMap, wear);
     }
 
+    /** How much a place has been trodden or paved, 0..1. */
+    float worn(float x, float z) {
+        int i = (int) (x * COARSE), k = (int) (z * COARSE);
+        if (wear == null || i < 0 || k < 0 || i >= w * COARSE || k >= h * COARSE) {
+            return 0f;
+        }
+        int o = (k * w * COARSE + i) * 4;
+        return Math.max(wear[o] & 255, wear[o + 1] & 255) / 255f;
+    }
+
     private interface Spot {
         void at(float x, float z, int o);
     }
