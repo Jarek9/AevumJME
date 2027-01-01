@@ -354,6 +354,44 @@ final class Scenery {
         return boats;
     }
 
+    /** Where the waves meet something: rings and froth round rocks, boats and posts. */
+    void stir(SolidWorld.Sky sky, Ripples water, float wind) {
+        if (sky.view > 42f || sky.ice > 0.3f) {
+            return;
+        }
+        float t = sky.seconds;
+        for (float[] s : rocks) {
+            if (land.seen(s[1], s[3], 2f)) {
+                int which = (int) s[0] - ROCKS;
+                float round = s[5] * (0.95f + 0.45f * hash(0, which)) * 1.02f;
+                water.collar(s[1], s[3], round, Hash.of(s[1], s[3], 2171), 0.75f + 0.5f * wind);
+                if (water.now(t * 4.5f)) {
+                    float a = 6.2832f * water.any(), d = round * (0.85f + 0.3f * water.any());
+                    water.foam(s[1] + (float) Math.cos(a) * d, s[3] + (float) Math.sin(a) * d, 0.22f, 0.60f + 0.3f * water.any(), 1.9f, 0.55f + 0.45f * wind);
+                }
+                if (water.now(t * 0.5f)) {
+                    water.ring(s[1], s[3], round, round + 1.1f, 2.6f, 0.45f);
+                }
+            }
+        }
+        for (float[] s : boats) {
+            if (water.now(t * 0.45f) && land.seen(s[1], s[3], 2f)) {
+                water.ring(s[1], s[3], 0.55f, 1.55f, 2.4f, 0.40f);
+            }
+        }
+        for (float[] s : landing) {
+            if ((int) s[0] >= JETTY && (int) s[0] < RACK && water.now(t * 3f) && land.seen(s[1], s[3], 4f)) {
+                double out = Math.PI / 2 - s[4];
+                float ox = (float) Math.cos(out), oz = (float) Math.sin(out), far = PACE * (5.6f + 1.2f * ((int) s[0] - JETTY)), d = far * (0.35f + 0.68f * water.any()), side = water.any() < 0.5f ? 0.48f : -0.48f;
+                water.foam(s[1] + ox * d - oz * side, s[3] + oz * d + ox * side, 0.14f, 0.46f, 1.5f, 0.8f + 0.3f * wind);
+            }
+        }
+    }
+
+    private static float hash(int k, int which) {
+        return Hash.of(k, which, 182);
+    }
+
     List<float[]> reeds() {
         return reeds;
     }

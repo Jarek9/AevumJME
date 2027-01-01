@@ -107,6 +107,7 @@ final class Hearing {
         sound.night(sky.night, dawn);
         boolean snowy = sky.blizzard > sky.rain;
         sound.weather(Simulation.Season.values()[Math.min(3, (int) sky.year)], snowy ? sky.blizzard : sky.rain, snowy);
+        Sfx.setMuffle(Math.max(sky.blizzard, 0.35f * sky.snow));
         beds.setDrip(sky.rain > 0.2f ? 0f : solid.puddles());
         survey -= tpf;
         if (survey <= 0f) {
@@ -345,12 +346,12 @@ final class Hearing {
         if (creak > 0f) {
             return;
         }
-        creak = 2.5f + 4f * rng.nextFloat();
+        creak = 1.6f + 2.6f * rng.nextFloat();
         if (!boats.isEmpty() && sky.ice < 0.4f) {
             for (int i = 0; i < 6; i++) {
                 float[] b = boats.get(rng.nextInt(boats.size()));
                 if (near(b[1], b[3]) > FAINT) {
-                    say(Sfx.Cue.HULL, b[1], b[3], 0.55f + 0.35f * Math.max(sky.rain, sky.blizzard));
+                    say(rng.nextFloat() < 0.6f ? Sfx.Cue.LAP : Sfx.Cue.HULL, b[1], b[3], 0.55f + 0.35f * Math.max(sky.rain, sky.blizzard));
                     return;
                 }
             }

@@ -1,0 +1,21 @@
+MaterialDef AowRipple {
+
+    MaterialParameters {
+        Color Tint : 1.0 1.0 1.0 1.0
+    }
+
+    Technique {
+        VertexShader GLSL150 GLSL100 : Shaders/Ripple.vert
+        FragmentShader GLSL150 GLSL100 : Shaders/Ripple.frag
+
+        WorldParameters {
+            ViewProjectionMatrix
+        }
+
+        RenderState {
+            Blend Alpha
+            DepthWrite Off
+            FaceCull Off
+        }
+    }
+}

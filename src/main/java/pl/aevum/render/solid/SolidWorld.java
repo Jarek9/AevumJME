@@ -55,6 +55,8 @@ public final class SolidWorld {
         public float night, snow, rain, blizzard, drought, ice;
         /** 0 dawn .. 1 dusk while it is day; and the year, 0 spring .. 4. */
         public float day, year;
+        /** The time of day, 0 midnight .. 1; nought where there is none. */
+        public float hour;
         /** Half the height of the view in tiles, and what it is centred on. */
         public float view, x, z;
         /** Seconds since the last picture; and of those, how many the world went on. */
@@ -82,6 +84,8 @@ public final class SolidWorld {
     private final Glow glow;
     private final Scenery scenery;
     private final Footprints prints;
+    private final Ripples ripples;
+    private final Haze haze;
     private final Smoke smoke;
     private final Flames flames;
     private final Wind wind;
@@ -108,9 +112,13 @@ public final class SolidWorld {
         alive = new Crowd(node, Crowd.timber(app.getAssetManager(), false));
         prints = new Footprints(app.getAssetManager(), land, ground);
         node.attachChild(prints.geometry());
-        folk = new Folk(alive, land, prints);
+        ripples = new Ripples(app.getAssetManager());
+        node.attachChild(ripples.geometry());
+        folk = new Folk(alive, land, prints, ripples);
         aloft = new Aloft(alive);
         smoke = new Smoke(app.getAssetManager());
+        haze = new Haze(app.getAssetManager(), land);
+        node.attachChild(haze.geometry());
         flames = new Flames(app.getAssetManager());
         scenery = new Scenery(land, ground, still, swaying);
         glow = new Glow(app.getAssetManager());
@@ -163,6 +171,8 @@ public final class SolidWorld {
         ground.lay(world, height);
         scenery.lay(world);
         prints.lay(world);
+        ripples.lay(world);
+        haze.lay(world);
         trod = 0;
     }
 
@@ -177,6 +187,11 @@ public final class SolidWorld {
     }
 
     /** What was seen to make a sound in the last picture: {cue, x, z, how loud}. */
+    /** What moves on the water. */
+    public Ripples ripples() {
+        return ripples;
+    }
+
     /** Boats tied up: {.., x, .., z, ..}, see Scenery. */
     public List<float[]> boats() {
         return scenery.boats();
@@ -260,6 +275,11 @@ public final class SolidWorld {
         alive.begin();
         village.begin();
         prints.update(sky, wet);
+        ripples.update(sky);
+        // It gathers before daybreak and is gone when the sun is well up; most of all in autumn, and not in rain or storm.
+        float morning = Ground.smooth(0.13f, 0.22f, sky.hour) * (1f - Ground.smooth(0.30f, 0.42f, sky.hour));
+        float often = sky.year < 1f ? 0.75f : sky.year < 2f ? 0.55f : sky.year < 3f ? 1f : 0.45f;
+        haze.update(time, morning * often * (1f - 0.8f * sky.rain) * (1f - sky.blizzard) * (1f - sky.drought), wind, cx, cz, sky.view, tint);
         folk.begin(screen, sky.lived, time);
         smoke.setAir(wind, sky.rain);
         smoke.tint(tint);
@@ -339,6 +359,7 @@ public final class SolidWorld {
         scenery.settle(living, buildings);
         scenery.grow(sky, screen);
         scenery.shores(sky, screen, time);
+        scenery.stir(sky, ripples, wind.strength());
     }
 
     /** How near a plant is seen, by the dots it stands high. */

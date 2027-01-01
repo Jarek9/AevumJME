@@ -51,11 +51,13 @@ final class Folk {
     private float seconds, clock;
 
     private final Footprints prints;
+    private final Ripples water;
 
-    Folk(Crowd crowd, SolidWorld.Land land, Footprints prints) {
+    Folk(Crowd crowd, SolidWorld.Land land, Footprints prints, Ripples water) {
         this.crowd = crowd;
         this.land = land;
         this.prints = prints;
+        this.water = water;
     }
 
     /** @param dots how many dots of the screen a tile takes; {@code seconds} since the last picture, nought while the world stands still */
@@ -104,6 +106,9 @@ final class Folk {
 
     /** Leaves a print wherever a stride was done. */
     private void tread(Gone g, float x, float z, float kind, float stride, float apart, float half) {
+        if (g.step > 0f) {
+            water.wade(x, z, g.way, seconds);
+        }
         // At a quick pace more than one is done between two pictures.
         for (int k = (int) ((g.ticks - g.step) / stride) + 1; g.step > 0f && k * stride <= g.ticks; k++) {
             float back = g.ticks - k * stride;

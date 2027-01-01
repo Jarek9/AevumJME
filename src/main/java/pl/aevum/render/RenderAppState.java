@@ -117,7 +117,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
 
     // ---------- skaczace ryby przy brzegu ----------
     private java.util.List<int[]> shoreTiles;                                  // kafle wody stykajace sie z ladem
-    private final java.util.List<float[]> fishJumps = new java.util.ArrayList<>(); // {x, z, wiek, lustro}
+    private final java.util.List<float[]> fishJumps = new java.util.ArrayList<>(); // {x, z, wiek, lustro, plusk}
     private final java.util.Random fxRng = new java.util.Random();
     private float fishSpawnTimer;
     private static final float FISH_JUMP_LIFE = 0.9f;
@@ -1761,7 +1761,8 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                         s[0] + 0.2f + fxRng.nextFloat() * 0.6f,
                         s[1] + 0.2f + fxRng.nextFloat() * 0.6f,
                         0f,
-                        fxRng.nextBoolean() ? 1f : -1f});
+                        fxRng.nextBoolean() ? 1f : -1f,
+                        0f});
                 }
             }
             for (int i = fishJumps.size() - 1; i >= 0; i--) {
@@ -2686,7 +2687,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
 
         // skaczace ryby: parabola nad woda + plusk (rozszerzajacy sie jasny krag) przy wejsciu i wyjsciu
         for (float[] j : fishJumps) {
-            if (!inView(j[0], j[1], 2f)) {
+            if (sky.ice > 0.35f || !inView(j[0], j[1], 2f)) {   // pod lodem ryby nie skacza
                 continue;
             }
             float t = j[2] / FISH_JUMP_LIFE;
@@ -2696,8 +2697,11 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             solid.fish(j[0] + j[3] * (t - 0.5f) * 0.7f, baseY + 0.02f + arc * 0.75f, j[1] - j[3] * (t - 0.5f) * 0.7f,
                     j[3] > 0 ? -Math.PI / 4 : 3 * Math.PI / 4, 1.15f * (float) Math.cos(Math.PI * t));
             if (t < 0.18f || t > 0.80f) {
-                float k = t < 0.18f ? (1f - t / 0.18f) : ((t - 0.80f) / 0.20f);
-                solid.glow().ring(j[0], baseY + 0.03f, j[1], 0.22f + 0.55f * (1f - k), 0.85f, 0.94f, 1f, 0.55f * k);
+                int when = t < 0.18f ? 1 : 2;
+                if (j[4] != when) {
+                    j[4] = when;
+                    solid.ripples().splash(j[0], j[1], when == 1 ? 0.45f : 0.75f);
+                }
             }
         }
 
@@ -2777,6 +2781,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         sky.drought = droughtAmt;
         sky.ice = Math.max((float) sim.iceAmount(), blizAmt * 0.5f);
         sky.day = (float) Math.max(0.0, Math.min(1.0, (sim.timeOfDay() - 0.25) * 2.0));
+        sky.hour = (float) sim.timeOfDay();
         sky.year = (float) (sim.seasonPhase() * 4.0) % 4f;
         sky.view = viewSize;
         sky.x = focus.x;

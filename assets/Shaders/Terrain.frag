@@ -172,7 +172,7 @@ void main() {
             vec4 s0 = texture2D(m_WaterMap, gpos * 0.062 + vec2(t * 0.0150, t * 0.0110));
             vec4 s1 = texture2D(m_WaterMap, rot(gpos * 0.047) + vec2(-t * 0.0130, t * 0.0170));
             // Seen from higher up its weave would show: it comes and goes in patches, and fades.
-            float calmer = mix(1.0, 0.30, smoothstep(26.0, 90.0, m_Zoom)) * mix(1.0, 0.25 + 1.3 * cnoise(gpos * 0.055 + vec2(t * 0.05, -t * 0.03)), smoothstep(14.0, 50.0, m_Zoom));
+            float calmer = mix(1.0, 0.22, smoothstep(12.0, 46.0, m_Zoom)) * mix(1.0, 0.25 + 1.3 * cnoise(gpos * 0.055 + vec2(t * 0.05, -t * 0.03)), smoothstep(14.0, 50.0, m_Zoom));
             surface.rg = (s0.rg + s1.rg - 1.0) * keep * calmer * (0.70 + 0.45 * m_Wind) * (1.0 - 0.8 * m_Snow);
             lace = mix(0.5, max(texture2D(m_WaterMap, gpos * 0.050 + surface.rg * 0.012 + vec2(t * 0.0030, 0.0)).b,
                                 texture2D(m_WaterMap, gpos * 0.071 - vec2(0.0, t * 0.0040) + 0.37).b - 0.12), keep);

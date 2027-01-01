@@ -153,6 +153,8 @@ public final class Sfx {
         GRACE, GROWTH, PLAGUE, QUAKE,
         /** A rocket bursting over a feast. */
         ROCKET,
+        /** Small waves slapping the posts of a jetty. */
+        LAP,
         /** One beat of a heart, for an enemy who draws near. */
         HEART
     }
@@ -209,6 +211,19 @@ public final class Sfx {
         node.playInstance();
     }
 
+    private static final com.jme3.audio.LowPassFilter MUFFLED = new com.jme3.audio.LowPassFilter(1f, 1f);
+    private static float muffle;
+
+    /** How much of what is high and sharp the air swallows, 0..1: falling snow most, lying snow a little. */
+    public static void setMuffle(float much) {
+        float m = Math.round(Math.max(0f, Math.min(1f, much)) * 20f) / 20f;
+        if (m != muffle) {
+            muffle = m;
+            MUFFLED.setVolume(1f - 0.30f * m);
+            MUFFLED.setHighFreqVolume(1f - 0.85f * m);
+        }
+    }
+
     private static com.jme3.audio.Listener listener;
     private static final Map<Cue, AudioNode[]> PANNED = new EnumMap<>(Cue.class);
 
@@ -249,6 +264,7 @@ public final class Sfx {
         float pitch = 1f + (RNG.nextFloat() * 2f - 1f) * drift;
         node.setPitch(pitch);
         node.setVolume(volume * gain(cue) * Math.min(1f, gain));
+        node.setDryFilter(muffle > 0f ? MUFFLED : null);
         node.playInstance();
         scheduleEcho(cue, take, Math.min(1f, gain), pan, pitch);
         scheduleForest(cue, take, Math.min(1f, gain), pan, pitch);
@@ -653,6 +669,7 @@ public final class Sfx {
             case LADDER:
             case FLAP:
             case HULL:
+            case LAP:
             case CROP:
             case BEND:
             case BELLOWS:
@@ -749,6 +766,7 @@ public final class Sfx {
             case ROLL:
             case FLAP:
             case HULL:
+            case LAP:
             case WHET:
             case CROP:
             case WINCH:
@@ -998,6 +1016,8 @@ public final class Sfx {
                 return 0.08f;
             case HULL:
                 return 0.08f;
+            case LAP:
+                return 0.07f;
             case WHET:
                 return 0.07f;
             case CROP:
@@ -2792,6 +2812,26 @@ public final class Sfx {
                     at += 0.115 + 0.05 * r.nextDouble();
                 }
                 Synth.lowPass(s, 2600);
+                Synth.fadeEnds(s, 0.01);
+                return s;
+            }
+
+            case LAP: {
+                s = Synth.buffer(1.5);
+                for (int k = 0; k < 3; k++) {
+                    double at = 0.04 + k * (0.34 + 0.08 * r.nextDouble()), strong = 0.7 - 0.17 * k;
+                    float[] slap = Synth.buffer(1.5);
+                    Synth.tone(slap, at, 0.30, 1, strong, Synth.Wave.NOISE, 0.035, 0.085);
+                    Synth.bandPass(slap, 480 + 90 * take + 120 * k, 0.9);
+                    Synth.mix(s, slap, 0, 0.8);
+                    // Air caught under the boards gurgles out again.
+                    for (int b = 0; b < 3; b++) {
+                        double f0 = 260 + 340 * r.nextDouble();
+                        Synth.sweep(s, at + 0.09 + 0.07 * b + 0.03 * r.nextDouble(), 0.05, f0, f0 * 1.6, strong * 0.16, Synth.Wave.SINE);
+                    }
+                }
+                Synth.lowPass(s, 2400);
+                Synth.reverb(s, 0.30, 0.6, 0.10, false);
                 Synth.fadeEnds(s, 0.01);
                 return s;
             }
