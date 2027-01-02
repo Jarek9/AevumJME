@@ -1162,14 +1162,19 @@ public final class SolidWorld {
     public void palisade(float cx, float cz, float radius, int strong, double gate, List<Building> buildings, World world) {
         int n = (int) Math.round(2 * Math.PI * radius / 1.02);
         double gap = 1.5 / radius;
-        int kind = Math.max(1, Math.min(5, strong));
+        int kind = Math.max(1, Math.min(5, strong)), capped = sky.snow > 0.45f ? 10 : 0;
         for (int i = 0; i < n; i++) {
             double a = (i + 0.5) * 2 * Math.PI / n, off = Math.abs(Math.IEEEremainder(a - gate, Math.PI / 2));
             float x = cx + (float) Math.cos(a) * radius, z = cz + (float) Math.sin(a) * radius;
             if (off < gap || !land.seen(x, z, 2f) || !world.inBounds((int) x, (int) z) || world.isWater((int) x, (int) z) || taken(x, z, buildings)) {
                 continue;
             }
-            still.add(made(STAKES + kind, screen < 9f, c -> stakes(c, kind)), x, land.heightAt(x, z) - 0.05f, z, 0.6f, Math.PI / 2 - a, 1f, 1f, 1f);
+            still.add(made(STAKES + kind + capped, screen < 9f, c -> {
+                stakes(c, kind);
+                if (capped > 0) {
+                    lying(c, kind);
+                }
+            }), x, land.heightAt(x, z) - 0.05f, z, 0.6f, Math.PI / 2 - a, 1f, 1f, 1f);
         }
     }
 
@@ -1182,12 +1187,32 @@ public final class SolidWorld {
         return false;
     }
 
+    /** Snow that lies along the top of it. */
+    private static void lying(Carpentry c, int strong) {
+        float[] white = Carpentry.dye(0xF2F6FF, 1.1f);
+        float half = 0.86f;
+        if (strong == 1) {
+            for (int k = 0; k < 6; k++) {
+                float h = Hash.of(k, 3f, 1997), x = -half + (k + 0.5f) * half / 3f, w = half / 6f * (0.75f + 0.45f * h);
+                c.log(x - w, 0.835f, 0f, x + w, 0.835f, 0f, 0.045f, 0.030f + 0.02f * h, Carpentry.CAP, 0.4f, white, 0f, 0f, -9f);
+            }
+            Wayside.ball(c, -half, 1.06f, 0f, 0.075f, 0xF2F6FF);
+            return;
+        }
+        float high = 1.25f + 0.24f * strong, r = half / 7f;
+        for (int k = 0; k < 7; k++) {
+            // On the points little stays; most of it on their shoulders.
+            float h = Hash.of(k, strong, 1995), x = -half + (2 * k + 1) * r, top = high * (0.93f + 0.14f * h);
+            c.turned(x, top + 0.03f, 0.03f * (h - 0.5f), new float[]{r * 0.98f, r * 0.80f, 0.01f}, new float[]{0f, 0.12f, 0.27f}, c.plain ? 5 : 8, Carpentry.CAP + 0.4f, white, 0f);
+        }
+    }
+
     /** One length of it, along x. */
     private static void stakes(Carpentry c, int strong) {
         float half = 0.86f;
         if (strong == 1) {
             Nature.hurdle(c, -half, 0f, half, 0f, 0.4f);
-            c.log(-half, -0.2f, 0f, -half, 1.05f, 0f, 0.06f, 0.05f, Carpentry.LOG, 0.4f, Carpentry.dye(0x94836A, 0.9f), 0.6f, 0f, 0f);
+            c.log(-half, -0.2f, 0f, -half, 1.05f, 0f, 0.06f, 0.05f, Carpentry.PILE, 0.4f, Carpentry.dye(0x94836A, 1f), 0f, 0f, -9f);
             return;
         }
         int n = 7;

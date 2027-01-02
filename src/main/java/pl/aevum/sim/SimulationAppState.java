@@ -22,7 +22,7 @@ public class SimulationAppState extends BaseAppState {
     private final Soundscape soundscape = new Soundscape();
     private long currentSeed;
     public boolean paused = false;   // SPACJA
-    public int timeScale = 1;        // 1 / 2 / 4 (klawisze 1/2/3); testowo 5 / 10 / 20 / 40 (klawisz 0)
+    public int timeScale = 1;        // 1 / 2 / 4 (klawisze 1/2/3)
 
     @Override
     protected void initialize(Application app) {
@@ -93,14 +93,7 @@ public class SimulationAppState extends BaseAppState {
         }
         // Tempo x2/x4 = wiele NORMALNYCH krokow, nie jeden wielki:
         // duzy dt rozbilby fizyke ruchu i AI (przeskoki, tunelowanie celow).
-        int steps = timeScale;
-        if (timeScale > 4) {
-            // Tempo testowe x5..x40: tyle samo czasu swiata, ale w krokach po 0.05 s zamiast po jednej klatce,
-            // czyli nadal drobniej niz dozwolone wyzej 0.1 s. Inaczej x40 liczyloby swiat 40 razy na klatke.
-            steps = Math.max(1, Math.min(timeScale, (int) Math.ceil(dt * timeScale / 0.05)));
-            dt = dt * timeScale / steps;
-        }
-        for (int i = 0; i < steps; i++) {
+        for (int i = 0; i < timeScale; i++) {
             simulation.update(dt);
         }
     }

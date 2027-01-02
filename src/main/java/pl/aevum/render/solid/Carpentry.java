@@ -632,6 +632,17 @@ final class Carpentry {
         }
     }
 
+    /** Turns the narrow edges of all made since toward the sky: between shingles snow fills the gaps, and no black lines are left. */
+    void filled(int since) {
+        for (int i = since * 3; i < n * 3; i += 3) {
+            if (Math.abs(nor[i + 1]) < 0.3f) {
+                nor[i] *= 0.72f;
+                nor[i + 1] = 0.69f;
+                nor[i + 2] *= 0.72f;
+            }
+        }
+    }
+
     /** Lets nothing of it bend. */
     void still(float bends) {
         for (int i = 3; i < n * 4; i += 4) {

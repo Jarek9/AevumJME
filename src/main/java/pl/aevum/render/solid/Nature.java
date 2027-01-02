@@ -73,18 +73,19 @@ final class Nature {
         }
     }
 
+    /** Two rods of it lie so near the ground that the soil would stain them black; so none is stained. Peeled wood: bark is half dark wherever it stands upright. */
     static void hurdle(Carpentry c, float ax, float az, float bx, float bz, float own) {
         float ga = 0f, gb = 0f, dx = bx - ax, dz = bz - az, l = Math.max(1e-3f, (float) Math.hypot(dx, dz));
         float ox = -dz / l * 0.035f, oz = dx / l * 0.035f;
         for (int q = 0; q < 5; q++) {
             float y = 0.14f + 0.165f * q, h = hash(ax + q, az, 13);
-            c.log(ax + dx * 0.03f, ga + y, az + dz * 0.03f, ax + dx * 0.97f, gb + y + 0.02f * (h - 0.5f), az + dz * 0.97f, 0.024f, 0.021f, Carpentry.LOG, h, Carpentry.dye(RAIL, 0.85f + 0.3f * h), 0.8f, 0.008f, 0f);
+            c.log(ax + dx * 0.03f, ga + y, az + dz * 0.03f, ax + dx * 0.97f, gb + y + 0.02f * (h - 0.5f), az + dz * 0.97f, 0.024f, 0.021f, Carpentry.PILE, h, Carpentry.dye(RAIL, 0.85f + 0.3f * h), 0f, 0.008f, -9f);
         }
         for (int q = 0; q < 3; q++) {
             float t = 0.07f + 0.43f * q, g = ga + (gb - ga) * t;
-            c.log(ax + dx * t + ox, g + 0.04f, az + dz * t + oz, ax + dx * t + ox, g + 0.90f, az + dz * t + oz, 0.026f, 0.022f, Carpentry.LOG, own, Carpentry.dye(RAIL, 1f), 0.8f, 0f, 0f);
+            c.log(ax + dx * t + ox, g + 0.04f, az + dz * t + oz, ax + dx * t + ox, g + 0.90f, az + dz * t + oz, 0.026f, 0.022f, Carpentry.PILE, own, Carpentry.dye(RAIL, 1f), 0f, 0f, -9f);
         }
-        c.log(ax + dx * 0.1f + ox * 1.6f, ga + 0.12f, az + dz * 0.1f + oz * 1.6f, ax + dx * 0.9f + ox * 1.6f, gb + 0.80f, az + dz * 0.9f + oz * 1.6f, 0.020f, 0.018f, Carpentry.LOG, own, Carpentry.dye(RAIL, 0.95f), 0.8f, 0f, 0f);
+        c.log(ax + dx * 0.1f + ox * 1.6f, ga + 0.12f, az + dz * 0.1f + oz * 1.6f, ax + dx * 0.9f + ox * 1.6f, gb + 0.80f, az + dz * 0.9f + oz * 1.6f, 0.020f, 0.018f, Carpentry.PILE, own, Carpentry.dye(RAIL, 0.95f), 0f, 0f, -9f);
     }
 
     /** Boards nailed into a long box on two blocks, with water in it. */

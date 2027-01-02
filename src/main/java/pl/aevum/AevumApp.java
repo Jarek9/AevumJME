@@ -455,9 +455,9 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             case "speed_dev" -> {
                 SimulationAppState sasDev = stateManager.getState(SimulationAppState.class);
                 if (sasDev != null) {
-                    // DEV, klawisz 0 (poza instrukcja gry): x5, x10, x20, x40 i od nowa; klawisze 1-3 wracaja do zwyklego tempa
-                    int ts = sasDev.timeScale;
-                    setSpeed(ts < 5 ? 5 : ts < 10 ? 10 : ts < 20 ? 20 : ts < 40 ? 40 : 5);
+                    // DEV: kazde wcisniecie o krok szybciej, od x5 w gore (poza instrukcja gry)
+                    int ts = sasDev.timeScale < 5 ? 5 : sasDev.timeScale + 1;
+                    sasDev.timeScale = Math.min(40, ts);
                     showToast("DEV: x" + sasDev.timeScale, TOAST_OK);
                 }
             }

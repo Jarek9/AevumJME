@@ -1,6 +1,6 @@
 # CLAUDE.md: kontekst dla kolejnych sesji
 
-Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 26**.
+Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 27**.
 
 ## Zasady współpracy
 
@@ -113,11 +113,17 @@ Patch 25, ruch i gesty:
 - `Manners`: `Act.bench` o długości 4 to miejsce obok rozmówcy (ostatnia liczba to czas), o długości 3 to ławka. `hailed` pilnuje, żeby nie machali wszyscy naraz.
 - `Herds`: `Seat.mother` to najbliższy dorosły tego gatunku do 7 kafli; pozycje w symulacji się nie zmieniają.
 
-Patch 26, wiatr w shaderze i tempo testowe:
+Patch 26, wiatr w shaderze:
 - W siatkach `Carpentry` czwarta współrzędna tekstury (`w`) ma dwa znaczenia: do 9 to wysokość nad ziemią (zabrudzenie), od 15 w górę to `BENDS` + wysokość, czyli ugięcie na wietrze w `Timber.vert`. Nigdy nie przepuszczać przypadkowej wartości powyżej 9: w tłumie `swaying` taka część lata po ekranie.
 - `Fields.strip` i `Fields.blade` zawsze dają części gnące się. Gdy coś z nich ma stać sztywno, po nich `c.stiff(since)`.
-- `SimulationAppState.update`: powyżej x4 kroki po 0.05 s. Przy x1, x2, x4 nic się nie zmieniło.
 - `Scenery.stump`: niskie rzeczy z drewna potrzebują `water` = -9, inaczej są całe czarne od zabrudzenia przy ziemi.
+
+Patch 27, zima z bliska i deszcz:
+- Klawisz 0 (tempo testowe): x5, potem po 1 do x40. Jarek chce go dokładnie takiego, nie zmieniać.
+- Śnieg na ogrodzeniu to osobna siatka (`STAKES + kind + 10`, `SolidWorld.lying`), używana przy `sky.snow > 0.45`.
+- `Carpentry.filled(since)` kieruje wąskie krawędzie gontu ku niebu, żeby kładł się na nich śnieg.
+- Rodzaj `LOG` (kora) stojący pionowo jest o połowę ciemniejszy. Na słupki i żerdzie używać `PILE` z `water` = -9.
+- Barwa deszczu: `wMul` w `RenderAppState.applyDaylight`.
 
 ## Sprawdzanie
 
@@ -130,11 +136,10 @@ Przed oddaniem: kompilacja, zrzuty z pór roku, nocy i przybliżeń, krótka sym
 - Ocena nowej muzyki i efektów na słuch (od patcha 08). Nie wiadomo, jak gra chodzi na słabych i zintegrowanych kartach.
 - Tłumaczenia poprawione w patchu 15 bez udziału rodzimych użytkowników języka. Zrzuty na Steam: propozycje powstały przy patchu 26, do oceny Jarka.
 
-## Plan następnej iteracji: patch 27, przed wydaniem
+## Plan następnej iteracji: patch 28, wydanie 1.1.0
 
-1. Uwagi Jarka po grze na x40: co się psuje lub dłuży w późnej fazie.
-2. Zima z bliska: dachy z gontu, płoty i krzewy w śniegu.
-3. Deszcz w południe jest bardzo ciemny: rozjaśnić, jeśli Jarek potwierdzi.
-4. Sprawdzenie `build-release.bat` i wydania 1.1.0 na Windows (po stronie Jarka).
+1. Uwagi Jarka po dłuższej grze, także na przyspieszonym tempie.
+2. Wynik próby `build-release.bat` na Windows i poprawki, jeśli coś nie zadziała.
+3. Zrzuty z żniw i bitwy, jeśli Jarek ich nie zrobi sam: potrzebny zapis gry z polami i wojną.
 
 Uwagi Jarka do dźwięku i błędów mają pierwszeństwo.

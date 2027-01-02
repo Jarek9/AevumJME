@@ -367,6 +367,8 @@ void main() {
         float lies = m_Snow * own1.y * 1.05 + (cnoise(worldPos.xz * 1.9) - 0.5) * 0.45 + (n.y - 1.0) * 1.3 - path * 0.55 * (0.6 + 0.8 * cnoise(worldPos.xz * 5.0));
         lies -= kind < 0.5 ? 0.30 * smoothstep(0.86, 1.0, abs(v)) : 0.0;
         lit = mix(lit, vec3(0.72, 0.79, 0.91) * (m_SkyTone * 0.62 * (0.35 + 0.65 * open) + m_SunTone * 0.38 * sun), smoothstep(0.30, 0.52, lies));
+        // Snow all round throws light up under eaves and the edges of shingles, which would else be black lines on white.
+        lit = mix(lit, vec3(0.50, 0.57, 0.70) * m_SkyTone, 0.55 * m_Snow * own1.y * (1.0 - smoothstep(-0.62, -0.30, n.y)));
     }
     lit *= m_Tint.rgb;
     lit *= cloudShade(worldPos, m_Air, m_Clouds);

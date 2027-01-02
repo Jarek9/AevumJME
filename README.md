@@ -6,7 +6,7 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 - Uruchomienie z kodu: `gradlew run`
 - Wydanie na Windows: `build-release.bat`
 
-## Aktualny patch: 26
+## Aktualny patch: 27
 
 | Patch | Commit | Co wniósł |
 |---|---|---|
@@ -35,26 +35,28 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 | 23 | `5bb6917` AOW_patch_23 | Ludzie i zwierzęta: stroje według zawodu, szarfy i chusty w barwie osady, siwi starcy, światło na krawędziach sylwetek, bogatsza wełna i sierść |
 | 24 | `6ab226f` AOW_patch_24 | Niebo, pogoda i moce: smugi niskiego słońca, sina burza z błyskawicami, zawieja, gwiazdy i księżyc na wodzie, mocniejsze efekty mocy |
 | 25 | `2235e54` AOW_patch_25 | Ruch i gesty: cieśla z piłą, siew z ręki, słoma, ziemia i trociny spod narzędzi, powitania, pogawędki, taniec przy śpiewie, pochyleni starcy z laską, jagnięta przy matkach |
-| 26 | AOW_patch_26 | Przegląd całości: koniec latającej deski i odrywających się gałęzi, tempo testowe do x40 (klawisz 0), miękkie granice łąk, jaśniejsze pniaki |
+| 26 | `4650f8a` AOW_patch_26 | Przegląd całości: koniec latającej deski i odrywających się gałęzi, tempo testowe do x40 (klawisz 0), miękkie granice łąk, jaśniejsze pniaki |
+| 27 | AOW_patch_27 | Przed wydaniem: śnieg na płotach, palisadach i gontach, jaśniejszy deszcz w dzień, spokojniejsze kałuże, klawisz 0 jak dawniej |
 
-## Patch 26: lista zmian
+## Patch 27: lista zmian
 
 **Zmienione pliki** (nowych nie ma)
 - `README.md`, `CLAUDE.md`
-- `src/main/java/pl/aevum/render/solid/Carpentry.java`: tyczki nie są już brane za coś, co gnie się na wietrze (deska nad osadą)
-- `src/main/java/pl/aevum/render/solid/Woods.java`: gałęzie i pnie drzew widzianych z daleka oraz znaki na korze brzóz trzymają się drzewa
-- `src/main/java/pl/aevum/render/solid/Scenery.java`: pniaki i zwalone pnie nie są już czarne
-- `assets/Shaders/Terrain.frag`: miękkie granice płatów koniczyny przy widoku z wyższa
-- `src/main/java/pl/aevum/AevumApp.java`: klawisz 0 przełącza tempo x5, x10, x20, x40
-- `src/main/java/pl/aevum/sim/SimulationAppState.java`: tempo testowe liczy świat w krokach po 0.05 s, więc x40 nie dławi gry
+- `src/main/java/pl/aevum/AevumApp.java`, `src/main/java/pl/aevum/sim/SimulationAppState.java`: klawisz 0 i liczenie tempa przywrócone do stanu z patcha 25
+- `src/main/java/pl/aevum/render/solid/SolidWorld.java`: śnieg na płocie i palisadzie, jaśniejsze słupki
+- `src/main/java/pl/aevum/render/solid/Nature.java`: żerdzie płotów nie są już czarne
+- `src/main/java/pl/aevum/render/solid/Carpentry.java`, `src/main/java/pl/aevum/render/solid/Joinery.java`: śnieg w szczelinach gontu i łupku
+- `assets/Shaders/Timber.frag`: odblask śniegu pod okapami
+- `assets/Shaders/Terrain.frag`: kałuże ciemniejsze, o miękkich brzegach
+- `src/main/java/pl/aevum/render/RenderAppState.java`: jaśniejszy deszcz
 
-**Tempo testowe:** klawisz `0` nad literami: x5, x10, x20, x40 i od nowa. Klawisze `1`, `2`, `3` wracają do x1, x2, x4. Nie ma go w instrukcji gry.
+**Tempo testowe:** klawisz `0`: pierwsze wciśnięcie x5, każde następne o 1 więcej, do x40. Klawisze `1`, `2`, `3` wracają do x1, x2, x4.
 
 ## Jak sprawdzić, czy patch wszedł w całości
 
 1. Rozpakuj ZIP w katalogu repo, z nadpisaniem plików.
 2. `git status` powinien pokazać dokładnie pliki z listy powyżej.
-3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_26`, i wypchnij.
+3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_27`, i wypchnij.
 4. Na GitHubie ten plik ma pokazywać numer wgranego patcha.
 
 Jeśli numer się nie zmienił, patch nie został wgrany.

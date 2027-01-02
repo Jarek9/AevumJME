@@ -813,6 +813,7 @@ class Joinery {
         float low = eaves(style) - 0.02f, high = ridge(style), run = halfZ + 0.34f, slope = (high - low) / run, along = halfX + 0.30f;
         int rows = c.plain ? 7 : barn ? 15 : 11, n = Math.round(along * (c.plain ? 4f : barn ? 9.5f : 8f));
         for (int e = -1; e <= 1; e += 2) {
+            int since = c.corners();
             for (int r = 0; r < rows; r++) {
                 for (int k = 0; k < n; k++) {
                     if (!in(piece, (e > 0 ? 4 : 0) + Math.min(3, k * 4 / n))) {
@@ -830,6 +831,7 @@ class Joinery {
                     c.block(x, high - out * slope + 0.045f + 0.014f * h, out * e, v(along / n * 0.965f, 0f, 0f), v(0f, -half * slope, half * e), v(0f, 0.015f, 0.015f * slope * e), h, Carpentry.dye(SLATE[v], 0.76f + 0.42f * h));
                 }
             }
+            c.filled(since);
             for (int k = 0; k < 4; k++) {
                 // Ends of the purlins under the verge.
                 float q = 0.25f + 0.22f * k;

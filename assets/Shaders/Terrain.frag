@@ -567,13 +567,13 @@ void main() {
             float brim = 0.730 - 0.110 * m_Puddle;
             float amount = level * (1.0 - m_Snow) * smoothstep(0.0, 0.15, m_Puddle)
                          * (1.0 - smoothstep(75.0, 120.0, m_Zoom));
-            float pool = smoothstep(brim, brim + 0.030, hollow) * amount;
-            float bank = smoothstep(brim - 0.060, brim, hollow) * amount;
+            float pool = smoothstep(brim, brim + 0.055, hollow) * amount;
+            float bank = smoothstep(brim - 0.090, brim, hollow) * amount;
             rgb *= 1.0 - 0.22 * bank * (1.0 - pool);
             if (pool > 0.0) {
                 // Clouds go by in it, and a gust dulls it.
                 float bright = 1.0 - cloudShade(vec3(pp.x * 2.0 + 19.0, 0.0, pp.y * 2.0), m_Air * 1.6, 1.0);
-                vec3 sky = mix(vec3(0.42, 0.50, 0.58), vec3(0.74, 0.78, 0.82), clamp(bright * 1.3, 0.0, 1.0));
+                vec3 sky = mix(vec3(0.25, 0.34, 0.43), vec3(0.47, 0.56, 0.64), clamp(bright * 1.3, 0.0, 1.0));
                 sky *= 1.0 - 0.18 * m_Wind * gustAt(pp, m_Gusts);
                 float blades = step(0.62, cnoise(pp * 6.3 + 4.0)) * (1.0 - smoothstep(brim + 0.02, brim + 0.07, hollow));
                 rgb = mix(rgb, sky, pool * (0.78 - 0.45 * blades));

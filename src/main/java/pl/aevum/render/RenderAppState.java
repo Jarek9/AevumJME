@@ -2145,7 +2145,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         ColorRGBA wMul = new ColorRGBA(1f, 1f, 1f, 1f);
         // burza w cieplej polowie roku jest ciemna i sina, zimny deszcz tylko szary
         float thunder = Math.max(0f, Math.min(1f, ((float) sim.seasonalWarmth() - 0.35f) / 0.2f));
-        wMul = lerpColor(wMul, lerpColor(new ColorRGBA(0.62f, 0.66f, 0.74f, 1f), new ColorRGBA(0.53f, 0.60f, 0.72f, 1f), thunder), rainAmt);
+        wMul = lerpColor(wMul, lerpColor(new ColorRGBA(0.76f, 0.80f, 0.87f, 1f), new ColorRGBA(0.68f, 0.75f, 0.86f, 1f), thunder), rainAmt);
         gloom += ((sim.tornadoActive ? 1f : 0f) - gloom) * 0.03f;
         wMul = lerpColor(wMul, new ColorRGBA(0.70f, 0.72f, 0.70f, 1f), gloom * (1f - rainAmt) * (1f - nightAmt));
         wMul = lerpColor(wMul, new ColorRGBA(wMul.r * 0.94f, wMul.g * 1.14f, wMul.b * 1.02f, 1f), auroraGlow);
