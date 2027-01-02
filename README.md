@@ -6,7 +6,7 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 - Uruchomienie z kodu: `gradlew run`
 - Wydanie na Windows: `build-release.bat`
 
-## Aktualny patch: 16
+## Aktualny patch: 17
 
 | Patch | Commit | Co wniósł |
 |---|---|---|
@@ -25,23 +25,27 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 | 13 | `9853747` AOW_patch_13 | Ludzie i codzienność: zabawy dzieci, rozmowy, ławy, tańce na festynie, powitania karawan, kaptury, śpiew przy ogniu |
 | 14 | `009cf8d` AOW_patch_14 | Szlify: zwierzęta przy tempie x2 i x4, omijanie domów, wyrównana głośność, łagodniejsze wymagania dla słabszych kart |
 | 15 | `a190e12` AOW_patch_15 | Interfejs i pierwsze minuty: skala do 4K i małych ekranów, tłumaczenia z ogonkami i akcentami, język na ekranie tytułowym, podpowiedź mocy przy prośbach |
-| 16 | AOW_patch_16 | Meteoryt niszczy dopiero przy uderzeniu; nowe plansze końca gry, pełna kronika i osiągnięcia, tabela osad, komunikaty o ważnych zdarzeniach |
+| 16 | `3cdbfaa` AOW_patch_16 | Meteoryt niszczy dopiero przy uderzeniu; nowe plansze końca gry, pełna kronika i osiągnięcia, tabela osad, komunikaty o ważnych zdarzeniach |
+| 17 | AOW_patch_17 | Opisy scenariuszy i warunki odblokowania, szczegóły zapisów, strzałki i podpisy oddziałów na wojnie, bezpieczniejszy zapis |
 
-## Patch 16: lista zmian
+## Patch 17: lista zmian
+
+**Nowy plik**
+- `src/main/java/pl/aevum/SaveNote.java`: mały plik obok zapisu z dniem, liczbą ludzi i kroniką
 
 **Zmienione pliki**
 - `README.md`, `CLAUDE.md`
-- `src/main/java/pl/aevum/AevumApp.java`: skutek meteorytu w chwili uderzenia, plansze zwycięstwa i porażki, kronika, osiągnięcia, tabela osad, komunikaty, menu wyjścia, prawdziwy zasięg mocy pod kursorem
-- `src/main/java/pl/aevum/audio/Sfx.java`, `src/main/java/pl/aevum/audio/Soundscape.java`: odgłos spadającego meteorytu i uderzenia
-- `src/main/java/pl/aevum/render/RenderAppState.java`: lot kilku meteorytów, łagodne zbocza krateru, fortyfikacja pokazana na linii muru
-- `src/main/java/pl/aevum/render/solid/Aftermath.java`, `src/main/java/pl/aevum/render/solid/SolidWorld.java`, `src/main/java/pl/aevum/render/solid/Wonders.java`: krater i lot meteorytu
-- `src/main/resources/languageProperties/messages.properties`, `messages_cs.properties`, `messages_de.properties`, `messages_es.properties`, `messages_fr.properties`, `messages_it.properties`, `messages_pl.properties`, `messages_pt.properties`, `messages_sv.properties`: nowe napisy, usunięte zdublowane klucze
+- `src/main/java/pl/aevum/AevumApp.java`: zapis przez plik tymczasowy, kronika i licznik mocy po wczytaniu, komunikaty o wojnie, odgłosy plagi i tornada
+- `src/main/java/pl/aevum/TitleScreen.java`: opis scenariusza przed startem, szczegóły zapisów
+- `src/main/java/pl/aevum/audio/Soundscape.java`: odgłos tornada
+- `src/main/java/pl/aevum/render/RenderAppState.java`: strzałki marszu, podpisy osad z tłem, oddziały na minimapie
+- `src/main/resources/languageProperties/messages.properties`, `messages_cs.properties`, `messages_de.properties`, `messages_es.properties`, `messages_fr.properties`, `messages_it.properties`, `messages_pl.properties`, `messages_pt.properties`, `messages_sv.properties`: nowe napisy
 
 ## Jak sprawdzić, czy patch wszedł w całości
 
 1. Rozpakuj ZIP w katalogu repo, z nadpisaniem plików.
 2. `git status` powinien pokazać dokładnie pliki z listy powyżej.
-3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_16`, i wypchnij.
+3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_17`, i wypchnij.
 4. Na GitHubie ten plik ma pokazywać numer wgranego patcha.
 
 Jeśli numer się nie zmienił, patch nie został wgrany.

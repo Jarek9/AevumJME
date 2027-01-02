@@ -1470,7 +1470,11 @@ public class AevumApp extends SimpleApplication implements ActionListener {
                     rp.plagueAt((float) wx, (float) wy, brushRadius + 2);
                 }
                 sim.markDivine(tx, ty, false, 0.9, "event.plague");
-                // Dźwięk plagi jest już prawidłowo podpięty pod kronikę (event.plague)
+                // Od razu, takze gdy nikogo nie trafila; kronika nie zagra tego drugi raz
+                Soundscape sp = stateManager.getState(SimulationAppState.class).getSoundscape();
+                if (sp != null) {
+                    sp.stinger("plague");
+                }
                 powersUsed++;
                 yield Simulation.GodResult.OK;
             }
@@ -1478,7 +1482,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
                 sim.godTornado((float) wx, (float) wy);
                 Soundscape st = stateManager.getState(SimulationAppState.class).getSoundscape();
                 if (st != null) {
-                    st.stinger("quake"); // Używamy wiatru/trzęsienia jako basowego ryku trąby
+                    st.stinger("tornado");
                 }
                 sim.markDivine(tx, ty, false, 0.85, "event.tornado");
                 powersUsed++;
@@ -1792,7 +1796,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
     /**
      * Tekst celu scenariusza (i18n z podstawieniem liczby dni).
      */
-    private String scenarioGoalText(Scenario sc) {
+    static String scenarioGoalText(Scenario sc) {
         if (sc.surviveDays > 0) {
             return I18n.get("scenario.goal.survive").replace("{0}", String.valueOf(sc.surviveDays));
         }
@@ -1813,6 +1817,8 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             reloadRenderer();
             syncParamsFromSim();
             resetBanner();
+            recall();
+            playOn = sim() != null && sim().victoryAchieved;
             startGameFromTitle();
             showToast(I18n.get("msg.loaded", slotName()), TOAST_OK);
         } else {
@@ -1831,6 +1837,8 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         reloadRenderer();
         resetBanner();
         playOn = false;
+        powersUsed = 0;
+        keptAnnals = null;
         bannerShown = false;   // nowy swiat = nowa gra; bez tego flaga zostawala z poprzedniej
         victoryTimer = 0f;     // rozgrywki i checkVictory nie bylo wolane ANI RAZU
     }
@@ -1840,13 +1848,46 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         return new java.io.File(dataDir(), n).getAbsolutePath();
     }
 
+    /** Zapis do pliku obok i dopiero potem na miejsce: przerwany nie psuje poprzedniego. */
+    private boolean saveTo(SimulationAppState sas, java.io.File file) {
+        java.io.File fresh = new java.io.File(file.getPath() + ".new");
+        if (!sas.saveGame(fresh.getAbsolutePath()) || !SaveNote.replace(fresh, file)) {
+            fresh.delete();
+            return false;
+        }
+        SaveNote.write(file, sas.getSimulation(), powersUsed, annals);
+        return true;
+    }
+
+    /** Licznik mocy i kronika z karteczki przy zapisie. */
+    private void recall() {
+        SaveNote n = SaveNote.read(new java.io.File(saveFile()));
+        powersUsed = n != null && n.known ? n.powers : sim() != null ? sim().statGodPowers : 0;
+        keptAnnals = n != null && !n.annals.isEmpty() ? n.annals : null;
+        lastSeenEvent = null;
+    }
+
+    private List<Simulation.GameEvent> keptAnnals;
+
+    Locale language() {
+        return uiLocale;
+    }
+
+    SaveNote noteOf(int slot) {
+        int was = saveSlot;
+        saveSlot = slot;
+        SaveNote n = SaveNote.read(new java.io.File(saveFile()));
+        saveSlot = was;
+        return n;
+    }
+
     private String slotName() {
         return saveSlot == 4 ? "AUTO" : String.valueOf(saveSlot);
     }
 
     private void saveGame() {
         SimulationAppState sas = stateManager.getState(SimulationAppState.class);
-        if (sas != null && sas.saveGame(saveFile())) {
+        if (sas != null && saveTo(sas, new java.io.File(saveFile()))) {
             showToast(I18n.get("msg.saved", slotName()), TOAST_OK);
         } else {
             showToast(I18n.get("msg.savefail"));
@@ -1859,6 +1900,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             reloadRenderer();
             syncParamsFromSim();      // suwaki pokazuja prawa swiata z wczytanej gry
             resetBanner();
+            recall();
             playOn = sim() != null && sim().victoryAchieved;   // zapis sprzed lat po zwyciestwie gra dalej
             showToast(I18n.get("msg.loaded", slotName()), TOAST_OK);
         } else {
@@ -2127,7 +2169,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             for (int i = newest; i >= 0 && i > newest - ANNALS_PAGE; i--) {
                 Simulation.GameEvent e = annals.get(i);
                 String txt = I18n.get("chron.day", (int) (e.t / sim.dayLength) + 1) + " "
-                        + I18n.get(e.key, tribeName(sim, e.a), tribeName(sim, e.b));
+                        + told(sim, e);
                 Label l;
                 if (e.a >= 0) {
                     final int tid = e.a;
@@ -2324,7 +2366,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             autosaveTimer -= tpf;
             if (autosaveTimer <= 0f) {
                 autosaveTimer = AUTOSAVE_INTERVAL;
-                if (sasAuto.saveGame(new java.io.File(dataDir(), "autosave.dat").getAbsolutePath())) {
+                if (saveTo(sasAuto, new java.io.File(dataDir(), "autosave.dat"))) {
                     showToast(I18n.get("msg.autosave"), TOAST_OK);
                 }
             }
@@ -2429,7 +2471,8 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         }
         if (lastSeenEvent == null || idx < 0) {
             annals.clear();              // start, F8 albo F9: kronika od tego, co swiat pamieta
-            annals.addAll(evts);
+            annals.addAll(keptAnnals != null ? keptAnnals : evts);
+            keptAnnals = null;
             return;
         }
         for (int i = idx + 1; i < evts.size(); i++) {
@@ -2490,6 +2533,14 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         }
     }
 
+    /** Zdarzenie kroniki slowami. */
+    private String told(Simulation sim, Simulation.GameEvent e) {
+        if (e.a < 0 && "event.plague".equals(e.key)) {
+            return I18n.get("event.plague.god");     // zeslana przez gracza nie ma jednej osady
+        }
+        return I18n.get(e.key, tribeName(sim, e.a), tribeName(sim, e.b));
+    }
+
     /** Wiesci, ktorych gracz nie moze przegapic: takze na srodku ekranu, nie tylko w kronice. */
     private void announce(Simulation sim, Simulation.GameEvent ev) {
         switch (ev.key) {
@@ -2502,8 +2553,8 @@ public class AevumApp extends SimpleApplication implements ActionListener {
                 }
             }
             case "event.prayer.answered", "event.monument", "event.colony", "event.ally", "event.extinct",
-                 "event.plague", "event.conquest", "event.surrender" ->
-                showToast(I18n.get(ev.key, tribeName(sim, ev.a), tribeName(sim, ev.b)), chronColor(ev.key));
+                 "event.plague", "event.conquest", "event.surrender", "event.warband", "event.rout", "event.raid" ->
+                showToast(told(sim, ev), chronColor(ev.key));
             default -> {
             }
         }
@@ -3459,7 +3510,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
                 shown++;
                 int evDay = (int) (e.t / sim.dayLength) + 1;
                 String txt = I18n.get("chron.day", evDay) + " "
-                        + I18n.get(e.key, tribeName(sim, e.a), tribeName(sim, e.b));
+                        + told(sim, e);
                 ColorRGBA ec = chronColor(e.key);
                 if (e.a >= 0) {
                     final int tid = e.a;
@@ -3601,7 +3652,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             w.write(I18n.get("end.powers", powersUsed) + "\n\n");
             for (Simulation.GameEvent e : annals) {
                 w.write(I18n.get("chron.day", (int) (e.t / sim.dayLength) + 1) + " "
-                        + I18n.get(e.key, tribeName(sim, e.a), tribeName(sim, e.b)) + "\n");
+                        + told(sim, e) + "\n");
             }
             showToast(I18n.get("msg.chronsaved", fname), TOAST_OK);
         } catch (IOException ex) {

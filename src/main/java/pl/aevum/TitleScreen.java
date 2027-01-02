@@ -2,6 +2,7 @@ package pl.aevum;
 
 import com.jme3.material.Material;
 import com.jme3.material.RenderState;
+import com.jme3.math.ColorRGBA;
 import com.jme3.math.Vector3f;
 import com.jme3.renderer.Camera;
 import com.jme3.renderer.queue.RenderQueue;
@@ -129,26 +130,82 @@ public final class TitleScreen {
 
     private void showSlots() {
         open();
+        java.text.DateFormat date = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,
+                java.text.DateFormat.SHORT, app.language());
         for (int i = 1; i <= 4; i++) {
             final int slot = i;
-            add(tr("btn.slot", "Slot {0}").replace("{0}", slot == 4 ? "AUTO" : String.valueOf(slot)), src -> app.titleLoadSlot(slot));
+            String name = tr("btn.slot", "Slot {0}").replace("{0}", slot == 4 ? "AUTO" : String.valueOf(slot));
+            SaveNote n = app.noteOf(slot);
+            if (n == null) {
+                Button none = add(name + "  -  " + tr("slot.empty", "empty"), src -> { });
+                Type.set(none, letters * 0.8f);
+                none.setAlpha(0.45f);
+                continue;
+            }
+            String text = name + "  -  " + date.format(new java.util.Date(n.when));
+            if (n.known) {
+                text += "\n" + I18n.get("hud.day", n.day, I18n.get(SEASONS[n.season & 3])) + ".   "
+                        + I18n.get("hud.world", n.people, n.villages);
+                if (!"sandbox".equals(n.scenario)) {
+                    text += "\n" + tr("scenario." + n.scenario + ".name", n.scenario);
+                }
+            }
+            Type.set(add(text, src -> app.titleLoadSlot(slot)), letters * 0.8f);
         }
         add(tr("btn.back", "Back"), src -> showMain());
         place();
     }
 
+    private static final String[] SEASONS = {"season.spring", "season.summer", "season.autumn", "season.winter"};
+
     private void showScenarios() {
         open();
         for (Scenario sc : Scenario.ALL) {
-            String name = tr("scenario." + sc.key + ".name", sc.fallbackName);
-            if (sc.unlocked()) {
-                add(name, src -> app.titleNewGame(sc));
-            } else {
-                add("[X] " + name, src -> { }).setAlpha(0.45f);   // klodka: cel widoczny, klik martwy
+            Button b = add(tr("scenario." + sc.key + ".name", sc.fallbackName), src -> showScenario(sc));
+            if (!sc.unlocked()) {
+                b.setAlpha(0.45f);     // zablokowany: opis mowi, jak go otworzyc
             }
         }
         add(tr("btn.back", "Back"), src -> showMain());
         place();
+    }
+
+    /** Co to za swiat, jaki cel i czy mozna juz zaczac. */
+    private void showScenario(Scenario sc) {
+        open();
+        Label name = menu.addChild(new Label(tr("scenario." + sc.key + ".name", sc.fallbackName)));
+        Type.set(name, letters * 1.15f);
+        name.setColor(GOLD);
+        name.setTextHAlignment(HAlignment.Center);
+        name.setInsets(new Insets3f(4f, 14f, 4f, 14f));
+        say(I18n.get("scenario." + sc.key + ".desc"), null);
+        say(AevumApp.scenarioGoalText(sc), GOLD);
+        if (sc.unlocked()) {
+            add(tr("welcome.start", "Start"), src -> app.titleNewGame(sc));
+        } else {
+            Scenario before = null;
+            for (Scenario o : Scenario.ALL) {
+                if (sc.unlockReq.name().equals("SCENARIO_" + o.key.toUpperCase(java.util.Locale.ROOT))) {
+                    before = o;
+                }
+            }
+            say(before != null ? I18n.get("scenario.locked.win", tr("scenario." + before.key + ".name", before.fallbackName))
+                    : I18n.get("scenario.locked.people", 20), new ColorRGBA(1f, 0.62f, 0.45f, 1f));
+        }
+        add(tr("btn.back", "Back"), src -> showScenarios());
+        place();
+    }
+
+    private static final ColorRGBA GOLD = new ColorRGBA(1f, 0.85f, 0.45f, 1f);
+
+    private void say(String text, ColorRGBA color) {
+        Label l = menu.addChild(new Label(text));
+        Type.set(l, letters * 0.8f);
+        l.setMaxWidth(letters * 17f);
+        l.setInsets(new Insets3f(4f, 14f, 6f, 14f));
+        if (color != null) {
+            l.setColor(color);
+        }
     }
 
     private void open() {

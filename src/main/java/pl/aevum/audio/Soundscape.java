@@ -294,6 +294,13 @@ public final class Soundscape {
                 play(Sfx.Cue.GROWTH, 1f);
             case "quake" ->
                 play(Sfx.Cue.QUAKE, 1f);
+            case "tornado" -> {
+                // It comes, howls and goes by: wind upon wind, with a low roar under it.
+                play(Sfx.Cue.QUAKE, 0.5f);
+                for (int i = 0; i < 6; i++) {
+                    play(Sfx.Cue.GUST, 1f - 0.08f * i, (i % 2 == 0 ? -0.5f : 0.5f), i * 1.3f);
+                }
+            }
             case "meteor" ->
                 play(Sfx.Cue.METEOR, 1f);
             case "impact" -> {

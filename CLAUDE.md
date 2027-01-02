@@ -1,6 +1,6 @@
 # CLAUDE.md: kontekst dla kolejnych sesji
 
-Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 16**.
+Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 17**.
 
 ## Zasady współpracy
 
@@ -69,9 +69,12 @@ Klasy w `render/solid`: `Ground` (teren i mapa zużycia), `Crowd` (instancje sia
 - `Simulation.terrainDirty` nikt nie czyta: po zmianie biomów spoza pędzla ustawić `terrainDirty` w `AevumApp`.
 - `setBiome` ustawia też wysokość, więc krater i pędzle dawały pionowe ściany. `computeHeights` osuwa zbocza do 0,95 na kafel. Przyroda ma najwyżej 0,85.
 - `pollEventsForToasts` musi być przed `pollEventsForSound`, które odhacza zdarzenia. Odwrotna kolejność sprawiała, że komunikaty o osiągnięciach i badaniach nigdy się nie pokazały.
-- Symulacja pamięta 30 zdarzeń. Dłuższa kronika (400) to `AevumApp.annals`, tylko w sesji, poza zapisem. Zdarzenia częste i drobne są w `minor` i nie wchodzą do HUD.
+- Symulacja pamięta 30 zdarzeń. Dłuższa kronika (400) to `AevumApp.annals`, zapisywana w karteczce obok zapisu. Zdarzenia częste i drobne są w `minor` i nie wchodzą do HUD.
 - Po "Graj dalej" `playOn` wyłącza sprawdzanie zwycięstwa. `bannerShown` zatrzymuje też autozapis, więc nie nadaje się do tego.
 - Próba 330 lat gry bez obrazu: krok symulacji 0,2-0,4 ms, najgorszy 6 ms, pamięć stała, 160-400 ludzi.
+- Zapis: `AevumApp.saveTo` pisze do `.new` i przenosi na miejsce. `SaveNote` (`save_1.dat.info`) to dodatek: bez niego albo przy innym rozmiarze pliku gra wczytuje się normalnie, tylko bez szczegółów.
+- Zdarzenie na tekst zamieniać przez `told(sim, e)`: plaga od gracza nie ma osady i dawała "?".
+- Cel oddziału liczy `RenderAppState.foeOf` tą samą zasadą co `updateWarband`. Zmiana jednego wymaga zmiany drugiego. Strzałki chowa klawisz K razem z liniami dyplomacji.
 
 ## Sprawdzanie
 
@@ -83,11 +86,11 @@ Przed oddaniem: kompilacja, zrzuty z pór roku, nocy i przybliżeń, krótka sym
 - Ocena nowej muzyki i efektów na słuch (od patcha 08). Nie wiadomo, jak gra chodzi na słabych i zintegrowanych kartach.
 - Tłumaczenia poprawione w patchu 15 bez udziału rodzimych użytkowników języka. Zrzuty ekranu na Steam do wymiany.
 
-## Plan następnej iteracji: patch 17, nowa gra, wczytywanie i wojna
+## Plan następnej iteracji: patch 18, przegląd przed wydaniem
 
-1. Nowa gra: opis i cel każdego scenariusza przed wyborem, a przy zablokowanych warunek odblokowania.
-2. Wczytywanie: data, dzień, liczba ludzi i osad przy każdym zapisie.
-3. Wojna i dyplomacja: czy widać, kto z kim walczy, dokąd idzie oddział i kto wygrał.
-4. Pozostałe moce: kolejność obrazu, dźwięku i skutku, jak przy meteorycie.
+1. Pełna rozgrywka od nowego świata: pierwsze 20 dni w zwykłym tempie, scenariusze zimowy i nocny, kolejno zwycięstwo i porażka.
+2. Wygląd nowego, małego świata: pierwsza osada, pierwsze domy, pusta okolica.
+3. Spójność paneli: odstępy, wyśrodkowanie, kolory ostrzeżeń, podpowiedzi przy przyciskach mocy.
+4. Porządek w kodzie: nieużywane pola, klucze tekstów i stare efekty.
 
 Uwagi Jarka do dźwięku i błędów mają pierwszeństwo.

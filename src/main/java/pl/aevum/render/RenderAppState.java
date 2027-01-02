@@ -1114,6 +1114,85 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
      * Imiona osad nad ich centrami: rzut swiata na ekran, kolor flagi, tylko
      * przy zblizeniu.
      */
+    /** Nazwa osady, a w czasie wojny pod nia to, co robi jej oddzial. */
+    private String warWords(Tribe t) {
+        if (t.routUntil > sim.elapsed) {
+            return t.name + "\n" + I18n.get("war.rout");
+        }
+        if (t.mustering) {
+            return t.name + "\n" + I18n.get("war.muster");
+        }
+        float[] band = t.warbandOut ? band(t) : null;
+        Tribe foe = band == null ? null : foeOf(t);
+        return foe == null ? t.name
+                : t.name + "\n" + I18n.get("war.march", foe.name == null ? "#" + foe.id : foe.name, (int) band[2]);
+    }
+
+    /** Srodek oddzialu w polu i ilu w nim ludzi, albo null. */
+    private float[] band(Tribe t) {
+        float x = 0f, z = 0f;
+        int n = 0;
+        for (Npc p : sim.getNpcs()) {
+            if (!p.dead && p.group == t.id && (p.task == Npc.Task.FIGHT || p.task == Npc.Task.RAID)
+                    && Math.hypot(p.x - t.homeX, p.y - t.homeY) > 7) {       // obroncy u siebie to nie wyprawa
+                x += (float) p.x;
+                z += (float) p.y;
+                n++;
+            }
+        }
+        return n == 0 ? null : new float[]{x / n, z / n, n};
+    }
+
+    /** Najblizszy wrog z zywa osada: na niego idzie oddzial (ta sama zasada co w symulacji). */
+    private Tribe foeOf(Tribe t) {
+        Tribe foe = null;
+        double best = 200;
+        for (Tribe o : sim.getTribes()) {
+            if (o == t || o.granary == null || sim.tribePopulation(o.id) == 0 || !sim.areHostile(t.id, o.id)) {
+                continue;
+            }
+            double d = Math.hypot(o.homeX - t.homeX, o.homeY - t.homeY);
+            if (d < best) {
+                best = d;
+                foe = o;
+            }
+        }
+        return foe;
+    }
+
+    /** Dokad idzie oddzial: strzalka po ziemi od niego do celu, w barwie osady, ktora go wyslala. */
+    private void buildWarPaths() {
+        for (Tribe t : sim.getTribes()) {
+            if (!t.warbandOut || t.granary == null || sim.tribePopulation(t.id) == 0) {
+                continue;
+            }
+            float[] b = band(t);
+            Tribe foe = b == null ? null : foeOf(t);
+            if (foe == null) {
+                continue;
+            }
+            float dx = (float) foe.homeX - b[0], dz = (float) foe.homeY - b[1], d = (float) Math.hypot(dx, dz);
+            if (d < 11f) {
+                continue;            // juz na miejscu
+            }
+            dx /= d;
+            dz /= d;
+            ColorRGBA c = tribeHue(t.id);
+            float beat = (System.currentTimeMillis() % 1200L) / 1200f;
+            for (float s = 2.5f + 2.4f * beat; s < d - 8f; s += 2.4f) {       // groty jeden za drugim
+                float px = b[0] + dx * s, pz = b[1] + dz * s;
+                if (!inView(px, pz, 2f)) {
+                    continue;
+                }
+                for (int side = -1; side <= 1; side += 2) {
+                    float ex = px - dx * 0.75f - dz * 0.62f * side, ez = pz - dz * 0.75f + dx * 0.62f * side;
+                    overlay.addGroundQuad(ex, heightAt(ex, ez) + 0.16f, ez, px, heightAt(px, pz) + 0.16f, pz,
+                            0.20f, c.r, c.g, c.b, 0.85f);
+                }
+            }
+        }
+    }
+
     private void updateNameLabels() {
         boolean show = nameLabelsVisible && viewSize < NAME_LABEL_MAX_VIEW;
         java.util.Set<Integer> seen = new java.util.HashSet<>();
@@ -1125,7 +1204,8 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             Label l = nameLabels.get(t.id);
             if (l == null) {
                 l = new Label(t.name);
-                l.setColor(tribeHue(t.id));
+                l.setColor(new ColorRGBA().interpolateLocal(tribeHue(t.id), ColorRGBA.White, 0.35f));   // czytelne na trawie i na ciemnym tle
+                l.setBackground(new com.simsilica.lemur.component.QuadBackgroundComponent(new ColorRGBA(0.05f, 0.04f, 0.03f, 0.55f), 7f, 2f));
                 nameLabels.put(t.id, l);
                 app.getGuiNode().attachChild(l);
             }
@@ -1141,6 +1221,12 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 continue;
             }
             l.setCullHint(com.jme3.scene.Spatial.CullHint.Inherit);
+            String words = warWords(t);
+            if (!words.equals(l.getText())) {
+                l.setText(words);
+                l.setTextHAlignment(com.simsilica.lemur.HAlignment.Center);
+                l.setPreferredSize(null);
+            }
             Vector3f ps = l.getPreferredSize();
             float k = pl.aevum.ui.Scale.now();   // rzut jest w kropkach ekranu, panele w swojej mierze
             l.setLocalTranslation(sp.x / k - ps.x * 0.5f, sp.y / k + ps.y, 4);
@@ -1351,6 +1437,16 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 continue;
             }
             quads.add(new float[]{MM_SIZE - (float) a.x * kx, (float) a.y * ky, 1.3f, 1f, 0.25f, 0.20f});
+        }
+        if ((System.currentTimeMillis() / 400L) % 3 != 0) {   // oddzial w polu = migajacy kwadrat w barwie osady
+            for (Tribe t : sim.getTribes()) {
+                float[] b = t.warbandOut ? band(t) : null;
+                if (b != null) {
+                    ColorRGBA c = tribeHue(t.id);
+                    quads.add(new float[]{MM_SIZE - b[0] * kx, b[1] * ky, 3.4f, 1f, 1f, 1f});
+                    quads.add(new float[]{MM_SIZE - b[0] * kx, b[1] * ky, 2.4f, c.r, c.g, c.b});
+                }
+            }
         }
         if (traderActive) {   // wedrowny kupiec = fioletowy punkt sunacy miedzy osadami
             quads.add(new float[]{MM_SIZE - traderX * kx, traderZ * ky, 2.2f, 0.7f, 0.4f, 0.9f});
@@ -2908,6 +3004,9 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         moverShadows.apply(entityShadowGeom);
 
         buildDiplomacyLines();
+        if (showDiploLines) {
+            buildWarPaths();
+        }
         drawMoraleRings();
         drawBrushPreview();
 
