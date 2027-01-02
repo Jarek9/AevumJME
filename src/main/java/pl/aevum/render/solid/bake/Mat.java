@@ -165,7 +165,15 @@ public final class Mat {
     public final boolean emissive;
     public final Paint paint;
 
+    /** Of the colour of his village as it is, whatever his coat is dyed with. */
+    public final boolean clan;
+
     private Mat(double r, double g, double b, double spec, boolean team, boolean emissive, Paint paint, Grain grain) {
+        this(r, g, b, spec, team, emissive, paint, grain, false);
+    }
+
+    private Mat(double r, double g, double b, double spec, boolean team, boolean emissive, Paint paint, Grain grain, boolean clan) {
+        this.clan = clan;
         this.r = r;
         this.g = g;
         this.b = b;
@@ -191,6 +199,11 @@ public final class Mat {
         return new Mat(brightness, brightness, brightness, 0, true, false, null, null);
     }
 
+    /** Cloth in the colour of the village; see {@link #clan}. */
+    public static Mat clan(double brightness) {
+        return new Mat(brightness, brightness, brightness, 0, true, false, null, null, true);
+    }
+
     public static Mat glow(int rgb) {
         Mat m = of(rgb);
         return new Mat(m.r, m.g, m.b, 0, false, true, null, null);
@@ -206,12 +219,12 @@ public final class Mat {
     }
 
     public Mat shade(double k) {
-        return new Mat(r * k, g * k, b * k, spec, team, emissive, paint, grain);
+        return new Mat(r * k, g * k, b * k, spec, team, emissive, paint, grain, clan);
     }
 
     /** The same colour with a grain to it. */
     public Mat as(Grain kind) {
-        return new Mat(r, g, b, spec, team, emissive, paint, kind);
+        return new Mat(r, g, b, spec, team, emissive, paint, kind, clan);
     }
 
     /** The same with so much of a shine: 0 none .. 0.9 polished metal. */

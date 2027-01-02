@@ -145,7 +145,7 @@ final class Folk {
         ColorRGBA cloth = hue;
         if (!fights) {
             int c = HOMESPUN[(int) (n.shapeSeed >>> 5 & 7)];
-            float k = 0.13f;
+            float k = 0.08f;
             homespun.set((c >> 16 & 255) / 255f * (1f - k) + hue.r * k, (c >> 8 & 255) / 255f * (1f - k) + hue.g * k, (c & 255) / 255f * (1f - k) + hue.b * k, 1f);
             cloth = homespun;
         }
@@ -258,13 +258,18 @@ final class Folk {
         if (wet && item == Figure.Item.NONE && !fights && body != Figure.Body.CAPTAIN && own % 5 != 0) {
             item = Figure.Item.HOOD;
         }
+        // His clothes are those of his trade, whatever he has in hand just now.
+        int dress = fights || !grown ? 0 : dress(n.role, body) * Bodies.DRESS + (n.age > OLD * n.getLifeSpan() && !n.armed ? Bodies.OLD * Bodies.DRESS : 0)
+                + (n.task == Npc.Task.FORGE_ARM ? Bodies.SMITH * Bodies.DRESS : 0);
         int f = moment(anim, moves ? g.ticks * STRIDE / (float) body.scale : g.idle * pace, g);
         if (seconds > 0f) {
             sounds(n, g, x, z, moves, anim, item, pace, own);
         }
         float y = land.heightAt(x, z);
-        Mesh m = mesh(Bodies.PEOPLE + body.ordinal() * 16 + item.ordinal(), anim.ordinal(), f, anim.frames, level);
+        Mesh m = mesh(Bodies.PEOPLE + dress + body.ordinal() * 16 + item.ordinal(), anim.ordinal(), f, anim.frames, level);
+        clan = hue;
         stand(m, x, y, z, g.way, MAN, false, cloth, 1f);
+        clan = null;
         breathe(g, x, z, 1.30f * (float) body.scale, 0.20f, 1f);
     }
 
@@ -304,6 +309,27 @@ final class Folk {
 
     private static boolean passed(float before, float now, float at, float every) {
         return now > before && Math.floor((before - at) / every) != Math.floor((now - at) / every);
+    }
+
+    /** From this part of a life on one is grey. */
+    private static final double OLD = 0.66;
+    /** The colour of the village of the one that is being drawn, or null for that of his coat. */
+    private ColorRGBA clan;
+    private final float[] hsb = new float[3];
+
+    private static int dress(Npc.Role role, Figure.Body body) {
+        if (role == null) {
+            return 0;
+        }
+        return switch (role) {
+            case FARMER -> Figure.Item.HOE.ordinal();
+            case HUNTER -> Figure.Item.BOW.ordinal();
+            case GATHERER -> body.plain() == Figure.Body.MAN ? Figure.Item.AXE.ordinal() : 0;
+            case BUILDER -> Figure.Item.HAMMER.ordinal();
+            case FISHER -> Figure.Item.ROD.ordinal();
+            case WARRIOR -> Figure.Item.SPEAR.ordinal();
+            case SCHOLAR -> Bodies.LEARNED;
+        };
     }
 
     private static final int[] HOMESPUN = {0xA04C3C, 0xD8CDB4, 0x6C7E48, 0x8E8C88, 0xC4A044, 0x4E6C94, 0xC8BC9C, 0x78583E};
@@ -537,7 +563,14 @@ final class Folk {
             g = dyed(hue.g, grey);
             b = dyed(hue.b, grey);
         }
-        crowd.add(m, x, y, z, size, way.getX(), way.getY(), way.getZ(), way.getW(), r, g, b, hue == null ? 0f : 1f, there, 0f, 1f, 1f);
+        // What is of the village's colour is told by its hue alone; see Timber.frag.
+        ColorRGBA of = clan == null ? hue : clan;
+        float told = 1f;
+        if (of != null) {
+            java.awt.Color.RGBtoHSB((int) (of.r * 255f), (int) (of.g * 255f), (int) (of.b * 255f), hsb);
+            told = 2f + hsb[0];
+        }
+        crowd.add(m, x, y, z, size, way.getX(), way.getY(), way.getZ(), way.getW(), r, g, b, hue == null ? 0f : 1f, there, 0f, told, 1f);
     }
 
     private static float dyed(float c, float grey) {

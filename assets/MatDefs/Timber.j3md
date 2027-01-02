@@ -30,6 +30,8 @@ MaterialDef AowTimber {
         Vector3 SkyTone : 1.0 1.0 1.0
         // Trees and crops: they bend in the wind.
         Boolean Sway
+        // People and beasts; see render.solid.Folk.
+        Boolean Alive
         Float Wind : 0.3
         Vector2 Gusts
         Float Across : 0.0
@@ -47,6 +49,7 @@ MaterialDef AowTimber {
 
         Defines {
             SWAY : Sway
+            ALIVE : Alive
             SHADED : ShadeMap
             HOLLOWS : HollowMap
         }
@@ -88,6 +91,7 @@ MaterialDef AowTimber {
 
         Defines {
             SWAY : Sway
+            ALIVE : Alive
             MIRROR : Mirrored
         }
 

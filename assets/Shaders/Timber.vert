@@ -23,6 +23,8 @@ varying vec4 look;
 varying vec3 standing;
 varying vec4 livery;
 varying vec3 own1;
+// How high over his feet, of what is alive.
+varying float lofty;
 
 #ifdef SWAY
 // Corn and the like, as in Sprite.vert: what bends carries 20 and its height over its foot.
@@ -73,5 +75,6 @@ void main() {
 #endif
     look = vec4(inColor.rgb * gleam, inColor.a);
     standing = at;
+    lofty = at.y - place.y;
     gl_Position = g_ViewProjectionMatrix * vec4(at, 1.0);
 }

@@ -172,7 +172,6 @@ public final class Figure {
     private static final Mat FELT = Mat.of(0x6E553C).as(Mat.Grain.CLOTH), GREEN = Mat.of(0x55613A).as(Mat.Grain.CLOTH);
     private static final Mat WAXED = Mat.of(0x7C6A48).as(Mat.Grain.HIDE), SHEEPSKIN = Mat.of(0xE2D8C0).as(Mat.Grain.FLEECE);
     private static final Mat HAIR_RED = Mat.of(0x8A4422).as(Mat.Grain.HAIR), HAIR_GREY = Mat.of(0xA49C90).as(Mat.Grain.HAIR);
-    private static final Mat RIBBON = Mat.team(1.0);
     private static final Mat STRING = Mat.of(0xD8CCA8);
     private static final Mat SACK = Mat.of(0xC9B286).as(Mat.Grain.WOVEN);
     private static final Mat BARK = Mat.of(0x6A4A2E).as(Mat.Grain.TIMBER);
@@ -186,6 +185,10 @@ public final class Figure {
     private static final Mat TUNIC_DARK = Mat.team(0.62).as(Mat.Grain.CLOTH);
     private static final Mat TABARD = Mat.team(1.0).as(Mat.Grain.LIVERY), PAINTED = Mat.team(1.0);
     private static final Mat CLOAK = Mat.team(0.72).as(Mat.Grain.CLOTH);
+    /** What shows whose he is, whatever he wears: a sash, a hem, a kerchief, the band of a hat. */
+    private static final Mat CLAN = Mat.clan(0.92).as(Mat.Grain.CLOTH), CLAN_DARK = Mat.clan(0.70).as(Mat.Grain.CLOTH);
+    /** The long gown of one who can read, and his cap. */
+    private static final Mat GOWN = Mat.of(0x3A4468).as(Mat.Grain.CLOTH), GOWN_DARK = Mat.of(0x2C3350).as(Mat.Grain.CLOTH);
     /** Undyed wool: the oatmeal grey-brown of the fleece it was spun from. */
     private static final Mat CLOTH_WOOL = Mat.paint((x, y, z, nx, ny, nz, out) -> {
         double weave = 0.92 + 0.08 * Math.sin(y * 260) * Math.sin(x * 210 + z * 190);
@@ -269,7 +272,8 @@ public final class Figure {
     private final double s;
     private final V fwd, left;
     private double fallAngle, tilt;
-    private boolean hooded;
+    private boolean hooded, learned, old, smith;
+    private Item dress = Item.NONE;
 
     private Figure(Raster r, Body body, int direction) {
         this(r, body, View.facing(direction));
@@ -552,7 +556,22 @@ public final class Figure {
      */
     public static void draw(Raster r, Body body, Item item, Anim anim, int frame,
                             int direction, int variant) {
+        draw(r, body, item, item, false, false, true, anim, frame, direction, variant);
+    }
+
+    /**
+     * @param dress   whose clothes he has on: of the trade that goes with a tool, whether he has it in hand or not
+     * @param learned in a gown, whatever his trade
+     * @param old     grey
+     * @param smith   whether what he hammers is hot iron, held with tongs
+     */
+    public static void draw(Raster r, Body body, Item item, Item dress, boolean learned, boolean old, boolean smith, Anim anim, int frame,
+                            int direction, int variant) {
         Figure f = new Figure(r, body, direction);
+        f.dress = dress == Item.HOOD ? Item.NONE : dress;
+        f.learned = learned;
+        f.old = old;
+        f.smith = smith;
         if (item == Item.HOOD) {
             f.hooded = true;
             item = Item.NONE;
@@ -2875,7 +2894,7 @@ public final class Figure {
             bell = V.of(bell.x, Math.max(bell.y, 0.30), bell.z);
             r.capsule(w(pelvis), w(bell), 0.145 * s, 0.21 * s, TUNIC);
             ell(V.of(hem.x, 0.165, hem.z), V.of(0.232, 0, 0), V.of(0, 0.075, 0), V.of(0, 0, 0.232), TUNIC);
-            ell(V.of(hem.x, 0.115, hem.z), V.of(0.24, 0, 0), V.of(0, 0.026, 0), V.of(0, 0, 0.24), TUNIC_DARK);
+            ell(V.of(hem.x, 0.115, hem.z), V.of(0.24, 0, 0), V.of(0, 0.030, 0), V.of(0, 0, 0.24), CLAN_DARK);
             if (!p.kneesUp) {
                 // It falls in folds from the belt, and a linen shift shows under it.
                 for (int k = 0; k < 14; k++) {
@@ -2920,7 +2939,7 @@ public final class Figure {
             cap(skirtTop, skirtLow, 0.165, 0.185, armoured ? TABARD : TUNIC);
             r.grainFrom = null;
             // A band at the hem: of gold thread for a lord, and a dark one for the rest.
-            ell(skirtLow, side.mul(0.190), up.mul(0.022), front.mul(0.190), body == Body.CAPTAIN ? GOLD : TUNIC_DARK);
+            ell(skirtLow, side.mul(0.190), up.mul(0.022), front.mul(0.190), body == Body.CAPTAIN ? GOLD : armoured ? TUNIC_DARK : CLAN_DARK);
             if (armoured) {
                 // Slit in front for riding.
                 cap(skirtLow.add(front, 0.186).add(up, -0.012), skirtLow.add(front, 0.182).add(up, 0.13), 0.006, 0.004, IRON_DARK);
@@ -3036,7 +3055,7 @@ public final class Figure {
                 cap(a, b, 0.022, 0.030, CLOTH_WOOL.shade(k % 2 == 0 ? 1.10 : 0.80));
             }
         }
-        if (item == Item.BOW) {
+        if (item == Item.BOW || dress == Item.BOW && p.asleep < 0) {
             // Quiver across the back.
             V qa = pelvis.add(up.mul(0.15)).add(front, -0.15).add(side, 0.06);
             V qb = pelvis.add(up.mul(0.52)).add(front, -0.17).add(side, -0.10);
@@ -3081,7 +3100,7 @@ public final class Figure {
         cap(head.add(front, 0.094 * hk).add(up, 0.020 * hk), head.add(front, 0.108 * hk).add(up, -0.020 * hk), 0.012, 0.019, SKIN.shade(0.97));
         // Jaw and cheeks, so that it is not a ball with features on it.
         ell(head.add(front, 0.030 * hk).add(up, -0.052 * hk), side.mul(0.080 * hk), up.mul(0.060 * hk), front.mul(0.076 * hk), SKIN);
-        Mat hair = hairOf(body, item, variant);
+        Mat hair = old ? HAIR_GREY : hairOf(body, dress, variant);
         for (int e = -1; e <= 1; e += 2) {
             V eye = head.add(front, 0.086 * hk).add(up, 0.017 * hk).add(side, 0.038 * hk * e);
             ball(eye, 0.0165 * hk, EYE_WHITE);
@@ -3100,14 +3119,14 @@ public final class Figure {
                 ell(head.add(front, 0.074).add(up, -0.088), side.mul(0.050), up.mul(0.032), front.mul(0.032), hair);
             }
         }
-        if (body == Body.NEIGHBOUR || body == Body.MAN && (item == Item.AXE || item == Item.HAMMER || item == Item.ROD)) {
+        if (body == Body.NEIGHBOUR || body == Body.MAN && (old || learned || dress == Item.AXE || dress == Item.HAMMER || dress == Item.ROD)) {
             // Bearded: to the collar, with the moustache over it.
             ell(head.add(front, 0.062).add(up, -0.070), side.mul(0.074), up.mul(0.060), front.mul(0.046), hair);
             ell(head.add(front, 0.080).add(up, -0.115), side.mul(0.044), up.mul(0.040), front.mul(0.030), hair);
             for (int e = -1; e <= 1; e += 2) {
                 cap(head.add(front, 0.110).add(up, -0.037).add(side, 0.004 * e), head.add(front, 0.094).add(up, -0.052).add(side, 0.042 * e), 0.011, 0.007, hair.shade(1.12));
             }
-        } else if (body == Body.MAN && item == Item.CROOK) {
+        } else if (body == Body.MAN && dress == Item.CROOK) {
             // The old man who has the sheep: long and grey.
             ell(head.add(front, 0.064).add(up, -0.085), side.mul(0.066), up.mul(0.075), front.mul(0.042), hair);
             cap(head.add(front, 0.080).add(up, -0.12), head.add(front, 0.078).add(up, -0.20), 0.034, 0.012, hair);
@@ -3116,14 +3135,14 @@ public final class Figure {
             Mat of = variant % 3 == 0 ? FELT : variant % 3 == 1 ? GREEN : FELT.shade(1.35);
             hood(head, neck, up.mul(hk), front.mul(hk), side.mul(hk), of);
         } else {
-            headwear(body, item, hair, head, up, front, side);
+            headwear(body, dress, hair, head, up, front, side);
         }
         turnAt = null;
         if (p.ball > 0) {
             ball(p.handR.add(V.of(0, 0.02, 0.03)), p.ball, HANDFUL);
         }
         if (!armoured) {
-            trade(body, item, p, pelvis, neck, head, up, front, side);
+            trade(body, dress, p, pelvis, neck, head, up, front, side);
         }
 
         // Arms.
@@ -3375,9 +3394,38 @@ public final class Figure {
     private void trade(Body body, Item item, Pose p, V pelvis, V neck, V head, V up, V front, V side) {
         boolean child = body == Body.BOY || body == Body.GIRL, woman = body.plain() == Body.WOMAN || body == Body.GIRL;
         boolean hunts = item == Item.BOW;
+        if (p.asleep < 0) {
+            // A sash over the belt in the colour of the village, its ends hanging at the hip.
+            ell(pelvis.add(up, 0.098), side.mul(0.188), up.mul(0.042), front.mul(0.158), CLAN);
+            if (!p.kneesUp) {
+                V knot = pelvis.add(up, 0.090).add(side, -0.135).add(front, 0.105);
+                ball(knot, 0.036, CLAN);
+                cap(knot, knot.add(V.of(-0.020, -0.200, 0.020)), 0.032, 0.040, CLAN);
+                cap(knot, knot.add(V.of(-0.048, -0.160, 0.004)), 0.030, 0.034, CLAN_DARK);
+            }
+        }
         // The linen of the shirt at the neck.
         ell(neck.add(up, -0.012), side.mul(0.068), up.mul(0.022), front.mul(0.070), SCARF);
+        if (!hunts && !learned && item != Item.CROOK) {
+            // And a kerchief about the shoulders: that is what one sees of a man from above.
+            ell(neck.add(up, -0.052).add(front, -0.006), side.mul(0.168), up.mul(0.048), front.mul(0.132), CLAN);
+            cap(neck.add(up, -0.070).add(front, 0.100), neck.add(up, -0.155).add(front, 0.128), 0.036, 0.014, CLAN_DARK);
+        }
         if (child) {
+            return;
+        }
+        if (learned) {
+            // Dark to the ankles, wide at the sleeve, a white collar, and a book at his girdle.
+            ell(pelvis.add(up, 0.300), side.mul(0.205), up.mul(0.215), front.mul(0.148), GOWN);
+            if (!p.kneesUp) {
+                cap(pelvis.add(up, 0.05), pelvis.add(V.of(0, -0.50, 0.01)), 0.170, 0.215, GOWN);
+                ell(pelvis.add(V.of(0, -0.66, 0.01)), V.of(0.222, 0, 0), V.of(0, 0.035, 0), V.of(0, 0, 0.222), GOWN_DARK);
+                cap(pelvis.add(up, 0.40).add(front, 0.128), pelvis.add(V.of(0, -0.60, 0.228)), 0.016, 0.022, CLAN);
+            }
+            ell(neck.add(up, -0.030), side.mul(0.128), up.mul(0.030), front.mul(0.115), SCARF);
+            ell(pelvis.add(up, 0.085), side.mul(0.190), up.mul(0.020), front.mul(0.150), BELT);
+            box(pelvis.add(up, -0.055).add(side, 0.205).add(front, 0.040), side.mul(0.022), up.mul(0.070), front.mul(0.052), LEATHER);
+            box(pelvis.add(up, -0.055).add(side, 0.206).add(front, 0.046), side.mul(0.016), up.mul(0.064), front.mul(0.052), SCARF);
             return;
         }
         if (woman) {
@@ -3438,18 +3486,27 @@ public final class Figure {
             }
             if (inTheField(item)) {
                 // A cloth round the neck against the sweat.
-                ell(neck.add(up, -0.020), side.mul(0.092), up.mul(0.030), front.mul(0.090), body == Body.MAN ? FLOAT.shade(0.80) : SCARF.shade(0.85));
-                ball(neck.add(up, -0.045).add(front, 0.092), 0.020, body == Body.MAN ? FLOAT.shade(0.80) : SCARF.shade(0.85));
+                ell(neck.add(up, -0.020), side.mul(0.092), up.mul(0.030), front.mul(0.090), CLAN);
+                ball(neck.add(up, -0.045).add(front, 0.092), 0.020, CLAN);
             }
         }
     }
 
     private void headwear(Body body, Item item, Mat hair, V head, V up, V front, V side) {
+        if (learned && body != Body.BOY && body != Body.GIRL) {
+            // Hair to the collar, and a soft round cap on it.
+            ell(head.add(up, 0.020).add(front, -0.030), side.mul(0.118), up.mul(0.098), front.mul(0.110), hair);
+            ell(head.add(up, -0.050).add(front, -0.055), side.mul(0.112), up.mul(0.075), front.mul(0.070), hair);
+            ell(head.add(up, 0.098).add(front, -0.016).add(side, 0.016), side.mul(0.152), up.mul(0.040), front.mul(0.146), GOWN);
+            ell(head.add(up, 0.066).add(front, -0.012), side.mul(0.122), up.mul(0.020), front.mul(0.120), CLAN);
+            ball(head.add(up, 0.138).add(front, -0.016).add(side, 0.016), 0.018, GOLD);
+            return;
+        }
         switch (body) {
             case WOMAN:
-                scarf(head, up, front, side, item == Item.CROOK ? FELT.shade(1.25) : item == Item.AXE ? SACK : SCARF, hair);
+                scarf(head, up, front, side, item == Item.CROOK ? FELT.shade(1.25) : item == Item.AXE ? SACK : item == Item.NONE ? SCARF : CLAN, hair);
                 if (inTheField(item)) {
-                    broadHat(head.add(up, 0.022), up, front, side, 0.180, STRAW, TUNIC_DARK);
+                    broadHat(head.add(up, 0.022), up, front, side, 0.235, STRAW, CLAN);
                 }
                 break;
             case MAID: {
@@ -3462,14 +3519,14 @@ public final class Figure {
                     for (int k = 0; k <= 9; k++) {
                         ball(a.lerp(b, k / 9.0).add(side, 0.008 * (k % 2 == 0 ? 1 : -1)), 0.029 - 0.0010 * k, k % 2 == 0 ? hair : hair.shade(0.88));
                     }
-                    ball(b.add(up, -0.018), 0.019, RIBBON);
+                    ball(b.add(up, -0.018), 0.019, CLAN);
                     cap(b.add(up, -0.030), b.add(up, -0.070), 0.018, 0.008, hair);
                 }
                 if (inTheField(item)) {
-                    broadHat(head.add(up, 0.016), up, front, side, 0.172, STRAW, RIBBON);
+                    broadHat(head.add(up, 0.016), up, front, side, 0.225, STRAW, CLAN);
                 } else {
                     // A ribbon round her head.
-                    ell(head.add(up, 0.056).add(front, -0.016), side.mul(0.1185), up.mul(0.011), front.mul(0.1170), RIBBON);
+                    ell(head.add(up, 0.056).add(front, -0.016), side.mul(0.1185), up.mul(0.014), front.mul(0.1180), CLAN);
                 }
                 break;
             }
@@ -3539,7 +3596,7 @@ public final class Figure {
                 for (int e = -1; e <= 1; e += 2) {
                     V root = head.add(side, 0.105 * e).add(front, -0.09).add(up, -0.05);
                     cap(root, root.add(up.mul(-0.24)).add(side, 0.03 * e).add(front, -0.03), 0.036, 0.024, HAIR_DARK);
-                    ball(root.add(up.mul(-0.26)).add(side, 0.03 * e).add(front, -0.03), 0.028, SCARF);
+                    ball(root.add(up.mul(-0.26)).add(side, 0.03 * e).add(front, -0.03), 0.030, CLAN);
                 }
                 break;
             }
@@ -3577,8 +3634,8 @@ public final class Figure {
                         cap(head.add(up, 0.046 + 0.101 * Math.cos(a)).add(front, -0.006 + 0.122 * Math.sin(a)),
                                 head.add(up, 0.046 + 0.101 * Math.cos(b)).add(front, -0.006 + 0.122 * Math.sin(b)), 0.011, 0.011, IRON);
                     }
-                } else if (inTheField(item) && body == Body.MAN) {
-                    broadHat(head.add(up, 0.016), up, front, side, 0.190, STRAW, TUNIC_DARK);
+                } else if (inTheField(item)) {
+                    broadHat(head.add(up, 0.016), up, front, side, 0.245, STRAW, CLAN);
                 } else if (body == Body.NEIGHBOUR) {
                     // A linen coif, its strings undone.
                     ell(head.add(up, 0.040).add(front, -0.022), side.mul(0.121), up.mul(0.098), front.mul(0.116), SCARF);
@@ -3703,6 +3760,12 @@ public final class Figure {
                 V head = b.add(d, 0.34);
                 cap(b.add(d, -0.05), head, 0.020, 0.020, WOOD);
                 box(head, sd.mul(0.040), u.mul(0.085), d.mul(0.040), IRON);
+                if (!smith) {
+                    // A wedge or a peg, held for the blow.
+                    V peg = handL.add(V.of(-0.02, -0.02, 0.05));
+                    cap(peg.add(V.of(0, 0.07, 0)), peg.add(V.of(-0.03, -0.13, 0.05)), 0.018, 0.010, IRON);
+                    break;
+                }
                 // The tongs, and the piece on the anvil, straight from the fire.
                 V jaw = V.of(0.06, 0.52, 0.45);
                 cap(handL.add(V.of(0.05, 0.05, -0.08)), jaw, 0.014, 0.014, IRON);

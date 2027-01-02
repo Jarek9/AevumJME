@@ -70,7 +70,7 @@ final class Sculptor extends Raster {
         }
         if (m.team) {
             float k = (float) Math.pow(tone[0], 1.2);
-            return clay.raw(own(p), own(n), k, k, k, -1f, u / grainSize, v / grainSize, kind, (float) m.spec);
+            return clay.raw(own(p), own(n), k, k, k, m.clan ? -0.3f : -1f, u / grainSize, v / grainSize, kind, (float) m.spec);
         }
         // The painter's light is gentler than the one out here: paler, and a little less of a colour.
         double grey = (tone[0] + tone[1] + tone[2]) / 3;

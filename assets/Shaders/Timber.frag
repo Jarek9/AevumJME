@@ -25,6 +25,7 @@ varying vec3 standing;
 // Of each one by itself: the colour of its cloth and whether it has one; how much of it is there, snow on it, how bright it glows.
 varying vec4 livery;
 varying vec3 own1;
+varying float lofty;
 
 #import "Shaders/Shaded.glsllib"
 #import "Shaders/Hollows.glsllib"
@@ -171,7 +172,13 @@ void main() {
         if (worn > 0.9) {
             live = 0.35;
         }
-        rgb = worn < -0.5 ? mix(rgb, rgb * livery.rgb, livery.a) : rgb;
+        if (worn < -0.15 && worn > -0.5) {
+            // Of the colour of the village: only its hue is told.
+            vec3 hue = clamp(abs(fract(own1.z + vec3(0.0, 0.6667, 0.3333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+            rgb *= 0.07 + 0.42 * hue * hue;
+        } else {
+            rgb = worn < -0.5 ? mix(rgb, rgb * livery.rgb, livery.a) : rgb;
+        }
         worn = 0.0;
         shine = over;
     } else if (kind > 15.5) {
@@ -326,6 +333,12 @@ void main() {
         light *= mix(0.42, 1.06, smoothstep(-0.15, 0.80, n.y));
     }
     vec3 lit = rgb * light;
+#ifdef ALIVE
+    // The light of the sky catches the edge of one, and toward his feet it grows darker.
+    float edge = pow(1.0 - clamp(dot(n, vec3(-0.5145, 0.6860, -0.5145)), 0.0, 1.0), 2.5);
+    lit += (rgb * 0.75 + 0.05) * m_SkyTone * edge * (0.35 + 0.65 * smoothstep(-0.2, 0.6, n.y)) * 0.85;
+    lit *= 0.70 + 0.34 * smoothstep(0.0, 0.55, lofty);
+#endif
 #ifdef SWAY
     // And through them: those turned from the sun glow yellow-green.
     float through = leafy * smoothstep(0.35, -0.55, dot(n, m_Sun));

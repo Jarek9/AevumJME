@@ -201,6 +201,13 @@ final class Crowd {
         return m;
     }
 
+    /** For people and beasts: lit round the edges, for them to stand out from the grass. */
+    static Material living(AssetManager assets) {
+        Material m = timber(assets, false);
+        m.setBoolean("Alive", true);
+        return m;
+    }
+
     /** What the sun sees, from where and how to read it; see Sunlight. Null for no shadows. */
     static void sunlit(Texture2D depth, Matrix4f from, Vector4f how) {
         for (Material m : ALL) {

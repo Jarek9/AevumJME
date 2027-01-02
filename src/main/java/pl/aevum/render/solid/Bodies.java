@@ -16,6 +16,8 @@ final class Bodies {
     static final int SHEEP = 0, BROWN = 1, RAM = 2, LAMB = 3, PIG = 4, SPOTTED = 5, HIND = 6, STAG = 7, FAWN = 8, WOLF = 9, DOG = 10,
         /** A mule with its packs and one in harness; a saddled horse, by its coat, and one with its lord on it; and from there on people, by who they are and what they hold. */
         MULE = 20, DRAUGHT = 21, HORSE = 22, RIDER = 24, PEOPLE = 64;
+    /** On top of who one is and what he holds: times this, the tool of the trade he is dressed for; LEARNED for a scholar; and OLD more for the old, SMITH for one at an anvil. */
+    static final int DRESS = 256, LEARNED = 13, OLD = 16, SMITH = 32;
     private static final int ROAR = 15, ROAR_FRAMES = 16;
     private static final int[] DOGS = {0x565254, 0x90786A, 0xC0AE98, 0x96969A, 0xB4683A};
     /** The coat of a dog that is none. */
@@ -43,10 +45,12 @@ final class Bodies {
     static Clay sculpted(Sculptor r, int kind, int anim, int f, int level) {
         r.begin(level);
         if (kind >= PEOPLE) {
-            Figure.Body body = Figure.Body.values()[(kind - PEOPLE) / 16];
+            int who = kind - PEOPLE, worn = who / DRESS % 16;
+            Figure.Body body = Figure.Body.values()[who % DRESS / 16];
             Figure.Item item = Figure.Item.values()[(kind - PEOPLE) % 16];
             // His hair goes with who he is and what he does, not with the way he faces.
-            Figure.draw(r, body, item, Figure.Anim.values()[anim], f, 0, item.ordinal() + body.ordinal() * 3);
+            Figure.Item dress = worn == 0 ? item : Figure.Item.values()[worn];
+            Figure.draw(r, body, item, dress, worn == LEARNED, (who / DRESS & OLD) != 0, (who / DRESS & SMITH) != 0, Figure.Anim.values()[anim], f, 0, item.ordinal() + body.ordinal() * 3);
         } else if (kind >= RIDER) {
             Animals.rider(r, Animals.Ride.values()[anim], f, 0, kind - RIDER);
         } else if (kind >= HORSE) {
@@ -145,7 +149,7 @@ final class Bodies {
 
     private static void sheep(Clay c, Gait.Pose p, int kind, int level) {
         boolean lamb = kind == LAMB, brown = kind == BROWN;
-        int wool = brown ? 0xA88E78 : lamb ? 0xFAF6EC : 0xF0E8D8, deep = brown ? 0x6E5A4A : lamb ? 0xD8D0C0 : 0xB8AC98, face = brown ? 0x6A5648 : lamb ? 0x8A7C72 : 0x645A52, leg = brown ? 0x5E4E42 : lamb ? 0x7E7268 : 0x585048, hoof = 0x4A423C, ear = brown ? 0x7A6656 : 0x74685E;
+        int wool = brown ? 0x94745A : lamb ? 0xFAF6EC : 0xF0E8D8, deep = brown ? 0x54402F : lamb ? 0xC8BEAA : 0x9C907C, face = brown ? 0x6A5648 : lamb ? 0x8A7C72 : 0x645A52, leg = brown ? 0x5E4E42 : lamb ? 0x7E7268 : 0x585048, hoof = 0x4A423C, ear = brown ? 0x7A6656 : 0x74685E;
         double fluff = lamb ? 0.84 : 1;
         legs(c, p, 0.042, 0.046, 0.030, 0.022, leg, hoof, level);
         int round = level == NEAR ? 9 : 6;
@@ -157,15 +161,21 @@ final class Bodies {
         V mid = V.of(0, p.by + 0.145, -0.12);
         // One fleece over all of it: broad behind, and rising a little over the shoulders.
         c.ball(p.w(mid), p.d(0.262 * fluff, 0, 0), p.d(0, 0.245 * fluff, 0), p.d(0, 0.015, 0.415 * p.stretch * (lamb ? 0.94 : 1)), level == NEAR ? 30 : level == MID ? 14 : 8, level == NEAR ? 20 : level == MID ? 9 : 5,
-                (ux, uy, uz, at, n) -> level > MID ? wool : mix(deep, wool, 0.30 + 0.75 * lock(ux, uy, uz)), level > MID ? null : (ux, uy, uz) -> 0.93 + 0.085 * lock(ux, uy, uz) + 0.05 * Math.max(0, uy) * (1 - uz * uz));
+                (ux, uy, uz, at, n) -> level > MID ? wool : mix(deep, wool, 0.30 + 0.75 * lock(ux, uy, uz)), level > MID ? null : (ux, uy, uz) -> 0.91 + 0.125 * lock(ux, uy, uz) + 0.05 * Math.max(0, uy) * (1 - uz * uz));
         V dock = V.of(0, p.by + 0.17, -0.47 * p.stretch);
         c.limb(p.w(dock), p.w(dock.add(V.of(0.04 * p.wag, -0.14, -0.03 - 0.05 * p.stream))), 0.05 * fluff, 0.034, round, fleece);
         // The neck, woolly to behind the ears.
-        c.limb(p.w(p.neck), p.w(p.head.lerp(p.neck, 0.32)), 0.125 * fluff, 0.088 * fluff, level == NEAR ? 14 : 7, fleece);
+        c.limb(p.w(p.neck), p.w(p.head.lerp(p.neck, 0.36)), 0.150 * fluff, 0.092 * fluff, level == NEAR ? 14 : 7, fleece);
         for (int k = 0; k < 14 && level == NEAR; k++) {
             double a = k * 2.4, u = k / 14.0;
             V at = p.neck.lerp(p.head, 0.74 * u);
             c.ball(p.w(at.add(V.of(Math.cos(a) * (0.100 - 0.03 * u) * fluff, Math.sin(a) * (0.095 - 0.03 * u) * fluff, 0))), 0.040 * fluff, 7, 5, plain(mix(deep, wool, 0.80 + 0.2 * Math.sin(k * 3.3))));
+        }
+        for (int k = 0; k < 7 && level == MID; k++) {
+            // The same in a few lumps, for its neck not to be a pipe.
+            double a = k * 2.4, u = k / 7.0;
+            V at = p.neck.lerp(p.head, 0.66 * u);
+            c.ball(p.w(at.add(V.of(Math.cos(a) * (0.110 - 0.03 * u) * fluff, Math.sin(a) * (0.100 - 0.03 * u) * fluff, 0))), 0.060 * fluff, 6, 4, plain(mix(deep, wool, 0.66 + 0.3 * Math.sin(k * 3.3))));
         }
         head(c, p, lamb ? 1.12 : 1, face, ear, level);
         for (int k = 0; k < (level == NEAR ? 7 : level == MID ? 1 : 0); k++) {
@@ -293,7 +303,7 @@ final class Bodies {
     /** @param open how wide its mouth is, 0..1 */
     private static void deer(Clay c, Gait.Pose p, int kind, double open, int level) {
         boolean stag = kind == STAG, fawn = kind == FAWN, near = level == NEAR;
-        int hide = stag ? 0xB0947E : fawn ? 0xC6A48A : 0xBE9C84, pale = 0xE6DCCC, back = shade(hide, 0.62), leg = shade(hide, 0.84), nose = 0x3A322E;
+        int hide = stag ? 0x9C7450 : fawn ? 0xC69460 : 0xB88A5C, pale = 0xE6DCCC, back = shade(hide, 0.62), leg = shade(hide, 0.84), nose = 0x3A322E;
         int round = near ? 9 : 6;
         legs(c, p, 0.050, 0.070, 0.030, 0.021, leg, 0x3E342C, level);
         double by = p.by, s = p.stretch;

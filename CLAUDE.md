@@ -1,6 +1,6 @@
 # CLAUDE.md: kontekst dla kolejnych sesji
 
-Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 22**.
+Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 23**.
 
 ## Zasady współpracy
 
@@ -95,6 +95,11 @@ Klasy w `render/solid`: `Ground` (teren i mapa zużycia), `Crowd` (instancje sia
 - `Carpentry.gild` robi z brył metal (rodzaj 43, połysk w `grain.w`).
 - Pomnik: `Market.monument(c, x, z, stage)` ma cztery etapy i ruinę, powiększony 1,28 raza w `Village.build`. Ten sam mnożnik jest przy ogniu w `SolidWorld.building`.
 - Dokładne bryły domów powstają po dwie na klatkę, więc zrzuty budynków robić z `-Dsettle` co najmniej 6.
+- Ludzie: `Folk.dress` dobiera strój z `Npc.role`, a `item` to tylko to, co ktoś trzyma. W kluczu bryły strój siedzi powyżej `Bodies.DRESS` (256), z bitami `OLD` i `SMITH`.
+- Kto nie kuje (`FORGE_ARM`), trzyma przy młotku klin, a nie rozżarzone żelazo.
+- Barwa osady na ubraniu: `Mat.clan`, w bryle zużycie -0,3 (`Clay.mesh` obcina wartości do -1..1), w shaderze odcień z `glow` powyżej 2.
+- Materiał postaci to `Crowd.living` (define `ALIVE`): światło na krawędzi i ciemniejsze stopy.
+- Dorosły ma co najmniej 45-60 jednostek wieku, a życie trwa 6000-7200. Siwieje po 66% życia.
 
 ## Sprawdzanie
 
@@ -107,13 +112,13 @@ Przed oddaniem: kompilacja, zrzuty z pór roku, nocy i przybliżeń, krótka sym
 - Ocena nowej muzyki i efektów na słuch (od patcha 08). Nie wiadomo, jak gra chodzi na słabych i zintegrowanych kartach.
 - Tłumaczenia poprawione w patchu 15 bez udziału rodzimych użytkowników języka. Zrzuty ekranu na Steam do wymiany.
 
-## Plan następnej iteracji: patch 23, ludzie i zwierzęta
+## Plan następnej iteracji: patch 24, niebo, pogoda i efekty mocy
 
-1. Ludzie: czytelniejsze sylwetki z daleka, żywsze stroje w barwach osady, różnice wieku i zawodu.
-2. Ruch: płynniejszy chód i praca, gesty przy rozmowie, zabawie i ognisku.
-3. Zwierzęta: bogatsza sierść i wełna, gatunki łatwe do odróżnienia, zachowanie w stadzie.
-4. Wojownicy i wódz: wyraźna zbroja, chorągiew, połysk broni.
+1. Pogoda: gęstsze chmury i ich cienie, burza z ciemnym niebem, zawieja, kałuże i tęcza po deszczu.
+2. Poranna mgła w dolinach i smugi światła o świcie i zachodzie.
+3. Moce: błogosławieństwo, piorun, meteoryt, tornado i plaga z mocniejszym światłem i śladem na ziemi.
+4. Noc: gwiezdne odbicia w wodzie, zorza w zimie.
 
-Potem: 24 niebo, pogoda i efekty mocy.
+Do zrobienia później: nowe animacje i gesty ludzi (w patchu 23 zmieniono tylko wygląd).
 
 Uwagi Jarka do dźwięku i błędów mają pierwszeństwo.

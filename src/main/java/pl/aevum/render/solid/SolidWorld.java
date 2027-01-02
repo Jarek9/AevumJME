@@ -122,7 +122,7 @@ public final class SolidWorld {
         node.attachChild(ground.geometry());
         still = new Crowd(node, Crowd.timber(app.getAssetManager(), false));
         swaying = new Crowd(node, Crowd.timber(app.getAssetManager(), true));
-        alive = new Crowd(node, Crowd.timber(app.getAssetManager(), false));
+        alive = new Crowd(node, Crowd.living(app.getAssetManager()));
         prints = new Footprints(app.getAssetManager(), land, ground);
         node.attachChild(prints.geometry());
         ripples = new Ripples(app.getAssetManager());

@@ -6,7 +6,7 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 - Uruchomienie z kodu: `gradlew run`
 - Wydanie na Windows: `build-release.bat`
 
-## Aktualny patch: 22
+## Aktualny patch: 23
 
 | Patch | Commit | Co wniósł |
 |---|---|---|
@@ -31,24 +31,25 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 | 19 | `92a1a68` AOW_patch_19 | Pomnik także w czasie wojny, wersja 1.1.0, poprawka ekranu tytułowego po zmianie języka |
 | 20 | `905a9f7` AOW_patch_20 | Światło i obraz: złote poranki i wieczory, dłuższe cienie, miękki mrok w zakamarkach, turkusowe płycizny, lepszy kontrast |
 | 21 | `ced2aea` AOW_patch_21 | Drzewa i roślinność: korony z bryłą i światłem, wyraźne gatunki, kwietne łąki, gęstsza trawa, zarośla na skraju lasu, żywe zboże |
-| 22 | AOW_patch_22 | Budynki i Pomnik: gładka strzecha ze snopków, drzwi i okiennice w barwie osady, jaśniejsze okna, złoty Pomnik z czterema zniczami i etapami budowy |
+| 22 | `d6c626f` AOW_patch_22 | Budynki i Pomnik: gładka strzecha ze snopków, drzwi i okiennice w barwie osady, jaśniejsze okna, złoty Pomnik z czterema zniczami i etapami budowy |
+| 23 | AOW_patch_23 | Ludzie i zwierzęta: stroje według zawodu, szarfy i chusty w barwie osady, siwi starcy, światło na krawędziach sylwetek, bogatsza wełna i sierść |
 
-## Patch 22: lista zmian
+## Patch 23: lista zmian
 
 **Zmienione pliki** (nowych nie ma)
 - `README.md`, `CLAUDE.md`
-- `assets/Shaders/Timber.frag`: źdźbła i snopki strzechy, starzenie dachu, farba, połysk złota, światło okien
-- `src/main/java/pl/aevum/render/solid/Joinery.java`: barwy strzechy i tynku, malowane drzwi i okiennice, usunięte czarne punkty na dachach
-- `src/main/java/pl/aevum/render/solid/Village.java`: kamienie przed drzwiami, kwiaty pod ścianą, Pomnik według etapu
-- `src/main/java/pl/aevum/render/solid/Market.java`: nowy Pomnik, rusztowanie z żurawiem, ruina
-- `src/main/java/pl/aevum/render/solid/Carpentry.java`: farba i metal dla brył
-- `src/main/java/pl/aevum/render/solid/SolidWorld.java`: barwa osady i wiek domu, ogień i światło Pomnika, wcześniejsze zapalanie okien
+- `assets/MatDefs/Timber.j3md`, `assets/Shaders/Timber.vert`, `assets/Shaders/Timber.frag`: światło dla żywych postaci, barwa osady
+- `src/main/java/pl/aevum/render/solid/bake/Figure.java`: strój oddzielony od narzędzia, toga uczonego, szarfa i chusta, większe kapelusze
+- `src/main/java/pl/aevum/render/solid/bake/Mat.java`: materiał w barwie osady
+- `src/main/java/pl/aevum/render/solid/Sculptor.java`, `src/main/java/pl/aevum/render/solid/Crowd.java`, `src/main/java/pl/aevum/render/solid/SolidWorld.java`: podłączenie powyższych
+- `src/main/java/pl/aevum/render/solid/Folk.java`: kto jak się ubiera, wiek
+- `src/main/java/pl/aevum/render/solid/Bodies.java`: owce i jelenie
 
 ## Jak sprawdzić, czy patch wszedł w całości
 
 1. Rozpakuj ZIP w katalogu repo, z nadpisaniem plików.
 2. `git status` powinien pokazać dokładnie pliki z listy powyżej.
-3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_22`, i wypchnij.
+3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_23`, i wypchnij.
 4. Na GitHubie ten plik ma pokazywać numer wgranego patcha.
 
 Jeśli numer się nie zmienił, patch nie został wgrany.
