@@ -10,7 +10,7 @@ import java.util.prefs.Preferences;
 public enum Quality {
     LOW(0, 0, 0.5f), MEDIUM(2048, 640, 0.75f), HIGH(4096, 1280, 1f);
 
-    private static final String KEY = "graphics";
+    private static final String KEY = "graphics", EASED = "graphics.eased";
     private static Quality now;
 
     /** Dots along a side of the map of shadows, and across the picture of what is in the water; 0 for none. */
@@ -22,6 +22,21 @@ public enum Quality {
         this.shadows = shadows;
         this.mirror = mirror;
         this.detail = detail;
+    }
+
+    /** Whether the player has settled it; until then the game may ask less of a card that cannot keep up. */
+    public static boolean chosen() {
+        return !kept().get(KEY, "").isEmpty() && !kept().getBoolean(EASED, false);
+    }
+
+    /** One step down that the game takes by itself. @return whether there was one left */
+    public static boolean ease() {
+        if (chosen() || now() == LOW) {
+            return false;
+        }
+        step(-1);
+        kept().putBoolean(EASED, true);
+        return true;
     }
 
     private static Preferences kept() {
@@ -45,6 +60,7 @@ public enum Quality {
     public static Quality step(int by) {
         now = values()[Math.max(0, Math.min(values().length - 1, now().ordinal() + by))];
         kept().put(KEY, now.name());
+        kept().putBoolean(EASED, false);
         return now;
     }
 }

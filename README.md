@@ -6,7 +6,7 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 - Uruchomienie z kodu: `gradlew run`
 - Wydanie na Windows: `build-release.bat`
 
-## Aktualny patch: 13
+## Aktualny patch: 14
 
 | Patch | Commit | Co wniósł |
 |---|---|---|
@@ -22,30 +22,29 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 | 10 | `3d99a42` AOW_patch_10 | Praca i rzemiosło: padające drzewa, warsztaty przy pracy, zapasy przy spichlerzu, latarnie karawan |
 | 11 | `8d00dcb` AOW_patch_11 | Budowa i pola: stosy na placu budowy, wiecha, oracz, snopy, strach na wróble, kopanie złóż; koniec chóralnych okrzyków i beczenia |
 | 12 | `9a461fe` AOW_patch_12 | Zwierzęta i dzicz: stada, które się pasą i kładą, wyjące wilki, lis, wiewiórka, dzięcioł, kaczki, czapla, klucze gęsi |
-| 13 | AOW_patch_13 | Ludzie i codzienność: zabawy dzieci, rozmowy, ławy, tańce na festynie, powitania karawan, kaptury, śpiew przy ogniu |
+| 13 | `9853747` AOW_patch_13 | Ludzie i codzienność: zabawy dzieci, rozmowy, ławy, tańce na festynie, powitania karawan, kaptury, śpiew przy ogniu |
+| 14 | AOW_patch_14 | Szlify: zwierzęta przy tempie x2 i x4, omijanie domów, wyrównana głośność, łagodniejsze wymagania dla słabszych kart |
 
-## Patch 13: lista zmian
-
-**Nowe pliki**
-- `src/main/java/pl/aevum/render/solid/Manners.java`: co robią ludzie, którzy nie mają zajęcia
-- `src/main/java/pl/aevum/render/solid/Children.java`: dzieci i ich zabawy
+## Patch 14: lista zmian
 
 **Zmienione pliki**
 - `README.md`, `CLAUDE.md`
-- `src/main/java/pl/aevum/AevumApp.java`: dożynki uruchamiają tańce, nazwa pod kursorem trafia w człowieka na ławie
-- `src/main/java/pl/aevum/audio/Foley.java`: śmiech dziecka i śpiew
-- `src/main/java/pl/aevum/audio/Sfx.java`: głosy `LAUGH` i `SONG`
-- `src/main/java/pl/aevum/render/RenderAppState.java`: festyny, kolejność rysowania
-- `src/main/java/pl/aevum/render/solid/Folk.java`: gesty według `Manners`, kaptury, dzieci
+- `src/main/java/pl/aevum/AevumApp.java`: samoczynne obniżenie jakości grafiki, gdy karta nie nadąża; niska jakość bez wygładzania krawędzi
+- `src/main/java/pl/aevum/audio/Sfx.java`: wyrównana głośność efektów
+- `src/main/java/pl/aevum/render/RenderAppState.java`: tempo gry przekazane do obrazu
+- `src/main/java/pl/aevum/render/solid/Herds.java`: zwierzęta nadążają przy x2 i x4 i obchodzą domy
+- `src/main/java/pl/aevum/render/solid/Manners.java`: ludzie wracający z ław nadążają przy x2 i x4
+- `src/main/java/pl/aevum/render/solid/Quality.java`: pamięta, czy jakość wybrał gracz
 - `src/main/java/pl/aevum/render/solid/SolidWorld.java`: podłączenie powyższych
-- `src/main/java/pl/aevum/render/solid/Yard.java`: ławy przy domach
-- `src/main/java/pl/aevum/render/solid/bake/Figure.java`: kaptur i siedzenie na ławie
+- `src/main/java/pl/aevum/render/solid/Works.java`: bruzdy tylko przy polu, nie na ulicach
+- `src/main/java/pl/aevum/render/solid/Yard.java`: śnieg na ławach
+- `src/main/resources/languageProperties/messages.properties`, `messages_cs.properties`, `messages_de.properties`, `messages_es.properties`, `messages_fr.properties`, `messages_it.properties`, `messages_pl.properties`, `messages_pt.properties`, `messages_sv.properties`: napis o obniżeniu jakości
 
 ## Jak sprawdzić, czy patch wszedł w całości
 
 1. Rozpakuj ZIP w katalogu repo, z nadpisaniem plików.
 2. `git status` powinien pokazać dokładnie pliki z listy powyżej.
-3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_13`, i wypchnij.
+3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_14`, i wypchnij.
 4. Na GitHubie ten plik ma pokazywać numer wgranego patcha.
 
 Jeśli numer się nie zmienił, patch nie został wgrany.

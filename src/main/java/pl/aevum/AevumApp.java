@@ -182,7 +182,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         settings.setFullscreen(true);
         settings.setFrameRate(60);
         settings.setGammaCorrection(false);
-        settings.setSamples(4);   // wygladzanie krawedzi bryl
+        settings.setSamples(Quality.now() == Quality.LOW ? 0 : 4);   // wygladzanie krawedzi bryl; niska jakosc (po restarcie) bez niego
         try {   // ikona okna gry - jME bierze ja z AppSettings, nie z jpackage
             settings.setIcons(new java.awt.image.BufferedImage[]{
                 javax.imageio.ImageIO.read(AevumApp.class.getResourceAsStream("/Interface/AOW128.png")),
@@ -961,6 +961,35 @@ public class AevumApp extends SimpleApplication implements ActionListener {
     private static String graphicsText() {
         return I18n.get("param.graphics") + ": "
                 + I18n.get("graphics." + Quality.now().name().toLowerCase(Locale.ROOT));
+    }
+
+    private float slow;
+
+    /**
+     * Karta, ktora przez 20 s nie daje rady, dostaje jakosc o stopien nizsza.
+     * Tylko dopoki gracz sam niczego nie wybral i tylko przy zwyklym tempie.
+     */
+    private void keepUp(float tpf) {
+        SimulationAppState s = stateManager.getState(SimulationAppState.class);
+        if (s == null || s.paused || s.timeScale > 1 || tpf > 1f || fpsAvg > 27f) {
+            slow = 0f;
+            return;
+        }
+        slow += tpf;
+        if (slow < 20f) {
+            return;
+        }
+        slow = 0f;
+        if (Quality.ease()) {
+            if (gfxLabel != null) {
+                gfxLabel.setText(graphicsText());
+            }
+            RenderAppState r = stateManager.getState(RenderAppState.class);
+            if (r != null) {
+                r.applyQuality();
+            }
+            showToast(I18n.get("msg.graphics_eased", I18n.get("graphics." + Quality.now().name().toLowerCase(Locale.ROOT))));
+        }
     }
 
     /** Jakosc cieni, odbic i szczegolu bryl; zapamietana miedzy sesjami (Quality). */
@@ -1906,6 +1935,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         if (tpf > 0) {
             fpsAvg = fpsAvg * 0.9f + (1f / tpf) * 0.1f;
         }
+        keepUp(tpf);
         titleTimer += tpf;
         if (titleTimer >= 0.5f) {
             titleTimer = 0f;

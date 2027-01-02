@@ -61,6 +61,8 @@ public final class SolidWorld {
         public float view, x, z;
         /** Seconds since the last picture; and of those, how many the world went on. */
         public float seconds, lived;
+        /** How many times faster than that the world goes. */
+        public float rate = 1f;
     }
 
     /** Nobody points at anything in it: what is under the cursor is worked out from the heights. */
@@ -123,7 +125,7 @@ public final class SolidWorld {
         ripples = new Ripples(app.getAssetManager());
         node.attachChild(ripples.geometry());
         folk = new Folk(alive, land, prints, ripples);
-        yard = new Yard(land, folk, alive, swaying);
+        yard = new Yard(land, folk, still, alive, swaying);
         aloft = new Aloft(alive);
         smoke = new Smoke(app.getAssetManager());
         haze = new Haze(app.getAssetManager(), land);
@@ -134,8 +136,8 @@ public final class SolidWorld {
         node.attachChild(glow.geometry());
         wonders = new Wonders(flames, smoke, still, (x, y, z, reach, strong) -> light(x, y, z, reach, strong * (0.35f + 0.65f * sky.night)));
         craft = new Craft(land, still, flames, smoke);
-        works = new Works(land, still, swaying, aloft, craft);
-        herds = new Herds(land);
+        works = new Works(land, still, swaying, aloft, craft, ground);
+        herds = new Herds(land, yard);
         manners = new Manners(folk);
         folk.manners = manners;
         children = new Children(land, folk, yard, manners, still);

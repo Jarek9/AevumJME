@@ -913,7 +913,21 @@ public final class Sfx {
         return out;
     }
 
+    /** How loud each is beside the others, as measured: what is heard all day long goes under what is news. */
     private static float gain(Cue cue) {
+        return made(cue) * switch (cue) {
+            case MOW -> 0.56f;
+            case CHIRP, COO -> 0.63f;
+            case BELL -> 0.71f;
+            case GULL, HORN, GUST, BLEAT, LAMB, NEIGH -> 0.79f;
+            case GRACE, GROWTH -> 0.84f;
+            case HOE, THATCH, ADZE -> 1.35f;
+            case DOOR, SACK -> 1.4f;
+            default -> 1f;
+        };
+    }
+
+    private static float made(Cue cue) {
         switch (cue) {
             case STEP_LEAVES:
                 return 0.10f;

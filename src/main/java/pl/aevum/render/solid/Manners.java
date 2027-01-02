@@ -54,7 +54,7 @@ final class Manners {
     private final Folk folk;
     private final Random rng = new Random(61L);
     private SolidWorld.Sky sky;
-    private float clock, t, chat, song = 15f, elapsed;
+    private float clock, rate = 1f, t, chat, song = 15f, elapsed;
     private long picture;
 
     Manners(Folk folk) {
@@ -126,6 +126,7 @@ final class Manners {
         this.benches = benches;
         this.elapsed = elapsed;
         t = sky.lived;
+        rate = Math.max(1f, sky.rate);
         clock += t;
         picture++;
         chat -= t;
@@ -229,7 +230,7 @@ final class Manners {
 
     /** One step nearer. @return whether there is still some way to go */
     private boolean go(Act a, float x, float z, float pace) {
-        float dx = x - a.x, dz = z - a.z, d = (float) Math.sqrt(dx * dx + dz * dz), step = pace * t;
+        float dx = x - a.x, dz = z - a.z, d = (float) Math.sqrt(dx * dx + dz * dz), step = pace * t * rate;
         if (d <= Math.max(0.04f, step) || d > 9f) {
             a.x = x;
             a.z = z;

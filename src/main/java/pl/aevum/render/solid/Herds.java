@@ -44,13 +44,16 @@ final class Herds {
     private final Map<Animal, Seat> seats = new IdentityHashMap<>();
     private final List<Animal> wolves = new ArrayList<>(), game = new ArrayList<>();
     private final SolidWorld.Land land;
+    private final Yard yard;
     private List<Npc> people = List.of();
-    private float night, rain, t;
+    /** {@code t} seconds have gone by, and {@code run} for those who have to keep up with the simulation. */
+    private float night, rain, t, run, rate = 1f;
     private long picture;
     /** How near a wolf is to the middle of the view, 0..1. */
     private float dread;
 
-    Herds(SolidWorld.Land land) {
+    Herds(SolidWorld.Land land, Yard yard) {
+        this.yard = yard;
         this.land = land;
     }
 
@@ -67,6 +70,8 @@ final class Herds {
         night = sky.night;
         rain = sky.rain;
         t = sky.lived;
+        rate = sky.rate;
+        run = t * rate;
         picture++;
         wolves.clear();
         game.clear();
@@ -146,15 +151,21 @@ final class Herds {
             s.rest = 12f * own(a, 1);
             s.lies = lies(a, s);
         }
-        if (fresh || picture - s.seen > 60 || Math.abs(ax - s.x) > LOST || Math.abs(az - s.z) > LOST) {
+        float lost = LOST * (1f + 0.25f * (Math.min(rate, 9f) - 1f));
+        if (fresh || picture - s.seen > 60 || Math.abs(ax - s.x) > lost || Math.abs(az - s.z) > lost) {
             s.x = ax;
             s.z = az;
             s.heading = a.heading;
             s.goes = false;
+            for (int k = 0; k < 24 && yard.housed(s.x, s.z, 0.1f); k++) {
+                // Not in the middle of a house.
+                s.x = ax + 0.2f * k * (float) Math.cos(k * 2.4);
+                s.z = az + 0.2f * k * (float) Math.sin(k * 2.4);
+            }
         }
         s.seen = picture;
         boolean wolf = a.species == Species.WOLF;
-        s.look -= t;
+        s.look -= run;
         if (s.look <= 0f) {
             s.look = 0.25f + 0.1f * own(a, 2);
             // A wolf on the scent, or one that is hunted, is where it is.
@@ -171,13 +182,15 @@ final class Herds {
             az += 0.55f * (float) Math.sin(side);
         }
         float dx = ax - s.x, dz = az - s.z, d = (float) Math.sqrt(dx * dx + dz * dz);
-        if (s.howls > 0f && d < LOST - 2f) {
+        if (s.howls > 0f && d < lost - 2f) {
             s.howls -= t;
             s.does = Animals.Anim.HABIT;
             s.ticks = Math.min(23.9f, (HOWL - s.howls) / HOWL * 24f);
             return s;
         }
         float slack = s.alarmed ? 0.05f : a.species == Species.HARE ? 1.6f : (wolf ? 2.4f : a.species == Species.DEER ? 2.3f : 2.7f) + (night > 0.5f ? 1.8f : 0f);
+        // When time flies it would hardly ever stand.
+        slack *= 1f + 0.30f * (Math.min(rate, 5f) - 1f);
         if (!s.goes && d > slack) {
             if (s.lies && s.rest > 1f + DOWN && !s.alarmed && d < slack + 2.5f) {
                 // It has to get on its feet first.
@@ -193,15 +206,26 @@ final class Herds {
         }
         if (s.goes) {
             s.does = null;
-            float pace = (float) a.species.speed * (s.alarmed ? 1.35f + d : 0.52f + 0.16f * d), step = Math.min(d, pace * t);
+            float pace = (float) a.species.speed * (s.alarmed ? 1.35f + d : 0.52f + 0.16f * d), step = Math.min(d, pace * run);
             if (d > 1e-4f) {
-                s.x += dx / d * step;
-                s.z += dz / d * step;
-                double to = d < 0.25f ? a.heading : Math.atan2(dz, dx), off = to - s.heading;
+                double way = Math.atan2(dz, dx);
+                if (d > 0.3f && !yard.housed(s.x, s.z, 0f)) {
+                    // Round a house and not through it.
+                    for (int k = 0; k < 9; k++) {
+                        double q = way + (k + 1) / 2 * 0.42 * (k % 2 == 0 ? -1 : 1);
+                        if (!yard.housed(s.x + Math.max(0.35f, step) * (float) Math.cos(q), s.z + Math.max(0.35f, step) * (float) Math.sin(q), 0.1f)) {
+                            way = q;
+                            break;
+                        }
+                    }
+                }
+                s.x += step * (float) Math.cos(way);
+                s.z += step * (float) Math.sin(way);
+                double to = d < 0.25f ? a.heading : way, off = to - s.heading;
                 off -= Math.round(off / (2 * Math.PI)) * 2 * Math.PI;
-                s.heading += off * Math.min(1f, 7f * t);
+                s.heading += off * Math.min(1f, 7f * run);
             }
-            if (!s.alarmed && d - step < 0.45f + 0.5f * own(a, 3)) {
+            if (!s.alarmed && d - step < (yard.housed(ax, az, 0.1f) ? 2.6f : 0.45f + 0.5f * own(a, 3))) {
                 s.goes = false;
                 s.rest = 0f;
                 s.stops++;

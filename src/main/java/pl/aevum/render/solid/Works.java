@@ -34,6 +34,7 @@ final class Works {
     private final Crowd still, swaying;
     private final Aloft aloft;
     private final Craft craft;
+    private final Ground ground;
     private final Random rng = new Random(4177L);
     private final Map<Integer, Mesh> made = new HashMap<>();
 
@@ -60,7 +61,8 @@ final class Works {
     private float survey;
     private int picture;
 
-    Works(SolidWorld.Land land, Crowd still, Crowd swaying, Aloft aloft, Craft craft) {
+    Works(SolidWorld.Land land, Crowd still, Crowd swaying, Aloft aloft, Craft craft, Ground ground) {
+        this.ground = ground;
         this.land = land;
         this.still = still;
         this.swaying = swaying;
@@ -269,7 +271,7 @@ final class Works {
         tilled.clear();
         for (Crop c : crops) {
             if (!c.dead) {
-                tilled.add(c.y / 4 * 10000 + c.x / 4);
+                tilled.add(c.y * 1000 + c.x);
                 float[] f = fields.computeIfAbsent(c.y / 14 * 1000 + c.x / 14, k -> new float[4]);
                 f[0] += c.x;
                 f[1] += c.y;
@@ -303,8 +305,17 @@ final class Works {
         }
     }
 
+    /** Whether there is a field next to it: two sown tiles at least, for one may be anywhere. */
+    private boolean beside(float x, float z) {
+        int n = 0;
+        for (int i = 0; i < 9; i++) {
+            n += tilled(x + i % 3 - 1, z + i / 3 - 1) ? 1 : 0;
+        }
+        return n >= 2;
+    }
+
     private boolean tilled(float x, float z) {
-        return tilled.contains((int) z / 4 * 10000 + (int) x / 4);
+        return tilled.contains((int) z * 1000 + (int) x);
     }
 
     /** Whoever goes to sow by a field draws an ard after him, and it leaves a furrow. */
@@ -323,7 +334,7 @@ final class Works {
                 continue;
             }
             float x = (float) n.x, z = (float) n.y;
-            if (!land.seen(x, z, 1f) || !tilled(x - 2f, z - 2f) && !tilled(x + 2f, z - 2f) && !tilled(x - 2f, z + 2f) && !tilled(x + 2f, z + 2f)) {
+            if (!land.seen(x, z, 1f) || tilled(x, z) || !beside(x, z) || ground.worn(x, z) > 0.35f) {
                 continue;
             }
             float[] p = ploughs.computeIfAbsent(n, k -> new float[]{x, z, 0f, 0f});

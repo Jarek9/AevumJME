@@ -1,6 +1,6 @@
 # CLAUDE.md: kontekst dla kolejnych sesji
 
-Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 13**.
+Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 14**.
 
 ## Zasady współpracy
 
@@ -43,7 +43,7 @@ Klasy w `render/solid`: `Ground` (teren i mapa zużycia), `Crowd` (instancje sia
 - W symulacji ścięcie drzewa, kopanie, kucie, mielenie, pieczenie i szycie trwają jedną klatkę. `Craft` rozciąga je w czasie tylko w obrazie i dźwięku.
 - Kilka osad potrafi w tej samej chwili zgłosić to samo zdarzenie (awans epoki, festyn). `Soundscape.stinger` gra je raz na 2,5 s, a `Sfx.apart` pilnuje odstępu między takimi samymi odgłosami. Nowy długi lub wielogłosowy dźwięk trzeba tam dopisać.
 - Skargę "owce beczą chórem" z patcha 11 wywoływał najpewniej `CHEER`: 26 dźwięcznych głosów na "e", zagrany pięć razy w 7 ms. Okrzyk tłumu ma być szumem bez wyraźnej wysokości.
-- `Carpentry.beam(x,y,z, u,v,w)`: wektory w kolejności szerokość, długość, wysokość, z ujemnym wyznacznikiem, inaczej bryła jest wywinięta na lewą stronę.
+- `Carpentry.beam(x,y,z, a,b,t)`: połowa szerokości, długości i grubości. Materiał Timber rysuje obie strony ścian, więc kolejność wektorów nie ma znaczenia.
 - Budynek stoi niżej niż najwyższy grunt pod nim: to, co leży przed nim, stawiać osobno na `land.heightAt`.
 - W symulacji zwierzę nigdy nie stoi, tylko krąży. `Herds` pokazuje je w miejscu postoju, zwykle do 3 kafli (nocą do 5) od prawdziwej pozycji. Przy wilku lub myśliwym obraz dogania symulację. Do dźwięku i kursora używać `solid.shown(zwierzę)`, nie `a.x`, `a.y`.
 - Wilk w symulacji biegnie prosto na ofiarę z prędkością 4,6 kafla/s, więc skradania nie da się pokazać bez zmiany mechaniki.
@@ -51,6 +51,11 @@ Klasy w `render/solid`: `Ground` (teren i mapa zużycia), `Crowd` (instancje sia
 - W dojrzałej osadzie symulacja nie ma dzieci. Te z `Children` są ozdobą jak kury z `Yard`: nie liczą się do populacji i nikt ich nie karmi.
 - `Manners` zmienia pozę tylko tym, którzy stoją i mają zadanie NONE, WANDER, SOCIALIZE, RELAX albo WARM. Na ławę odchodzą do 3,4 kafla: do kursora używać `solid.shown(npc)`.
 - `Figure` ma gotowe animacje, których gra jeszcze nie używa (GLIDE, LEAN, PIPING, HONE, MEND, SAW). Nowe pozycje w `Anim` i `Item` dopisywać na końcu. `Item` może mieć najwyżej 16 wartości.
+- Śnieg leży tylko na tym, co trafia do `still` i `swaying`. Tłum `alive` (ludzie, zwierzęta, wnętrze `Yard`) śniegu nie ma.
+- `sky.lived` to sekundy obrazu, a `sky.rate` tempo symulacji (x1, x2, x4). To, co ma nadążać za symulacją, mnoży czas przez `rate`. Przy x4 bez tego zwierzęta skakały o 11 kafli.
+- Głośność efektów: `Sfx.gain` mnoży wartość z `made` przez poprawkę z pomiaru. Dźwięki słyszane cały dzień mają być cichsze niż wieści.
+- Jarek ma Radeona 16 GB i stałe 60 klatek (gra ma limit 60). Dla słabszych kart `AevumApp.keepUp` obniża jakość o stopień po 20 s poniżej 27 klatek, o ile gracz sam jej nie wybrał.
+- Zrzuty testowe Claude robi na jakości LOW, więc nie widać na nich cieni.
 - Jarek potrafi wgrać patch bez `README.md` i `CLAUDE.md`: porównywać kod, nie sam numer.
 - Klasy zapisywane do pliku mają `serialVersionUID = 1L`; nowe pola w nich muszą mieć bezpieczną wartość po wczytaniu starego zapisu.
 - Dojrzała osada (55 osób) ma około 300 jedzenia, 65-100 drewna i 50-80 kamienia: do tego dobrane są progi stosów przy spichlerzu.
@@ -62,14 +67,14 @@ Przed oddaniem: kompilacja, zrzuty z pór roku, nocy i przybliżeń, krótka sym
 
 ## Otwarte sprawy
 
-- Ocena nowej muzyki i efektów na słuch (patch 08) oraz FPS na prawdziwej karcie, najbardziej na łące przy dużym zbliżeniu.
+- Ocena nowej muzyki i efektów na słuch (od patcha 08). Nie wiadomo, jak gra chodzi na słabych i zintegrowanych kartach.
 - Tłumaczenia dodane przez Claude do przejrzenia, zrzuty ekranu na Steam do wymiany.
 
-## Plan następnej iteracji: patch 14, szlify i wydajność
+## Plan następnej iteracji: patch 15, interfejs i pierwsze minuty
 
-1. Wydajność: pomiar kosztu klatki po patchach 09-13, ograniczenie pamięci siatek, łąka przy dużym zbliżeniu, tryb oszczędny dla słabszych kart.
-2. Przegląd sprzeczności w obrazie: przenikanie budynków i postaci, ścieżki, pory roku, zachowanie na pauzie i przy przyspieszeniu x8.
-3. Przegląd głośności wszystkich efektów względem siebie i muzyki.
-4. Lista ujęć na nowe zrzuty ekranu na Steam oraz opis aktualizacji po polsku i angielsku.
+1. Panele i podpowiedzi: spójny wygląd, czytelność na 1080p, 1440p i 4K, tekst wychodzący poza ramki we wszystkich językach.
+2. Pierwsze minuty gry: czy nowy gracz wie, co robić, i czy widzi skutek swoich mocy.
+3. Podpisy i dymki dla nowych rzeczy (ławy, strachy na wróble, dzieci).
+4. Przegląd tłumaczeń dodanych od patcha 03.
 
-Jeśli Jarek zgłosi uwagi do dźwięku lub FPS, mają pierwszeństwo.
+Uwagi Jarka do dźwięku i błędów mają pierwszeństwo.

@@ -52,7 +52,7 @@ final class Yard {
 
     private final SolidWorld.Land land;
     private final Folk folk;
-    private final Crowd still, swaying;
+    private final Crowd snowed, still, swaying;
     private final Random rng = new Random(77L);
     private final List<Hen> hens = new ArrayList<>();
     private final List<Dog> dogs = new ArrayList<>();
@@ -66,7 +66,9 @@ final class Yard {
     private long known;
     private float bark = 6f, cluck = 3f;
 
-    Yard(SolidWorld.Land land, Folk folk, Crowd still, Crowd swaying) {
+    /** @param snowed for what stands out in all weathers, {@code still} for what is alive and has no snow on it */
+    Yard(SolidWorld.Land land, Folk folk, Crowd snowed, Crowd still, Crowd swaying) {
+        this.snowed = snowed;
         this.land = land;
         this.folk = folk;
         this.still = still;
@@ -171,7 +173,7 @@ final class Yard {
     private static void bench(Carpentry c) {
         float[] wood = Carpentry.dye(0xA88A62, 1f), dark = Carpentry.dye(0x7E6446, 1f);
         // Along x, its front to +z: half a trunk, flat side up, on four legs.
-        c.beam(0f, 0.40f, 0f, new float[]{0f, 0f, -0.17f}, new float[]{0.62f, 0f, 0f}, new float[]{0f, 0.035f, 0f}, 0.4f, wood);
+        c.plank(0f, 0.40f, 0f, 0f, 1f, 1f, 0f, 0.17f, 0.62f, 0.035f, 0f, 0.4f, wood, 0f);
         for (int e = -1; e <= 1; e += 2) {
             for (int f = -1; f <= 1; f += 2) {
                 c.log(0.44f * e, 0.38f, 0.08f * f, 0.50f * e, -0.08f, 0.15f * f, 0.035f, 0.028f, Carpentry.PILE, 0.4f, dark, 0f, 0f, -99f);
@@ -193,12 +195,17 @@ final class Yard {
     }
 
     boolean free(float x, float z, float room) {
+        return !housed(x, z, room) && land.heightAt(x, z) > 0.10f;
+    }
+
+    /** Whether a house stands there. */
+    boolean housed(float x, float z, float room) {
         for (float[] h : houses) {
             if (Math.abs(h[0] - x) < h[2] + room && Math.abs(h[1] - z) < h[2] - 0.3f + room) {
-                return false;
+                return true;
             }
         }
-        return land.heightAt(x, z) > 0.10f;
+        return false;
     }
 
     // ------------------------------------------------------------ what they do
@@ -232,7 +239,7 @@ final class Yard {
                     bench(c);
                     seat = c.mesh();
                 }
-                still.add(seat, b[0], land.heightAt(b[0], b[1]), b[1], 0.92f, Math.PI / 2 - b[2], 1f, 1f, 1f);
+                snowed.add(seat, b[0], land.heightAt(b[0], b[1]), b[1], 0.92f, Math.PI / 2 - b[2], 1f, 1f, 1f);
             }
         }
         for (Dog d : dogs) {

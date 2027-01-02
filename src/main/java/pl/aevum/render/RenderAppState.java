@@ -2859,6 +2859,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         sky.z = focus.z;
         sky.seconds = Math.min(tpf, 0.1f);
         sky.lived = s != null && s.paused ? 0f : sky.seconds;
+        sky.rate = s == null ? 1f : Math.max(1, s.timeScale);
         solid.aspect((float) app.getCamera().getWidth() / app.getCamera().getHeight());
     }
 
