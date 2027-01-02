@@ -1,10 +1,11 @@
 # CLAUDE.md: kontekst dla kolejnych sesji
 
-Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 18**.
+Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 19**.
 
 ## Zasady współpracy
 
 - Rozmowa po polsku, krótko i konkretnie. Kod i komentarze w ASCII: w `render/solid`, `audio` i `ui` po angielsku, w starszych klasach po polsku bez znaków diakrytycznych.
+- **Od patcha 20 najważniejsza jest grafika** (życzenie Jarka z 2.01.2027): jakość obrazu i atrakcyjność wyglądu.
 - **Nie zmieniać mechanik gry.** Pakiety `sim`, `npc` i `world` ruszać tylko przy zgłoszonym błędzie. Grafika i dźwięk odczytują stan symulacji i niczego w nim nie zmieniają.
 - Claude ma tylko odczyt repo: nie commituje i nie wypycha. Oddaje ZIP w układzie katalogów repo, Jarek rozpakowuje i wypycha.
 - Numerowane są **tylko patche**: `AOW_patch_NN.zip`, commit o tej samej nazwie. `README.md` i `CLAUDE.md` nie mają numerów w nazwach.
@@ -75,8 +76,10 @@ Klasy w `render/solid`: `Ground` (teren i mapa zużycia), `Crowd` (instancje sia
 - Zapis: `AevumApp.saveTo` pisze do `.new` i przenosi na miejsce. `SaveNote` (`save_1.dat.info`) to dodatek: bez niego albo przy innym rozmiarze pliku gra wczytuje się normalnie, tylko bez szczegółów.
 - Zdarzenie na tekst zamieniać przez `told(sim, e)`: plaga od gracza nie ma osady i dawała "?".
 - Cel oddziału liczy `RenderAppState.foeOf` tą samą zasadą co `updateWarband`. Zmiana jednego wymaga zmiany drugiego. Strzałki chowa klawisz K razem z liniami dyplomacji.
-- Warunki Pomnika w HUD (`MONUMENT_*` w `AevumApp`) są przepisane z `Tribe.generateJobs` i `Npc`: 14 kamieni, 4 złota, wiedza 50%, brak jakiegokolwiek żywego wroga.
-- Próby botem (2.01.2027, 40 dni, 6 światów): bez gracza 0 wygranych. Z kamieniem, złotem i błogosławieństwem 0 na 12, bo osada prawie zawsze ma wroga, a `threatened` blokuje Pomnik. Z niszczeniem wrogów meteorem 3 na 6. Bez warunku pokoju dla Pomnika: 0 na 6 bez gracza, 3 na 12 z pomocą. To mechanika: zmiana tylko za zgodą Jarka.
+- Warunki Pomnika w HUD (`MONUMENT_*` w `AevumApp`) są przepisane z `Tribe.generateJobs` i `Npc`: 14 kamieni, 4 złota, wiedza 50%. Warunek pokoju usunięty w patchu 19 za zgodą Jarka.
+- Próby botem po tej zmianie (40 dni, 20 światów): bez gracza 0 wygranych, z kamieniem, złotem i błogosławieństwem 7, z dodatkowym niszczeniem wrogów 5. Wyścig do Pomnika z pomocą: 7 na 13.
+- Wydajność (400 ludzi, 14 osad, 305 budynków, procesor Claude): przygotowanie klatki 3-7 ms, krok symulacji poniżej 1 ms. Przebudowa terenu po pędzlu 160-200 ms.
+- Numer wersji jest tylko w `build-release.bat` (`VER`). Gra czyta go z `jpackage.app-version`.
 - Scenariusze na przetrwanie kończyły się w próbach zwycięstwem bez udziału gracza (3 światy na scenariusz).
 - Zrzuty ekranu (PrtScr) trafiają do `dataDir()`, numerowane zegarem.
 
@@ -87,15 +90,18 @@ Przed oddaniem: kompilacja, zrzuty z pór roku, nocy i przybliżeń, krótka sym
 
 ## Otwarte sprawy
 
-- Decyzja Jarka: czy Pomnik ma powstawać także w czasie wojny (jeden warunek w `Tribe.generateJobs`).
+- Po zmianie Pomnika sprawdzić, czy gra nie jest za łatwa: ocena Jarka.
 - Ocena nowej muzyki i efektów na słuch (od patcha 08). Nie wiadomo, jak gra chodzi na słabych i zintegrowanych kartach.
 - Tłumaczenia poprawione w patchu 15 bez udziału rodzimych użytkowników języka. Zrzuty ekranu na Steam do wymiany.
 
-## Plan następnej iteracji: patch 19
+## Plan następnej iteracji: patch 20, światło i obraz
 
-1. Decyzja Jarka o Pomniku, a po zgodzie zmiana i powtórzenie prób na większej liczbie światów.
-2. Wydajność: klatki przy 400 ludziach i 14 osadach, oddalony widok, długa gra.
-3. Pozostałe teksty: licencje, okna komunikatów, kronika w pliku, we wszystkich językach.
-4. Instalator: nowe ikony, wersja i czysta instalacja według `build-release.bat`.
+1. Światło: cieplejsze słońce, dłuższe cienie rano i wieczorem, chłodny cień, różnica między porami roku.
+2. Miękkie przyciemnienie w zakamarkach: pod okapami, przy ścianach i pod drzewami.
+3. Woda: głębia koloru, odbicia nieba, blask słońca, lepszy brzeg.
+4. Obraz końcowy: kontrast, nasycenie i lekka poświata w jakości średniej i wysokiej.
+5. Zrzuty przed i po z tych samych miejsc.
+
+Potem: 21 drzewa i roślinność, 22 budynki i Pomnik, 23 ludzie i zwierzęta, 24 niebo, pogoda i efekty mocy.
 
 Uwagi Jarka do dźwięku i błędów mają pierwszeństwo.

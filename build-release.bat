@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 set NAME=All Our Winters
-set VER=1.0.0
+set VER=1.1.0
 set MAINJAR=AevumJME-1.0.jar
 set MAINCLASS=pl.aevum.AevumApp
 set LIBS=build\install\AevumJME\lib

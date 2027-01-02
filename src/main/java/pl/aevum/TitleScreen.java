@@ -64,6 +64,14 @@ public final class TitleScreen {
             node.attachChild(plain);
         }
         top = h * 0.97f - cap * 4.1f;
+        String version = System.getProperty("jpackage.app-version");   // nadaje je instalator, z build-release.bat
+        if (version != null) {
+            Label v = new Label(version);
+            Type.set(v, 15f);
+            v.setColor(new ColorRGBA(0.80f, 0.84f, 0.92f, 0.65f));
+            v.setLocalTranslation(12f, v.getPreferredSize().y + 8f, 2f);
+            node.attachChild(v);
+        }
         showMain();
         guiNode.attachChild(node);
     }

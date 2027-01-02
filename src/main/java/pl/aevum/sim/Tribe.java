@@ -364,7 +364,7 @@ public class Tribe implements java.io.Serializable {
             if (library == null && knowledge >= 0.2 && !threatened && wood >= 5 && stone >= 4) {
                 addJob(Npc.Task.BUILD_LIBRARY, 60, homeX, homeY);
             }
-            if (monument == null && knowledge >= MONUMENT_KNOWLEDGE && !threatened
+            if (monument == null && knowledge >= MONUMENT_KNOWLEDGE   // takze w czasie wojny: wroga ma sie prawie zawsze
                     && stone >= 14 && stock(Resource.GOLD) >= 4) {
                 addJob(Npc.Task.BUILD_MONUMENT, 50, homeX, homeY);
             }

@@ -6,7 +6,7 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 - Uruchomienie z kodu: `gradlew run`
 - Wydanie na Windows: `build-release.bat`
 
-## Aktualny patch: 18
+## Aktualny patch: 19
 
 | Patch | Commit | Co wniósł |
 |---|---|---|
@@ -27,22 +27,27 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 | 15 | `a190e12` AOW_patch_15 | Interfejs i pierwsze minuty: skala do 4K i małych ekranów, tłumaczenia z ogonkami i akcentami, język na ekranie tytułowym, podpowiedź mocy przy prośbach |
 | 16 | `3cdbfaa` AOW_patch_16 | Meteoryt niszczy dopiero przy uderzeniu; nowe plansze końca gry, pełna kronika i osiągnięcia, tabela osad, komunikaty o ważnych zdarzeniach |
 | 17 | `60d9b49` AOW_patch_17 | Opisy scenariuszy i warunki odblokowania, szczegóły zapisów, strzałki i podpisy oddziałów na wojnie, bezpieczniejszy zapis |
-| 18 | AOW_patch_18 | Lista braków do Pomnika, opisy mocy pod kursorem, zrzuty ekranu w stałym folderze, porządek w kodzie i tekstach |
+| 18 | `f525036` AOW_patch_18 | Lista braków do Pomnika, opisy mocy pod kursorem, zrzuty ekranu w stałym folderze, porządek w kodzie i tekstach |
+| 19 | AOW_patch_19 | Pomnik także w czasie wojny, wersja 1.1.0, poprawka ekranu tytułowego po zmianie języka |
 
-## Patch 18: lista zmian
+## Patch 19: lista zmian
+
+**Nowy plik**
+- `.gitattributes`: windowsowe końce linii w plikach `.bat`
 
 **Zmienione pliki**
 - `README.md`, `CLAUDE.md`
-- `src/main/java/pl/aevum/AevumApp.java`: czego brakuje do Pomnika, opis mocy po najechaniu, folder zrzutów ekranu, usunięty martwy kod
-- `src/main/java/pl/aevum/render/RenderAppState.java`: jaśniejsze nazwy osad, usunięty martwy kod
-- `src/main/java/pl/aevum/render/solid/Fields.java`: usunięty martwy kod
-- `src/main/resources/languageProperties/messages.properties`, `messages_cs.properties`, `messages_de.properties`, `messages_es.properties`, `messages_fr.properties`, `messages_it.properties`, `messages_pl.properties`, `messages_pt.properties`, `messages_sv.properties`: nowe napisy, usunięte nieużywane
+- `build-release.bat`: wersja 1.1.0
+- `src/main/java/pl/aevum/sim/Tribe.java`: osada buduje Pomnik także wtedy, gdy ma wroga
+- `src/main/java/pl/aevum/AevumApp.java`: panel celu nie pojawia się na ekranie tytułowym, licencje zmieniają język, lista braków do Pomnika bez warunku pokoju
+- `src/main/java/pl/aevum/TitleScreen.java`: numer wersji w rogu
+- `src/main/resources/languageProperties/messages.properties`, `messages_cs.properties`, `messages_de.properties`, `messages_es.properties`, `messages_fr.properties`, `messages_it.properties`, `messages_pl.properties`, `messages_pt.properties`, `messages_sv.properties`: usunięte niepotrzebne napisy
 
 ## Jak sprawdzić, czy patch wszedł w całości
 
 1. Rozpakuj ZIP w katalogu repo, z nadpisaniem plików.
 2. `git status` powinien pokazać dokładnie pliki z listy powyżej.
-3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_18`, i wypchnij.
+3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_19`, i wypchnij.
 4. Na GitHubie ten plik ma pokazywać numer wgranego patcha.
 
 Jeśli numer się nie zmienił, patch nie został wgrany.

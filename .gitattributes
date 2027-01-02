@@ -1,0 +1,2 @@
+# cmd gubi etykiety goto w plikach z uniksowymi koncami linii
+*.bat text eol=crlf

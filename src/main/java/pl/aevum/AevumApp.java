@@ -1267,6 +1267,9 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             quitPanel = null;
             layQuit();
         }
+        if (licensePanel != null) {
+            buildLicensePanel();
+        }
         if (inTitle && titleScreen != null) {
             titleScreen.detach();
             titleScreen.attach(guiNode, cam);
@@ -3413,7 +3416,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             guiNode.detachChild(hudPanel);
         }
         Simulation sim = sim();
-        if (sim == null) {
+        if (sim == null || inTitle) {      // na tytule zmiana jezyka albo okna nie moze go wywolac
             hudPanel = null;
             return;
         }
@@ -3551,9 +3554,6 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         need(box, "need.stone", stone, MONUMENT_STONE);
         need(box, "need.gold", gold, MONUMENT_GOLD);
         need(box, "need.know", know, MONUMENT_KNOWLEDGE);
-        Label peace = new Label("   " + I18n.get(t.threatened ? "need.war" : "need.peace"));
-        peace.setColor(t.threatened ? LACKING : MET);
-        box.addChild(peace);
     }
 
     private static final ColorRGBA MET = new ColorRGBA(0.55f, 0.92f, 0.55f, 1f), LACKING = new ColorRGBA(1f, 0.66f, 0.42f, 1f);
