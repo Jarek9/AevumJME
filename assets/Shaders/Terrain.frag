@@ -131,6 +131,7 @@ void main() {
     vec4 tile = vec4(0.5), litter = vec4(0.5, 0.5, 0.5, 0.0), kind = vec4(1.0, 0.0, 0.0, 0.0);
     vec4 herb = vec4(0.5), wild = vec4(0.0), surface = vec4(0.0, 0.0, 0.5, 0.0);
     float shingle = 0.5, pick = 0.0, lace = 0.5;
+    vec2 beds = vec2(0.0);
     // From far off it has all run together, and need not be read at all.
     bool close = m_Zoom < 170.0;
     if (close) {
@@ -144,12 +145,15 @@ void main() {
         if (dot(wild, vec4(1.0)) > 0.02) {
             // Tussocks stand over the turf round them, stones lie on it, mud
             // comes up between the blades: whichever is higher there shows.
+            vec4 mapped = wild;
             herb = mix(herb, tiled(m_HerbMap, gpos, pick), keep);
             wild.g = smoothstep(0.30, 0.62, wild.g + (herb.r - tile.r) * 0.55);
             wild.a = smoothstep(0.30, 0.62, wild.a + (herb.g - tile.r) * 0.45);
             wild.b = smoothstep(0.34, 0.60, wild.b + (herb.b - 0.5) * 0.75);
             wild.r = smoothstep(0.34, 0.60, wild.r + (0.5 - tile.r) * 0.70);
             wild.g *= 1.0 - wild.r;
+            // Close by, a bed of clover ends leaf by leaf; from higher up that would be a line drawn with compasses, so there it fades out.
+            beds = mix(vec2(mapped.g, mapped.a * (1.0 - mapped.g)) * 0.85, vec2(wild.g, wild.a * (1.0 - wild.g)), 1.0 - smoothstep(7.0, 20.0, m_Zoom));
             tile.r = mix(mix(tile.r, herb.g, wild.a), herb.r, wild.g);
             tile.a = mix(tile.a, herb.b, wild.b);
             tile.g = mix(tile.g, herb.a, wild.r);
@@ -386,8 +390,8 @@ void main() {
             }
             rgb *= max(0.0, 1.0 + d * bare * (1.0 - steepG));
             // Rank grass goes to straw at the tips; clover is deeper and bluer, its heads pale.
-            rgb *= mix(vec3(1.0), mix(vec3(0.90, 0.94, 0.92), vec3(1.16, 1.06, 0.84), herb.r), wild.g * k.r * bare);
-            rgb *= mix(vec3(1.0), vec3(0.84, 1.00, 0.92), wild.a * (1.0 - wild.g) * k.r * bare);
+            rgb *= mix(vec3(1.0), mix(vec3(0.90, 0.94, 0.92), vec3(1.16, 1.06, 0.84), herb.r), beds.x * k.r * bare);
+            rgb *= mix(vec3(1.0), vec3(0.84, 1.00, 0.92), beds.y * k.r * bare);
             float heads = smoothstep(0.86, 0.94, herb.g) * wild.a * (1.0 - wild.g) * k.r * bare;
             heads *= m_Bloom;
             rgb = mix(rgb, mix(vec3(0.90, 0.89, 0.84), vec3(0.80, 0.52, 0.66), step(0.5, cnoise(gpos * 0.10 + 43.0))), heads * 0.85);

@@ -347,6 +347,11 @@ final class Carpentry {
         }
     }
 
+    /** How high over the water or the soil. From 9 on it is dry; 15 and more would be taken for what bends in the wind, and a pole would fly about. */
+    private static float over(float y, float water) {
+        return Math.min(9f, y - water);
+    }
+
     /** A round piece from one point to another, thicker at the one end than the other, a little crooked, both ends cut. */
     void log(float x0, float y0, float z0, float x1, float y1, float z1, float r0, float r1, int kind, float own, float[] rgb, float worn,
              float crooked, float water) {
@@ -386,7 +391,7 @@ final class Carpentry {
                     double a = turn * Math.PI * 2 / sides;
                     float ca = (float) Math.cos(a), sa = (float) Math.sin(a);
                     float nx = px * ca + qx * sa, ny = py * ca + qy * sa, nz = pz * ca + qz * sa, y = m[1] + ny * m[3];
-                    corner(m[0] + nx * m[3], y, m[2] + nz * m[3], nx, ny, nz, m[4], turn / (float) sides, kind + own, y - water, rgb, worn);
+                    corner(m[0] + nx * m[3], y, m[2] + nz * m[3], nx, ny, nz, m[4], turn / (float) sides, kind + own, over(y, water), rgb, worn);
                 }
             }
         }
@@ -405,7 +410,7 @@ final class Carpentry {
                     float ca = c == 0 ? 0f : (float) Math.cos(a), sa = c == 0 ? 0f : (float) Math.sin(a);
                     // A pile's head goes with the pile when it burns.
                     corner(m[0] + (px * ca + qx * sa) * m[3], m[1] + (py * ca + qy * sa) * m[3], m[2] + (pz * ca + qz * sa) * m[3],
-                            dx * s, dy * s, dz * s, kind == PILE ? m[4] : ca, sa, (kind == PILE ? PILE : END) + own, m[1] - water, rgb, 0f);
+                            dx * s, dy * s, dz * s, kind == PILE ? m[4] : ca, sa, (kind == PILE ? PILE : END) + own, over(m[1], water), rgb, 0f);
                 }
             }
         }
@@ -617,6 +622,13 @@ final class Carpentry {
     void hangs(int since, float top, float bends, float per) {
         for (int i = since; i < n; i++) {
             tex[i * 4 + 3] = bends + Math.max(0f, top - pos[i * 3 + 1]) * per;
+        }
+    }
+
+    /** Lets nothing made since bend. */
+    void stiff(int since) {
+        for (int i = since; i < n; i++) {
+            tex[i * 4 + 3] = 9f;
         }
     }
 

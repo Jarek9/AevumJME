@@ -1,6 +1,6 @@
 # CLAUDE.md: kontekst dla kolejnych sesji
 
-Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 25**.
+Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 26**.
 
 ## Zasady współpracy
 
@@ -113,6 +113,12 @@ Patch 25, ruch i gesty:
 - `Manners`: `Act.bench` o długości 4 to miejsce obok rozmówcy (ostatnia liczba to czas), o długości 3 to ławka. `hailed` pilnuje, żeby nie machali wszyscy naraz.
 - `Herds`: `Seat.mother` to najbliższy dorosły tego gatunku do 7 kafli; pozycje w symulacji się nie zmieniają.
 
+Patch 26, wiatr w shaderze i tempo testowe:
+- W siatkach `Carpentry` czwarta współrzędna tekstury (`w`) ma dwa znaczenia: do 9 to wysokość nad ziemią (zabrudzenie), od 15 w górę to `BENDS` + wysokość, czyli ugięcie na wietrze w `Timber.vert`. Nigdy nie przepuszczać przypadkowej wartości powyżej 9: w tłumie `swaying` taka część lata po ekranie.
+- `Fields.strip` i `Fields.blade` zawsze dają części gnące się. Gdy coś z nich ma stać sztywno, po nich `c.stiff(since)`.
+- `SimulationAppState.update`: powyżej x4 kroki po 0.05 s. Przy x1, x2, x4 nic się nie zmieniło.
+- `Scenery.stump`: niskie rzeczy z drewna potrzebują `water` = -9, inaczej są całe czarne od zabrudzenia przy ziemi.
+
 ## Sprawdzanie
 
 Środowisko Claude nie ma karty graficznej: zrzuty powstają w programowym OpenGL (`xvfb-run`), FPS jest nieznany, a dźwięku nie da się odsłuchać, tylko zmierzyć.
@@ -122,12 +128,13 @@ Przed oddaniem: kompilacja, zrzuty z pór roku, nocy i przybliżeń, krótka sym
 
 - Po zmianie Pomnika sprawdzić, czy gra nie jest za łatwa: ocena Jarka.
 - Ocena nowej muzyki i efektów na słuch (od patcha 08). Nie wiadomo, jak gra chodzi na słabych i zintegrowanych kartach.
-- Tłumaczenia poprawione w patchu 15 bez udziału rodzimych użytkowników języka. Zrzuty ekranu na Steam do wymiany.
+- Tłumaczenia poprawione w patchu 15 bez udziału rodzimych użytkowników języka. Zrzuty na Steam: propozycje powstały przy patchu 26, do oceny Jarka.
 
-## Plan następnej iteracji: patch 26, przegląd całości
+## Plan następnej iteracji: patch 27, przed wydaniem
 
-1. Przejście przez wszystkie pory roku, pogody, przybliżenia i trzy jakości grafiki; poprawki tego, co odstaje.
-2. Nowe zrzuty na Steam.
-3. Tekst aktualizacji na Steam: dopisać patche 18-25 (obecny obejmuje 01-17).
+1. Uwagi Jarka po grze na x40: co się psuje lub dłuży w późnej fazie.
+2. Zima z bliska: dachy z gontu, płoty i krzewy w śniegu.
+3. Deszcz w południe jest bardzo ciemny: rozjaśnić, jeśli Jarek potwierdzi.
+4. Sprawdzenie `build-release.bat` i wydania 1.1.0 na Windows (po stronie Jarka).
 
 Uwagi Jarka do dźwięku i błędów mają pierwszeństwo.

@@ -68,7 +68,10 @@ final class Woods {
     /** Wood from one point to another; thin wood from afar is a flat strip. */
     private static void bough(Carpentry c, float x0, float y0, float z0, float x1, float y1, float z1, float r0, float r1, int rgb, float shade, float own) {
         if (c.plain && Math.max(r0, r1) < 0.07f) {
+            // A strip is made for grass: a bough of a tree farther off is not to bend like it.
+            int since = c.corners();
             Fields.strip(c, x0, y0, z0, x1, y1, z1, -0.785f, r0, r1, Carpentry.dye(rgb, 0.85f * shade), Carpentry.dye(rgb, shade), own * 0.98f);
+            c.stiff(since);
             return;
         }
         c.log(x0, y0, z0, x1, y1, z1, r0, r1, Carpentry.PILE, own * 0.98f, Carpentry.dye(rgb, shade), 0f, r0 > 0.08f ? 0.018f : 0f, -7f);
@@ -124,12 +127,14 @@ final class Woods {
         }
         if (birch && level == NEAR) {
             // Black marks across its white.
+            int since = c.corners();
             for (int k = 0; k < 26; k++) {
                 float h = hash(k, 4f, salt), y = 0.15f + (fy + 0.6f) * (k + h) / 26f, t = Math.min(1f, y / fy), a = h * 31f, rad = stout * (1.16f - 0.38f * t) + 0.006f, w = 0.035f + 0.06f * h;
                 float cx = fx * t + rad * cos(a), cz = fz * t + rad * sin(a);
                 Fields.strip(c, cx - w * sin(a), y, cz + w * cos(a), cx + w * sin(a), y + 0.01f, cz - w * cos(a), 1.5708f, 0f, 0.001f, Carpentry.dye(0x3A3430, 1f), Carpentry.dye(0x3A3430, 1f), 0.4f);
                 c.log(cx - w * sin(a), y, cz + w * cos(a), cx + w * sin(a), y, cz - w * cos(a), 0.014f, 0.010f, Carpentry.CAP, 0.4f, Carpentry.dye(0x4A4440, 1f), 0f, 0f, 0f);
             }
+            c.stiff(since);
         }
         // Clumps: at the ends of the limbs, at the top, and between.
         int limbs = oak ? 7 : 6, n = level >= FAR ? level == TINY ? 3 : 5 : limbs + 6;

@@ -232,12 +232,12 @@ final class Scenery {
     /** A trunk the wind has thrown, moss along its back. */
     private static void fallen(Carpentry c, int which) {
         float half = 1.5f + 0.4f * which, r = 0.20f + 0.03f * which;
-        float[] bark = Carpentry.dye(0x6E5C48, 1f), moss = Carpentry.dye(0x6C8440, 1f);
-        c.log(-half, r * 0.75f, 0f, half, r * 0.6f, 0.15f, r, r * 0.66f, Carpentry.PILE, 0.3f, bark, 0f, 0.03f, 0f);
+        float[] bark = Carpentry.dye(0x94806A, 1f), moss = Carpentry.dye(0x6C8440, 1f);
+        c.log(-half, r * 0.75f, 0f, half, r * 0.6f, 0.15f, r, r * 0.66f, Carpentry.PILE, 0.3f, bark, 0f, 0.03f, -9f);
         for (int k = 0; k < 5; k++) {
             double a = k * 1.2566 + which;
             float s = 0.5f + 0.25f * Hash.of(k, which, 2131);
-            c.log(-half, r * 0.75f, 0f, -half - 0.20f, Math.max(0f, r + s * (float) Math.sin(a)), s * (float) Math.cos(a), r * 0.5f, 0.025f, Carpentry.PILE, 0.2f * k, bark, 0f, 0.02f, 0f);
+            c.log(-half, r * 0.75f, 0f, -half - 0.20f, Math.max(0f, r + s * (float) Math.sin(a)), s * (float) Math.cos(a), r * 0.5f, 0.025f, Carpentry.PILE, 0.2f * k, bark, 0f, 0.02f, -9f);
         }
         for (int k = 0; k < 9; k++) {
             float h = Hash.of(k, which, 2132), x = half * (1.7f * h - 0.85f);
@@ -245,18 +245,19 @@ final class Scenery {
         }
         for (int k = 0; k < 3; k++) {
             float x = -half * 0.2f + half * 0.38f * k, s = k % 2 == 0 ? 1f : -1f;
-            c.log(x, r * 1.1f, 0.05f, x + 0.35f, r * 1.1f + 0.35f, 0.5f * s, 0.055f, 0.018f, Carpentry.PILE, 0.3f * k, bark, 0f, 0.02f, 0f);
+            c.log(x, r * 1.1f, 0.05f, x + 0.35f, r * 1.1f + 0.35f, 0.5f * s, 0.055f, 0.018f, Carpentry.PILE, 0.3f * k, bark, 0f, 0.02f, -9f);
         }
     }
 
+    /** What is left of a tree. None of it is stained by the soil: so low as it is, it would be black all over. */
     private static void stump(Carpentry c, int which) {
-        float[] bark = Carpentry.dye(0x7A6650, 1f), cut = Carpentry.dye(0xD0B184, 1f);
+        float[] bark = Carpentry.dye(0x9C866C, 1f), cut = Carpentry.dye(0xD0B184, 1f);
         float r = 0.26f + 0.05f * which, high = 0.34f + 0.1f * which;
-        c.log(0f, -0.05f, 0f, 0f, high, 0f, r * 1.12f, r, Carpentry.PILE, 0.4f, bark, 0f, 0.03f, 0f);
+        c.log(0f, -0.05f, 0f, 0f, high, 0f, r * 1.12f, r, Carpentry.PILE, 0.4f, bark, 0f, 0.03f, -9f);
         c.turned(0f, high - 0.01f, 0f, new float[]{r * 0.97f, 0.01f}, new float[]{0f, 0.015f}, 12, Carpentry.END + 0.4f, cut, 0f);
         for (int k = 0; k < 5; k++) {
             double a = k * 1.2566 + which;
-            c.log(0.6f * r * (float) Math.cos(a), 0.12f, 0.6f * r * (float) Math.sin(a), 1.9f * r * (float) Math.cos(a), -0.03f, 1.9f * r * (float) Math.sin(a), 0.10f, 0.03f, Carpentry.PILE, 0.2f * k, bark, 0f, 0.02f, 0f);
+            c.log(0.6f * r * (float) Math.cos(a), 0.12f, 0.6f * r * (float) Math.sin(a), 1.9f * r * (float) Math.cos(a), -0.03f, 1.9f * r * (float) Math.sin(a), 0.10f, 0.03f, Carpentry.PILE, 0.2f * k, bark, 0f, 0.02f, -9f);
         }
     }
 
