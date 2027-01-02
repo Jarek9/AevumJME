@@ -351,8 +351,9 @@ public final class SolidWorld {
         puddle += (stand - puddle) * Math.min(1f, sky.seconds * (stand > puddle ? 0.10f : 0.05f));
         // Not quite the whole way to linear: a night is to be seen in.
         tint.set((float) Math.pow(sky.light.r, 1.85), (float) Math.pow(sky.light.g, 1.85), (float) Math.pow(sky.light.b, 1.85), 1f);
-        float clouds = 0.30f * (1f - sky.rain) * (1f - sky.blizzard) * (1f - 0.7f * sky.drought) * (1f - 0.8f * sky.night);
-        float mist = Math.max(0f, 0.55f * sky.rain * 0.5f + 0.5f * sky.blizzard + 0.35f * hump(sky.night, 0.35f, 0.30f));
+        // Under rain the cover is not of one piece either: darker banks go over.
+        float clouds = 0.36f * (1f - 0.30f * sky.rain) * (1f - sky.blizzard) * (1f - 0.7f * sky.drought) * (1f - 0.8f * sky.night);
+        float mist = Math.max(0f, 0.55f * sky.rain * 0.5f + 0.62f * sky.blizzard + 0.35f * hump(sky.night, 0.35f, 0.30f));
         Crowd.light(still.material(), time, tint, clouds, mist, wind, sky.snow, wet);
         Crowd.light(swaying.material(), time, tint, clouds, mist, wind, sky.snow * 0.74f, wet * 0.6f);
         Crowd.light(alive.material(), time, tint, clouds, mist, wind, 0f, wet * 0.4f);
@@ -419,6 +420,50 @@ public final class SolidWorld {
         littered.clear();
         this.sky = sky;
         this.screen = screen;
+        beams(cx, cz);
+        driven(cx, cz);
+    }
+
+    private static final float BEAMS = 9f;
+
+    /** In the first and the last hour of sun light falls in shafts between the clouds; most of all where there is mist. */
+    private void beams(float cx, float cz) {
+        float low = Math.abs(sky.day - 0.48f) / 0.52f, much = Ground.smooth(0.50f, 0.86f, low) * (1f - Ground.smooth(0.12f, 0.50f, sky.night)) * (1f - sky.rain) * (1f - sky.blizzard) * Math.min(1f, (46f - sky.view) / 14f);
+        if (much < 0.03f) {
+            return;
+        }
+        int reach = (int) Math.ceil(sky.view * 2.2f / BEAMS), ci = Math.round(cx / BEAMS), cj = Math.round(cz / BEAMS);
+        for (int i = ci - reach; i <= ci + reach; i++) {
+            for (int j = cj - reach; j <= cj + reach; j++) {
+                float h = Hash.of(i, j, 2301), g = Hash.of(j, i, 2302), x = (i + h) * BEAMS, z = (j + g) * BEAMS;
+                // Each comes and goes as the clouds let it.
+                float shows = Ground.smooth(-0.1f, 0.9f, (float) Math.sin(time * (0.10f + 0.08f * g) + h * 40f)) * much;
+                if (h > 0.42f && shows > 0.02f && land.seen(x, z, 9f)) {
+                    glow.beam(x, land.heightAt(x, z) + 2f, z, 2.6f + 3.6f * g, 11f + 7f * h, g, sunTone.x, sunTone.y * 0.86f, sunTone.z * 0.72f, 0.17f * shows);
+                }
+            }
+        }
+    }
+
+    /** In a blizzard snow is driven along over the ground in long white wisps. */
+    private void driven(float cx, float cz) {
+        if (sky.blizzard < 0.08f || sky.view > 60f) {
+            return;
+        }
+        float wide = sky.view * 4.2f, dx = wind.dirX(), dz = wind.dirZ();
+        for (int k = 0; k < 64; k++) {
+            float h = Hash.of(k, 1f, 2303), g = Hash.of(k, 2f, 2303), e = Hash.of(k, 3f, 2303), far = time * (5.5f + 5f * e);
+            float x = cx - wide / 2f + wrap(h * 997f + dx * far - cx, wide), z = cz - wide / 2f + wrap(g * 997f + dz * far - cz, wide);
+            if (!land.seen(x, z, 4f)) {
+                continue;
+            }
+            float size = (1.8f + 2.6f * e) * (0.6f + sky.view / 30f), light = 0.30f + 0.70f * sky.light.g;
+            glow.drift(x, land.heightAt(x, z) + 0.6f + 1.4f * g, z, size * 1.9f, size * 0.55f, e, 0.90f * light, 0.94f * light, light, 0.34f * sky.blizzard * (0.6f + 0.4f * (float) Math.sin(time * 1.3f + k)));
+        }
+    }
+
+    private static float wrap(float x, float round) {
+        return x - (float) Math.floor(x / round) * round;
     }
 
     private Sky sky;
@@ -1065,6 +1110,11 @@ public final class SolidWorld {
     public void bolt(float x, float z, float left) {
         wonders.bolt(x, land.heightAt(x, z), z, left, sky.view);
         ground.scorch(x, z, 1.3f, 0.9f);
+    }
+
+    /** Lightning of a storm somewhere off: seen, and nothing more. */
+    public void farBolt(float x, float z, float left) {
+        wonders.farBolt(x, land.heightAt(x, z), z, left, sky.view);
     }
 
     /** Fire over a round of ground. @param much how much of it still burns, 1 .. 0 */

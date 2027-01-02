@@ -7,7 +7,7 @@
 uniform float m_Time;
 
 varying vec2 corner;
-// Whole part: 0 a mote, 1 a star, 2 a shaft, 3 vapour, 4 a curtain of northern light, 5 a rainbow, 6 a ring, 7 light on the ground; the rest is its own number.
+// Whole part: 0 a mote, 1 a star, 2 a shaft, 3 vapour, 4 a curtain of northern light, 5 a rainbow, 6 a ring, 7 light on the ground, 8 a beam of the low sun; the rest is its own number.
 varying float seed;
 // How far it has got, 0..1, or whatever else the kind asks for.
 varying float age;
@@ -65,6 +65,10 @@ void main() {
         }
         a *= smoothstep(0.02, 0.35, corner.y) * (0.75 + 0.25 * cnoise(corner * 3.0));
         cover = 0.25;
+    } else if (kind > 7.5) {
+        // Slantwise through the air: soft at the sides and at both ends, finer threads in it.
+        float x = corner.x, thread = cnoise(vec2(x * 2.2 + own * 40.0, m_Time * 0.05)) * 0.75 + cnoise(vec2(x * 6.0 - m_Time * 0.03, own * 30.0)) * 0.25;
+        a = exp(-x * x * 4.5) * smoothstep(1.0, 0.55, abs(x)) * smoothstep(-1.0, -0.15, corner.y) * smoothstep(1.0, 0.35, corner.y) * (0.55 + 0.75 * smoothstep(0.15, 0.85, thread));
     } else if (kind > 6.5) {
         // Light from a window on the ground: bright by the wall, the bar of the frame across it, wavering a little with the fire.
         float out1 = corner.y * 0.5 + 0.5;

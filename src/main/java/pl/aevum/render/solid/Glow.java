@@ -18,7 +18,7 @@ import java.nio.FloatBuffer;
 public final class Glow {
 
     private static final int MOST = 3000;
-    private static final int MOTE = 0, STAR = 1, SHAFT = 2, VAPOUR = 3, CURTAIN = 4, BOW = 5, RING = 6, POOL = 7;
+    private static final int MOTE = 0, STAR = 1, SHAFT = 2, VAPOUR = 3, CURTAIN = 4, BOW = 5, RING = 6, POOL = 7, BEAM = 8;
     private static final float[] QX = {-1, 1, 1, -1, 1, -1}, QY = {-1, -1, 1, -1, 1, 1};
 
     private final Geometry geom;
@@ -107,6 +107,29 @@ public final class Glow {
     /** A piece of a curtain of northern light, from {@code from} to {@code to} of its length. */
     public void curtain(float x0, float y0, float z0, float x1, float y1, float z1, float high, float own, float from, float to, float r, float g, float b, float a) {
         standing(x0, y0, z0, x1, y1, z1, high, CURTAIN + part(own), from, to, r, g, b, a);
+    }
+
+    /** Light of a low sun slanting through the air, over all that stands there; from the upper left of the screen, where the sun is. */
+    void beam(float x, float y, float z, float halfWide, float halfLong, float own, float r, float g, float b, float a) {
+        if (count >= MOST || a <= 0.004f) {
+            return;
+        }
+        count++;
+        float px = x + Eye.TX * LIFT, py = y + Eye.TY * LIFT, pz = z + Eye.TZ * LIFT;
+        for (int c = 0; c < 6; c++) {
+            float w = QX[c] * halfWide, l = QY[c] * halfLong, across = w * 0.87f - l * 0.50f, up = w * 0.50f + l * 0.87f;
+            pos.put(px + Eye.RX * across + Eye.UX * up).put(py + Eye.UY * up).put(pz + Eye.RZ * across + Eye.UZ * up);
+            tex.put(QX[c]).put(QY[c]).put(BEAM + part(own)).put(0f);
+            col.put(r).put(g).put(b).put(a);
+        }
+    }
+
+    /** How far toward the eye a beam is drawn, for no roof to cut it. */
+    private static final float LIFT = 14f;
+
+    /** Snow driven along over the ground: a vapour drawn out sideways. */
+    void drift(float x, float y, float z, float halfWide, float halfHigh, float own, float r, float g, float b, float a) {
+        facing(x, y, z, halfWide, halfHigh, VAPOUR + part(own), 0f, r, g, b, a);
     }
 
     public void rainbow(float x, float y, float z, float half, float a) {

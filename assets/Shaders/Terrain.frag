@@ -708,6 +708,18 @@ void main() {
         }
     }
 #endif
+    float late = (1.0 - smoothstep(0.18, 0.55, m_Color.g)) * (1.0 - m_Rain) * (1.0 - min(1.0, m_Ice * 2.0));
+    if (water > 0.05 && late > 0.01) {
+        // On a clear night the stars lie in the water, and the moon glitters on the crests of its waves.
+        vec2 sway = vec2(sin(m_Time * 0.9 + standing.z * 1.7), cos(m_Time * 0.7 + standing.x * 1.5)) * 0.10;
+        vec2 sq = (standing.xz + sway) * 0.95, sc = floor(sq), sf = fract(sq) - 0.5;
+        float sh = chash(sc), sd = length(sf - 0.34 * vec2(chash(sc + 3.1) - 0.5, chash(sc + 7.7) - 0.5) * 2.0);
+        float dot1 = max(0.09, m_Zoom * 0.0030), star = step(0.72, sh) * smoothstep(dot1, dot1 * 0.15, sd) * (0.45 + 0.55 * sin(m_Time * (1.2 + 2.0 * sh) + sh * 90.0));
+        float crest = cnoise(standing.xz * vec2(3.1, 3.7) + vec2(m_Time * 0.55, -m_Time * 0.40)) * cnoise(standing.xz * 7.3 - m_Time * 0.6);
+        float path = smoothstep(0.48, 0.74, cnoise(standing.xz * 0.055 + 9.0) * 0.7 + cnoise(standing.xz * 0.17) * 0.3);
+        float glit = smoothstep(0.46, 0.84, crest) * path * (1.0 - smoothstep(60.0, 120.0, m_Zoom));
+        rgb += (vec3(0.50, 0.62, 0.85) * max(0.0, star) * 1.1 + vec3(0.34, 0.44, 0.58) * glit) * late * smoothstep(0.05, 0.4, water);
+    }
     rgb = mist(rgb, worldPos, m_Air, m_Mist);
     gl_FragColor = vec4(encode(grade(rgb)), 1.0);
 }

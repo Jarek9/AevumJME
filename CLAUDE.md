@@ -1,6 +1,6 @@
 # CLAUDE.md: kontekst dla kolejnych sesji
 
-Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 23**.
+Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 24**.
 
 ## Zasady współpracy
 
@@ -100,6 +100,11 @@ Klasy w `render/solid`: `Ground` (teren i mapa zużycia), `Crowd` (instancje sia
 - Barwa osady na ubraniu: `Mat.clan`, w bryle zużycie -0,3 (`Clay.mesh` obcina wartości do -1..1), w shaderze odcień z `glow` powyżej 2.
 - Materiał postaci to `Crowd.living` (define `ALIVE`): światło na krawędzi i ciemniejsze stopy.
 - Dorosły ma co najmniej 45-60 jednostek wieku, a życie trwa 6000-7200. Siwieje po 66% życia.
+- Smugi słońca: `SolidWorld.beams`, widoczne przy niskim słońcu, bez deszczu i do oddalenia 46. Siatka co 9 kafli, każda smuga pulsuje we własnym tempie.
+- `farBolt` to błyskawica w tle burzy, tylko obraz przy górnej krawędzi kadru. Niczego nie pali i nie osmala, w odróżnieniu od `bolt`.
+- Kręgi mocy na ziemi rysuje `RenderAppState.waves`; nowe moce mogą z tego korzystać.
+- `gloom` (ściemnienie przy tornadzie) i `auroraGlow` (zielony poblask śniegu) działają w `applyDaylight`.
+- Gwiazdy na wodzie znikają w deszczu i pod lodem, warunek `late` w `Terrain.frag`.
 
 ## Sprawdzanie
 
@@ -112,13 +117,13 @@ Przed oddaniem: kompilacja, zrzuty z pór roku, nocy i przybliżeń, krótka sym
 - Ocena nowej muzyki i efektów na słuch (od patcha 08). Nie wiadomo, jak gra chodzi na słabych i zintegrowanych kartach.
 - Tłumaczenia poprawione w patchu 15 bez udziału rodzimych użytkowników języka. Zrzuty ekranu na Steam do wymiany.
 
-## Plan następnej iteracji: patch 24, niebo, pogoda i efekty mocy
+## Plan następnej iteracji: patch 25, ruch i gesty ludzi
 
-1. Pogoda: gęstsze chmury i ich cienie, burza z ciemnym niebem, zawieja, kałuże i tęcza po deszczu.
-2. Poranna mgła w dolinach i smugi światła o świcie i zachodzie.
-3. Moce: błogosławieństwo, piorun, meteoryt, tornado i plaga z mocniejszym światłem i śladem na ziemi.
-4. Noc: gwiezdne odbicia w wodzie, zorza w zimie.
+1. Praca: rąbanie, kopanie i koszenie z wyraźnym zamachem, wiórami i kurzem.
+2. Życie osady: rozmowy z gestami, śmiech, powitania, zabawy dzieci, taniec przy ognisku.
+3. Chód: różne tempo i postawa według wieku, ładunku i pogody.
+4. Zwierzęta: otrząsanie się, ucieczka stadem, jagnięta przy matkach.
 
-Do zrobienia później: nowe animacje i gesty ludzi (w patchu 23 zmieniono tylko wygląd).
+Potem: przegląd całości, nowe zrzuty na Steam i tekst aktualizacji (obejmuje patche 01-17, trzeba dopisać 18-25).
 
 Uwagi Jarka do dźwięku i błędów mają pierwszeństwo.

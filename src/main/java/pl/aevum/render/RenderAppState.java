@@ -297,6 +297,9 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
     private float plagueLeft, plagueX, plagueZ, plagueR; // plaga: toksyczne opary
     private float highlightLeft, highlightX, highlightZ; // podswietlenie budynku z Lupy
     private float fortifyLeft, fortifyX, fortifyZ;         // efekt fortyfikacji (wal + iskry)
+    /** Blyskawica w tle burzy (tylko obraz), jasnosc zorzy i to, jak bardzo tornado zaciemnia niebo. */
+    private float farX, farZ, auroraGlow, gloom;
+    private boolean farBolt;
     private float stormIn = 9f, flashLeft, flashHard;      // burza: kiedy nastepna blyskawica, ile zostalo blysku i jak silny
     private float boltLeft, boltX, boltZ;              // piorun: slup + rozblysk sceny
 
@@ -2067,6 +2070,14 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         }
     }
 
+    /** Kregi swiatla rozchodzace sie po ziemi od miejsca, w ktore siegnela moc. */
+    private void waves(float x, float y, float z, float r, float t, float red, float green, float blue, float much) {
+        for (int k = 0; k < 3; k++) {
+            float out = (t * 0.38f + k / 3f) % 1f;
+            solid.glow().ring(x, y + 0.10f, z, r * (0.15f + 1.05f * out), red, green, blue, much * (1f - out) * Math.min(1f, out * 6f));
+        }
+    }
+
     /**
      * Burza w cieplej polowie roku: co kilkanascie-kilkadziesiat sekund ulewy
      * blysk, a po nim grzmot, tym pozniejszy, im dalej uderzylo. Tylko obraz i
@@ -2086,6 +2097,10 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         float far = (float) Math.sqrt(fxRng.nextFloat());
         flashLeft = 0.45f;
         flashHard = 0.62f - 0.40f * far;
+        farBolt = far < 0.75f;
+        float off = viewSize * (0.62f + 0.35f * far), aside = (fxRng.nextFloat() - 0.5f) * viewSize * 1.8f;
+        farX = focus.x + 0.7071f * (off - aside);
+        farZ = focus.z + 0.7071f * (off + aside);
         Soundscape ss = app.getStateManager().getState(SimulationAppState.class).getSoundscape();
         if (ss != null) {
             ss.thunder(far, fxRng.nextFloat() * 1.6f - 0.8f);
@@ -2128,7 +2143,12 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         }
         // pogoda barwi scene: deszcz gasi i chlodzi, susza zloci, zamiec wybiela
         ColorRGBA wMul = new ColorRGBA(1f, 1f, 1f, 1f);
-        wMul = lerpColor(wMul, new ColorRGBA(0.62f, 0.66f, 0.74f, 1f), rainAmt);
+        // burza w cieplej polowie roku jest ciemna i sina, zimny deszcz tylko szary
+        float thunder = Math.max(0f, Math.min(1f, ((float) sim.seasonalWarmth() - 0.35f) / 0.2f));
+        wMul = lerpColor(wMul, lerpColor(new ColorRGBA(0.62f, 0.66f, 0.74f, 1f), new ColorRGBA(0.53f, 0.60f, 0.72f, 1f), thunder), rainAmt);
+        gloom += ((sim.tornadoActive ? 1f : 0f) - gloom) * 0.03f;
+        wMul = lerpColor(wMul, new ColorRGBA(0.70f, 0.72f, 0.70f, 1f), gloom * (1f - rainAmt) * (1f - nightAmt));
+        wMul = lerpColor(wMul, new ColorRGBA(wMul.r * 0.94f, wMul.g * 1.14f, wMul.b * 1.02f, 1f), auroraGlow);
         wMul = lerpColor(wMul, new ColorRGBA(1.10f, 1.00f, 0.82f, 1f), droughtAmt);
         wMul = lerpColor(wMul, new ColorRGBA(0.86f, 0.88f, 0.97f, 1f), blizAmt);
         tint = new ColorRGBA(tint.r * wMul.r, tint.g * wMul.g, tint.b * wMul.b, 1f);
@@ -2420,21 +2440,23 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         float auroraDim = nightAmt * (1f - rainAmt) * (1f - blizAmt) * (auroraSeason == 3 ? 1f : 0f);
         // zorza tylko w polowie zimowych nocy (deterministyczne "okno" wg fazy sezonu)
         float winterPhase = (float) ((sim.seasonPhase() * 4.0) % 1.0);   // 0..1 w obrebie zimy
+        auroraGlow = 0f;
         if (auroraDim > 0.2f && winterPhase > 0.3f && winterPhase < 0.75f) {
             float window = (float) Math.sin(Math.PI * (winterPhase - 0.3f) / 0.45f);   // narasta i gasnie
             float at = (System.currentTimeMillis() % 10000000L) / 1000f;
+            auroraGlow = window * auroraDim;   // zielony poblask na sniegu
             // kurtyny swiatla w glebi kadru: w osiach ekranu, wysoko nad ziemia
             for (int rb = 0; rb < 3; rb++) {
                 float deep = viewSize * (0.35f + 0.42f * rb), drift = (float) Math.sin(at * 0.05 + rb) * viewSize * 0.2f;
                 int n = 26;
                 float[] prev = null;
                 for (int i = 0; i <= n; i++) {
-                    float s = (i / (float) n * 2f - 1f) * viewSize * 1.9f + drift;
+                    float s = (i / (float) n * 2f - 1f) * viewSize * 2.5f + drift;
                     float d = deep + (float) (Math.sin(at * 0.11 + i * 0.33 + rb * 2.0) * 0.10 + Math.sin(at * 0.07 + i * 0.13) * 0.14) * viewSize;
                     float[] p = {focus.x + (d - s) * 0.7071f, 9f + viewSize * 0.10f, focus.z + (d + s) * 0.7071f};
                     if (prev != null) {
                         solid.glow().curtain(prev[0], prev[1], prev[2], p[0], p[1], p[2], viewSize * 0.75f, 0.2f + rb * 0.31f,
-                                (i - 1) / (float) n, i / (float) n, 0.22f, 0.95f, 0.52f, 0.62f * window * auroraDim);
+                                (i - 1) / (float) n, i / (float) n, 0.22f, 0.95f, 0.52f, 0.66f * window * auroraDim);
                     }
                     prev = p;
                 }
@@ -2444,7 +2466,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         // TECZA: kolorowy luk po ulewie, gasnacy z czasem; wysoko nad krajobrazem przed kamera
         if (rainbowLeft > 0f) {
             float fade = Math.min(1f, rainbowLeft / 9f) * (1f - nightAmt);
-            solid.glow().rainbow(focus.x, heightAt(focus.x, focus.z) + 6f, focus.z, viewSize * 1.45f, 0.42f * fade);
+            solid.glow().rainbow(focus.x - viewSize * 0.22f, heightAt(focus.x, focus.z) + 6f, focus.z - viewSize * 0.22f, viewSize * 1.22f, 0.58f * fade);
         }
 
         // SPADAJACE GWIAZDY: rzadkie meteory przecinaja czyste nocne niebo swietlista smuga.
@@ -2755,6 +2777,9 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         if (boltLeft > 0f) {
             solid.bolt(boltX, boltZ, Math.min(1f, boltLeft / 0.6f));
         }
+        if (flashLeft > 0f && farBolt) {
+            solid.farBolt(farX, farZ, flashLeft / 0.45f);
+        }
 
         // ROK OBFITOSCI: cieply zloty deszcz iskier-klosow nad kazda osada (swiatowe swieto)
         if (plentyGlowLeft > 0f) {
@@ -2821,7 +2846,10 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         if (bloomLeft > 0f) {
             float lt = (System.currentTimeMillis() % 1000000L) / 1000f;
             float intensity = Math.min(1f, bloomLeft / 3f);
-            int motes = Math.min(300, (int) (bloomR * bloomR * 1.5f));   // sufit: duzy pedzel nie topi FPS
+            float bloomY = heightAt(bloomX, bloomZ);
+            waves(bloomX, bloomY, bloomZ, bloomR, lt, 0.45f, 1f, 0.40f, 0.60f * intensity);
+            solid.glow().shaft(bloomX, bloomY, bloomZ, bloomR * 1.1f, 9f, 0.8f, 0.55f, 1f, 0.42f, 0.45f * intensity);
+            int motes = Math.min(300, (int) (bloomR * bloomR * 2.5f));   // sufit: duzy pedzel nie topi FPS
             for (int i = 0; i < motes; i++) {
                 float ang = hash01(i, 3.1f) * 6.283f;
                 float rr = hash01(i, 6.4f) * bloomR;
@@ -2833,7 +2861,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 if (i % 3 != 0) {
                     solid.leaf(mx + sway, my, mz, lt * (1.5f + hash01(i, 3.3f)) + i, 4 + i % 4);   // mlode liscie i platki
                 } else {
-                    solid.glow().star(mx + sway, my, mz, 0.50f, hash01(i, 4.9f), 0.62f, 1f, 0.42f, intensity * (float) Math.sin(Math.PI * fall));
+                    solid.glow().star(mx + sway, my, mz, 0.66f, hash01(i, 4.9f), 0.62f, 1f, 0.42f, intensity * (float) Math.sin(Math.PI * fall));
                 }
             }
         }
@@ -2842,7 +2870,8 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         if (plagueLeft > 0f) {
             float pt = (System.currentTimeMillis() % 1000000L) / 1000f;
             float intensity = Math.min(1f, plagueLeft / 4.5f);
-            int clouds = Math.min(160, (int) (plagueR * plagueR * 1.6f));
+            waves(plagueX, heightAt(plagueX, plagueZ), plagueZ, plagueR, pt, 0.42f, 0.72f, 0.10f, 0.40f * intensity);
+            int clouds = Math.min(190, (int) (plagueR * plagueR * 2.4f));
             for (int i = 0; i < clouds; i++) {
                 float ang = hash01(i, 2.7f) * 6.283f;
                 float rr = hash01(i, 5.4f) * plagueR;
@@ -2851,8 +2880,8 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 float rise = ((pt * 0.35f + hash01(i, 8.1f)) % 1f);
                 float py = heightAt(px, pz) + 0.1f + rise * 3.0f;
                 float sway = (float) Math.sin(pt * 1.5f + i) * 0.6f;
-                solid.glow().vapour(px + sway, py + 0.3f, pz, 1.3f + rise * 0.9f, hash01(i, 3.8f),
-                        0.36f, 0.52f, 0.14f, 0.50f * (float) Math.sin(Math.PI * Math.min(1f, rise + 0.12f)) * intensity);
+                solid.glow().vapour(px + sway, py + 0.3f, pz, 1.5f + rise * 1.1f, hash01(i, 3.8f),
+                        0.27f, 0.42f, 0.09f, 0.66f * (float) Math.sin(Math.PI * Math.min(1f, rise + 0.12f)) * intensity);
             }
         }
 
@@ -2861,9 +2890,15 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             float bt = (System.currentTimeMillis() % 1000000L) / 1000f;
             float intensity = Math.min(1f, blessLeft / 4f);
             float bgy = heightAt(blessX, blessZ);
-            solid.glow().shaft(blessX, bgy, blessZ, blessR * 0.95f, 13f, 0.4f, 1f, 0.88f, 0.52f, 0.85f * intensity);
-            solid.glow().ring(blessX, bgy + 0.08f, blessZ, blessR, 1f, 0.88f, 0.52f, 0.45f * intensity);
-            solid.lamp(blessX, bgy + 2f, blessZ, Math.min(15f, blessR + 4f), 0.55f * intensity);
+            solid.glow().shaft(blessX, bgy, blessZ, blessR * 0.95f, 15f, 0.4f, 1f, 0.88f, 0.52f, 1f * intensity);
+            for (int i = 0; i < 5; i++) {   // wiazka promieni, ktore powoli wedruja po osadzie
+                double ang = i * 1.2566 + bt * 0.22;
+                float bx = blessX + (float) Math.cos(ang) * blessR * 0.55f, bz = blessZ + (float) Math.sin(ang) * blessR * 0.55f;
+                solid.glow().shaft(bx, heightAt(bx, bz), bz, blessR * 0.30f, 13f, 0.13f + 0.17f * i, 1f, 0.90f, 0.60f,
+                        (0.62f + 0.30f * (float) Math.sin(bt * 1.7 + i * 2.1)) * intensity);
+            }
+            waves(blessX, bgy, blessZ, blessR, bt, 1f, 0.84f, 0.44f, 0.75f * intensity);
+            solid.lamp(blessX, bgy + 2.5f, blessZ, Math.min(15f, blessR + 5f), 0.90f * intensity);
             int sparks = Math.min(200, (int) (blessR * blessR));
             for (int i = 0; i < sparks; i++) {   // iskry laski wznosza sie i migocza
                 float ang = hash01(i, 3.7f) * 6.283f;
@@ -2872,7 +2907,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 float sz = blessZ + (float) Math.sin(ang) * rr;
                 float rise = ((bt * 0.6f + hash01(i, 8.3f)) % 1f);
                 float sy = heightAt(sx, sz) + 0.3f + rise * 5.5f;
-                solid.glow().star(sx, sy, sz, 0.36f, hash01(i, 2.9f), 1f, 0.92f, 0.60f, intensity * (float) Math.sin(Math.PI * rise));
+                solid.glow().star(sx, sy, sz, 0.48f, hash01(i, 2.9f), 1f, 0.92f, 0.60f, intensity * (float) Math.sin(Math.PI * rise));
             }
         }
 

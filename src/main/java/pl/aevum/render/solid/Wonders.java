@@ -49,11 +49,20 @@ final class Wonders {
         float in = beat - stroke, bright = (1f - in * in) * (stroke == 0 ? 1f : stroke == 1 ? 0.75f : 0.45f);
         Random r = new Random(Float.floatToIntBits(x * 31f + z) * 31L + stroke / 2);
         float high = view * 2.6f, lean = (r.nextFloat() - 0.5f) * high * 0.45f;
-        thread(r, x, y, z, 0f, 0f, lean, high, view * 0.011f, bright, 6, 0);
-        flames.flash(x, y + view * 0.01f, z, view * 0.12f, 0.45f * bright);
-        lamp.light(x, y + 2f, z, 14f, 0.95f * bright);
-        flames.embers(x, y + 0.2f, z, 18, 0.5f, 2.2f, 0.3f, 1f - left + 3f);
+        thread(r, x, y, z, 0f, 0f, lean, high, view * 0.014f, bright, 6, 0);
+        flames.flash(x, y + view * 0.01f, z, view * 0.34f, 0.30f * bright);
+        flames.flash(x, y + view * 0.01f, z, view * 0.14f, 0.60f * bright);
+        lamp.light(x, y + 2f, z, 15.5f, 0.95f * bright);
+        flames.embers(x, y + 0.2f, z, 44, 0.9f, 3.4f, 0.3f, 1f - left + 3f);
         smoke.column(x, y + 0.2f, z, 0.9f, 0.3f, 6, 0.55f, 0.5f * (1f - left), 0.25f, 0.5f);
+    }
+
+    void farBolt(float x, float y, float z, float left, float view) {
+        float beat = (1f - left) * 2f, in = beat - (int) beat, bright = (1f - in * in) * (beat < 1f ? 0.75f : 0.45f);
+        Random r = new Random(Float.floatToIntBits(x * 31f + z) * 31L);
+        float high = view * 2.2f;
+        thread(r, x, y, z, 0f, 0f, (r.nextFloat() - 0.5f) * high * 0.5f, high, view * 0.007f, bright, 6, 0);
+        flames.flash(x, y, z, view * 0.22f, 0.22f * bright);
     }
 
     /** A crooked thread between two points of the screen's plane, halved and thrown aside again and again. */
@@ -187,17 +196,17 @@ final class Wonders {
 
     void whirl(float x, float y, float z, float time, Aloft aloft) {
         float high = 15f;
-        for (int k = 0; k < 150; k++) {
+        for (int k = 0; k < 210; k++) {
             // Each climbs in its own time, round and round, wider as it goes.
             float h = hash(k, 9), up = (time * (0.16f + 0.08f * h) + hash(k, 10)) % 1f, wide = 0.5f + 3.4f * up * up + 0.5f * up;
             float a = time * (7.5f - 4.0f * up) + k * 2.39996f, bend = (float) Math.sin(time * 0.9f + up * 2.6f) * 1.5f * up;
             float thick = Math.min(1f, up * 7f) * Math.min(1f, (1f - up) * 3.5f);
-            smoke.wisp(x + bend + (float) Math.cos(a) * wide, y + up * high, z - bend * 0.5f + (float) Math.sin(a) * wide, 0.65f + 1.35f * up, h, up, 0.24f + 0.16f * h, 0.75f * thick);
+            smoke.wisp(x + bend + (float) Math.cos(a) * wide, y + up * high, z - bend * 0.5f + (float) Math.sin(a) * wide, 0.70f + 1.45f * up, h, up, 0.40f + 0.10f * h + 0.17f * (float) Math.sin(a + 2.2f), 0.86f * thick);
         }
-        for (int k = 0; k < 12; k++) {
+        for (int k = 0; k < 34; k++) {
             // Dust driven round its foot.
-            float a = -time * 5f - k * 0.5236f, d = 1.6f + 1.1f * hash(k, 11);
-            smoke.wisp(x + (float) Math.cos(a) * d, y + 0.35f, z + (float) Math.sin(a) * d, 0.95f, hash(k, 12), 0.3f, 0.60f, 0.42f);
+            float a = -time * (5f - 1.4f * hash(k, 11)) - k * 2.4f, d = 1.3f + 2.9f * hash(k, 11);
+            smoke.wisp(x + (float) Math.cos(a) * d, y + 0.35f, z + (float) Math.sin(a) * d, 0.95f + 0.5f * hash(k, 12), hash(k, 12), 0.3f, 0.66f, 0.40f);
         }
         if (plank == null) {
             Carpentry c = new Carpentry();
