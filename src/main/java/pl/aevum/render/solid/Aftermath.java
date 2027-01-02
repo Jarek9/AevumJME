@@ -42,7 +42,6 @@ final class Aftermath {
     private final List<float[]> craters = new ArrayList<>();
     private final Mesh[] things = new Mesh[6];
     private final Quaternion way = new Quaternion(), tip = new Quaternion();
-    private boolean falling;
 
     Aftermath(SolidWorld.Land land, Ground ground, Crowd crowd, Flames flames, Smoke smoke) {
         this.land = land;
@@ -58,7 +57,6 @@ final class Aftermath {
         dropped.clear();
         arrows.clear();
         craters.clear();
-        falling = false;
     }
 
     /** What has just been struck, as {@link Folk#heard} has it: {cue, x, z, loud, way}. */
@@ -93,18 +91,13 @@ final class Aftermath {
         }
     }
 
-    /** A falling star is seen, as {@link Wonders#star} is told of it. */
-    void star(float x, float z, float reach, float t) {
-        if (t < 0.25f) {
-            falling = true;
-        } else if (falling) {
-            falling = false;
-            float r = Math.max(1.3f, Math.min(3.2f, reach * 0.36f));
-            ground.scorch(x, z, reach * 0.95f, 1f);
-            if (land.heightAt(x, z) > 0.12f) {
-                craters.removeIf(c -> Math.hypot(c[0] - x, c[1] - z) < c[2] + r);
-                craters.add(new float[]{x, z, r, 0f, rng.nextFloat() * 6.28f});
-            }
+    /** A falling star has struck the ground. */
+    void star(float x, float z, float reach) {
+        float r = Math.max(1.3f, Math.min(3.2f, reach * 0.36f));
+        ground.scorch(x, z, reach * 0.95f, 1f);
+        if (land.heightAt(x, z) > 0.12f) {
+            craters.removeIf(c -> Math.hypot(c[0] - x, c[1] - z) < c[2] + r);
+            craters.add(new float[]{x, z, r, 0f, rng.nextFloat() * 6.28f});
         }
     }
 

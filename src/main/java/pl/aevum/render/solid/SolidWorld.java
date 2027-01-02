@@ -1018,7 +1018,11 @@ public final class SolidWorld {
     /** A falling star. @param t 0 first seen .. 0.25 down .. 1 over */
     public void star(float x, float z, float reach, float t) {
         wonders.star(x, land.heightAt(x, z), z, reach, t, time, land);
-        aftermath.star(x, z, reach, t);
+    }
+
+    /** It has come down: the burn and the hole it leaves. */
+    public void struck(float x, float z, float reach) {
+        aftermath.star(x, z, reach);
     }
 
     public void whirlwind(float x, float z) {

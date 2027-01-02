@@ -166,7 +166,9 @@ public final class Sfx {
         /** A child laughing; and two or three who hum a tune by the fire. */
         LAUGH, SONG,
         /** One beat of a heart, for an enemy who draws near. */
-        HEART
+        HEART,
+        /** A star coming down out of the sky, up to where it strikes. */
+        METEOR
     }
 
     /** So many and so soft that an echo or a tail of each would only crowd out the rest. */
@@ -266,7 +268,8 @@ public final class Sfx {
     /** Least milliseconds between two of a kind: what has many voices in it, or is long, is never laid over itself. */
     private static long apart(Cue cue) {
         return switch (cue) {
-            case CHEER, FANFARE, DIRGE, GRACE, GROWTH, CAPTURE, THUNDER, QUAKE, PLAGUE, TALK, LAUGH -> 1800;
+            case CHEER, FANFARE, DIRGE, GRACE, GROWTH, CAPTURE, THUNDER, PLAGUE, TALK, LAUGH -> 1800;
+            case QUAKE, METEOR -> 600;
             case SONG -> 12000;
             case BLEAT, LAMB, HOWL, STAG, NEIGH, COCK, OWL, CUCKOO, COO, PIPE, HORN, TREE_FALL, WOODPECKER, DUCK, HONK -> 900;
             case BARK, CLUCK, CAW, RAVEN, CHIRP, BELL, DEATH, TRADE -> 350;
@@ -1267,6 +1270,22 @@ public final class Sfx {
                 Synth.mix(s, sparks, 0, 1.0);
                 Synth.reverb(s, 0.80, 0.45, 0.28, false);
                 Synth.fadeEnds(s, 0.02);
+                return s;
+            }
+            case METEOR: {
+                // It tears the air: thin and high at first, then lower and nearer till it is all there is.
+                s = Synth.buffer(1.6);
+                float[] high = Synth.buffer(1.6), low = Synth.buffer(1.6);
+                Synth.tone(high, 0.0, 1.25, 1, 0.8, Synth.Wave.NOISE, 0.85, 0.16);
+                Synth.bandPass(high, 1500, 0.8);
+                Synth.normalize(high, 0.34f);
+                Synth.tone(low, 0.15, 1.15, 1, 1.0, Synth.Wave.NOISE, 1.05, 0.10);
+                Synth.lowPass(low, 340);
+                Synth.normalize(low, 0.80f);
+                Synth.mix(s, high, 0, 1.0);
+                Synth.mix(s, low, 0, 1.0);
+                Synth.sweep(s, 0.05, 1.15, 1150, 210, 0.05, Synth.Wave.SINE);
+                Synth.fadeEnds(s, 0.03);
                 return s;
             }
             case HEART: {

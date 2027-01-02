@@ -132,7 +132,7 @@ final class Wonders {
             star = c.mesh();
         }
         if (t < 0.25f) {
-            float up = 1f - t / 0.25f, far = 24f * up;
+            float up = 1f - t / 0.25f, far = 18f * up;
             float sx = x + far * 0.55f, sz = z - far * 0.15f, sy = y + far * 1.15f;
             crowd.add(star, sx, sy, sz, 0.9f, (float) Math.sin(time * 5f) * 0.7f, 0.5f, 0f, 0.5f, 1f, 1f, 1f, 0f, 1f, 0f, 1f, 1f);
             for (int k = 0; k < 26; k++) {

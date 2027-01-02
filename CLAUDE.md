@@ -1,6 +1,6 @@
 # CLAUDE.md: kontekst dla kolejnych sesji
 
-Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 15**.
+Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 16**.
 
 ## Zasady współpracy
 
@@ -65,6 +65,13 @@ Klasy w `render/solid`: `Ground` (teren i mapa zużycia), `Crowd` (instancje sia
 - `insp.struct` dzieli się po spacjach na 14 nazw; spację w nazwie zapisać jako `_`.
 - Numery `{n}` w tłumaczeniu muszą być te same co w `messages.properties`. W pięciu językach były przesunięte.
 - Panel osady i pomoc stoją przy lewej krawędzi, więc jedno zamyka drugie. Sekcja trybu Boga odsuwa się w prawo od panelu osady.
+- Meteoryt: `RenderAppState.meteorAt(x, z, r, skutek)` leci 1,25 s i dopiero przy uderzeniu wykonuje skutek w symulacji. Moc, której obraz trwa przed skutkiem, robić tak samo.
+- `Simulation.terrainDirty` nikt nie czyta: po zmianie biomów spoza pędzla ustawić `terrainDirty` w `AevumApp`.
+- `setBiome` ustawia też wysokość, więc krater i pędzle dawały pionowe ściany. `computeHeights` osuwa zbocza do 0,95 na kafel. Przyroda ma najwyżej 0,85.
+- `pollEventsForToasts` musi być przed `pollEventsForSound`, które odhacza zdarzenia. Odwrotna kolejność sprawiała, że komunikaty o osiągnięciach i badaniach nigdy się nie pokazały.
+- Symulacja pamięta 30 zdarzeń. Dłuższa kronika (400) to `AevumApp.annals`, tylko w sesji, poza zapisem. Zdarzenia częste i drobne są w `minor` i nie wchodzą do HUD.
+- Po "Graj dalej" `playOn` wyłącza sprawdzanie zwycięstwa. `bannerShown` zatrzymuje też autozapis, więc nie nadaje się do tego.
+- Próba 330 lat gry bez obrazu: krok symulacji 0,2-0,4 ms, najgorszy 6 ms, pamięć stała, 160-400 ludzi.
 
 ## Sprawdzanie
 
@@ -76,11 +83,11 @@ Przed oddaniem: kompilacja, zrzuty z pór roku, nocy i przybliżeń, krótka sym
 - Ocena nowej muzyki i efektów na słuch (od patcha 08). Nie wiadomo, jak gra chodzi na słabych i zintegrowanych kartach.
 - Tłumaczenia poprawione w patchu 15 bez udziału rodzimych użytkowników języka. Zrzuty ekranu na Steam do wymiany.
 
-## Plan następnej iteracji: patch 16, koniec gry i kronika
+## Plan następnej iteracji: patch 17, nowa gra, wczytywanie i wojna
 
-1. Ekrany zwycięstwa i porażki, podsumowanie, przegląd osad, menu wyjścia: wygląd, skala, wszystkie języki.
-2. Kronika i osiągnięcia: czytelność, czy gracz zauważa ważne zdarzenia.
-3. Skutek mocy w obrazie: czy widać, kogo objęło błogosławieństwo, plaga i fortyfikacja.
-4. Długa symulacja na żywo: pamięć i płynność po kilkudziesięciu latach gry.
+1. Nowa gra: opis i cel każdego scenariusza przed wyborem, a przy zablokowanych warunek odblokowania.
+2. Wczytywanie: data, dzień, liczba ludzi i osad przy każdym zapisie.
+3. Wojna i dyplomacja: czy widać, kto z kim walczy, dokąd idzie oddział i kto wygrał.
+4. Pozostałe moce: kolejność obrazu, dźwięku i skutku, jak przy meteorycie.
 
 Uwagi Jarka do dźwięku i błędów mają pierwszeństwo.

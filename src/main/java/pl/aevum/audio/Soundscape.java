@@ -179,7 +179,8 @@ public final class Soundscape {
         // Five villages that come of age in the same moment are one piece of news, not five choirs.
         long now = System.nanoTime() / 1_000_000L;
         Long was = said.get(type);
-        if (was != null && now - was < ("clash".equals(type) || "death".equals(type) || "banditpulse".equals(type) ? 120 : 2500)) {
+        if (was != null && now - was < ("clash".equals(type) || "death".equals(type) || "banditpulse".equals(type) ? 120
+                : "meteor".equals(type) || "impact".equals(type) ? 600 : 2500)) {
             return;
         }
         said.put(type, now);
@@ -293,6 +294,12 @@ public final class Soundscape {
                 play(Sfx.Cue.GROWTH, 1f);
             case "quake" ->
                 play(Sfx.Cue.QUAKE, 1f);
+            case "meteor" ->
+                play(Sfx.Cue.METEOR, 1f);
+            case "impact" -> {
+                play(Sfx.Cue.THUNDER, 0.8f);
+                play(Sfx.Cue.QUAKE, 1f);
+            }
             case "bolt" ->
                 play(Sfx.Cue.THUNDER, 1f);
             case "fire" -> {

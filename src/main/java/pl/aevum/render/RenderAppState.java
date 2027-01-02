@@ -147,7 +147,23 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
     private FogFilter fog;
     private boolean fxEnabled = false;   // przelacznik oprawy (klawisz w AevumApp)
     private boolean fppAttached;        // czy procesor jest podlaczony do viewportu
-    private float meteorLeft, meteorX, meteorZ, meteorR;
+    /** Meteory w locie i zaraz po uderzeniu. */
+    private final List<Meteor> meteors = new ArrayList<>();
+    /** Sekundy lotu i wybuchu. */
+    private static final float METEOR_FALL = 1.25f, METEOR_BLAST = 1.9f;
+
+    private static final class Meteor {
+        final float x, z, r;
+        float age;
+        Runnable strike;     // skutek: dopiero gdy spadnie
+
+        Meteor(float x, float z, float r, Runnable strike) {
+            this.x = x;
+            this.z = z;
+            this.r = r;
+            this.strike = strike;
+        }
+    }
     private boolean banditFacingLeft;
     private final ColorRGBA tintBuf = new ColorRGBA(1f, 1f, 1f, 1f);   // bufor: zero alokacji na klatke
     private final List<float[]> souls = new ArrayList<>();   // {x, y, wiek}
@@ -953,10 +969,24 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
      * Efekt mocy Fortyfikacja: kamienny pierscien walu + iskry wznoszace sie
      * wokol osady.
      */
-    public void fortifyAt(float x, float z) {
-        fortifyX = x;
-        fortifyZ = z;
+    public void fortify(Tribe t) {
+        fortifyX = t.granary.x + 0.5f;
+        fortifyZ = t.granary.y + 0.5f;
+        fortifyR = wallRadius(t);       // tam, gdzie naprawde staje mur
         fortifyLeft = 3f;
+    }
+
+    private float fortifyR = 7.5f;
+
+    /** Mur obejmuje cala zabudowe osady, nie tylko srodek. */
+    private float wallRadius(Tribe t) {
+        float cx = t.granary.x + 0.5f, cz = t.granary.y + 0.5f, ring = 7.5f;
+        for (Building b : sim.getBuildings()) {
+            if (ownerOf(b) == t) {
+                ring = Math.max(ring, Math.min(17f, (float) Math.hypot(b.x + 0.5f - cx, b.y + 0.5f - cz) + 3.4f));
+            }
+        }
+        return ring;
     }
 
     /**
@@ -1058,6 +1088,9 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         SimulationAppState s = app.getStateManager().getState(SimulationAppState.class);
         if (s == null) {
             return;
+        }
+        if (world != s.getWorld()) {
+            meteors.clear();     // lecial w tamten swiat
         }
         this.world = s.getWorld();
         this.sim = s.getSimulation();
@@ -1486,6 +1519,32 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 height[i][j] = relief(world.elevationAt(sx, Math.min(j, gh - 1)));
             }
         }
+        // Zbocza osuwaja sie do tego nachylenia. Przyroda ma najwyzej 0.85 na kafel, wiec
+        // dotyczy to tylko miejsc zmienionych przez gracza: krater i pedzle robily pionowe sciany.
+        for (int i = 0; i <= gw; i++) {
+            for (int j = 0; j <= gh; j++) {
+                slump(i, j, i - 1, j, STEEP);
+                slump(i, j, i, j - 1, STEEP);
+                slump(i, j, i - 1, j - 1, STEEP * 1.414f);
+                slump(i, j, i - 1, j + 1, STEEP * 1.414f);
+            }
+        }
+        for (int i = gw; i >= 0; i--) {
+            for (int j = gh; j >= 0; j--) {
+                slump(i, j, i + 1, j, STEEP);
+                slump(i, j, i, j + 1, STEEP);
+                slump(i, j, i + 1, j + 1, STEEP * 1.414f);
+                slump(i, j, i + 1, j - 1, STEEP * 1.414f);
+            }
+        }
+    }
+
+    private static final float STEEP = 0.95f;
+
+    private void slump(int i, int j, int ni, int nj, float most) {
+        if (ni >= 0 && nj >= 0 && ni <= gw && nj <= gh) {
+            height[i][j] = Math.min(height[i][j], height[ni][nj] + most);
+        }
     }
 
     private static float relief(double e) {
@@ -1683,8 +1742,19 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             focus.x -= sp;
             focus.z += sp;
         }
-        if (meteorLeft > 0f) {
-            meteorLeft -= tpf;
+        for (int i = meteors.size() - 1; i >= 0; i--) {
+            Meteor m = meteors.get(i);
+            m.age += tpf;
+            if (m.age >= METEOR_FALL && m.strike != null) {
+                Runnable strike = m.strike;
+                m.strike = null;
+                solid.struck(m.x, m.z, m.r);
+                shake();
+                strike.run();
+            }
+            if (m.age >= METEOR_FALL + METEOR_BLAST) {
+                meteors.remove(i);
+            }
         }
         focus.x = Math.max(0, Math.min(gw, focus.x));
         focus.z = Math.max(0, Math.min(gh, focus.z));
@@ -2523,8 +2593,9 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         }   // <- KONIEC bloku "if (nightAmt > 0.15f)"
 
         // METEOR: spadajaca kula ognista i eksplozja - widoczny O KAZDEJ PORZE DOBY
-        if (meteorLeft > 0f) {
-            solid.star(meteorX, meteorZ, meteorR, 1f - meteorLeft / 2.5f);   // do 0.25 spada, potem wybuch
+        for (Meteor m : meteors) {
+            solid.star(m.x, m.z, m.r, m.age < METEOR_FALL ? 0.25f * m.age / METEOR_FALL
+                    : 0.25f + 0.75f * (m.age - METEOR_FALL) / METEOR_BLAST);   // do 0.25 spada, potem wybuch
         }
         for (Npc n : sim.getNpcs()) {
             if (n.dead || !inView((float) n.x, (float) n.y, 2f)) {
@@ -2634,15 +2705,15 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             float ft = (System.currentTimeMillis() % 1000000L) / 1000f;
             float intensity = Math.min(1f, fortifyLeft / 3f);
             float cx = fortifyX, cz = fortifyZ;
-            int seg = 36;
-            float rad = 3.6f;
+            float rad = fortifyR;
+            int seg = Math.round(rad * 10f);
             for (int i = 0; i < seg; i++) {
                 double a0 = i / (double) seg * Math.PI * 2, a1 = (i + 1) / (double) seg * Math.PI * 2;
                 groundLine(cx + (float) Math.cos(a0) * rad, cz + (float) Math.sin(a0) * rad,
                         cx + (float) Math.cos(a1) * rad, cz + (float) Math.sin(a1) * rad,
                         0.30f, 0.62f, 0.60f, 0.55f, false, 0.16f);
             }
-            int sparks = 26;
+            int sparks = Math.round(rad * 7f);
             for (int i = 0; i < sparks; i++) {
                 double ang = i / (double) sparks * Math.PI * 2;
                 float rise = ((ft * 0.8f + hash01(i, 4.6f)) % 1f);
@@ -2790,12 +2861,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             // PALISADA: pierscien fortyfikacji ZA ogniskami wartowniczymi (mury osadzone w progresji 1-5)
             if (t.fortLevel > 0 && t.granary != null) {
                 float cx = t.granary.x + 0.5f, cz = t.granary.y + 0.5f;
-                float ring = 7.5f;                     // obejmuje cala zabudowe osady, nie tylko srodek
-                for (Building b : sim.getBuildings()) {
-                    if (ownerOf(b) == t) {
-                        ring = Math.max(ring, Math.min(17f, (float) Math.hypot(b.x + 0.5f - cx, b.y + 0.5f - cz) + 3.4f));
-                    }
-                }
+                float ring = wallRadius(t);
                 if (inView(cx, cz, ring + 3f)) {
                     solid.palisade(cx, cz, ring, t.fortLevel, Math.atan2(inlandSignZ(t), inlandSignX(t)), sim.getBuildings(), world);
                 }
@@ -3322,13 +3388,11 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
     }
 
     /**
-     * Wywołuje uderzenie meteorytu w danym punkcie.
+     * Meteor leci w dany punkt. Skutek (strike) wykonuje sie dopiero w chwili
+     * uderzenia, nie przy kliknieciu.
      */
-    public void meteorAt(float x, float z, float radius) {
-        this.meteorX = Math.max(0, Math.min(gw, x));
-        this.meteorZ = Math.max(0, Math.min(gh, z));
-        this.meteorR = radius; // ZAPAMIĘTUJEMY PROMIEŃ
-        this.meteorLeft = 2.5f; // Efekt trwa 2.5 sekundy
+    public void meteorAt(float x, float z, float radius, Runnable strike) {
+        meteors.add(new Meteor(Math.max(0, Math.min(gw, x)), Math.max(0, Math.min(gh, z)), radius, strike));
     }
 
     /**

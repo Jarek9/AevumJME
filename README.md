@@ -6,7 +6,7 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 - Uruchomienie z kodu: `gradlew run`
 - Wydanie na Windows: `build-release.bat`
 
-## Aktualny patch: 15
+## Aktualny patch: 16
 
 | Patch | Commit | Co wniósł |
 |---|---|---|
@@ -24,27 +24,24 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 | 12 | `9a461fe` AOW_patch_12 | Zwierzęta i dzicz: stada, które się pasą i kładą, wyjące wilki, lis, wiewiórka, dzięcioł, kaczki, czapla, klucze gęsi |
 | 13 | `9853747` AOW_patch_13 | Ludzie i codzienność: zabawy dzieci, rozmowy, ławy, tańce na festynie, powitania karawan, kaptury, śpiew przy ogniu |
 | 14 | `009cf8d` AOW_patch_14 | Szlify: zwierzęta przy tempie x2 i x4, omijanie domów, wyrównana głośność, łagodniejsze wymagania dla słabszych kart |
-| 15 | AOW_patch_15 | Interfejs i pierwsze minuty: skala do 4K i małych ekranów, tłumaczenia z ogonkami i akcentami, język na ekranie tytułowym, podpowiedź mocy przy prośbach |
+| 15 | `a190e12` AOW_patch_15 | Interfejs i pierwsze minuty: skala do 4K i małych ekranów, tłumaczenia z ogonkami i akcentami, język na ekranie tytułowym, podpowiedź mocy przy prośbach |
+| 16 | AOW_patch_16 | Meteoryt niszczy dopiero przy uderzeniu; nowe plansze końca gry, pełna kronika i osiągnięcia, tabela osad, komunikaty o ważnych zdarzeniach |
 
-## Patch 15: lista zmian
-
-**Nowy plik**
-- `src/main/java/pl/aevum/ui/Scale.java`: wielkość interfejsu
+## Patch 16: lista zmian
 
 **Zmienione pliki**
 - `README.md`, `CLAUDE.md`
-- `src/main/java/pl/aevum/AevumApp.java`: skala paneli, krótszy panel osady, podpowiedzi, powitanie, język systemu przy pierwszym uruchomieniu
-- `src/main/java/pl/aevum/TitleScreen.java`: wybór języka, skala
-- `src/main/java/pl/aevum/render/RenderAppState.java`: nazwy osad i minimapa w nowej skali, legenda zmienia język
-- `src/main/java/pl/aevum/render/solid/Children.java`, `src/main/java/pl/aevum/render/solid/SolidWorld.java`, `src/main/java/pl/aevum/render/solid/Wilds.java`, `src/main/java/pl/aevum/render/solid/Works.java`, `src/main/java/pl/aevum/render/solid/Yard.java`: podpisy pod kursorem
-- `src/main/java/pl/aevum/ui/Skin.java`, `src/main/java/pl/aevum/ui/Type.java`: litery malowane w skali ekranu, całe akcenty nad wielkimi literami
-- `src/main/resources/languageProperties/messages.properties`, `messages_cs.properties`, `messages_de.properties`, `messages_es.properties`, `messages_fr.properties`, `messages_it.properties`, `messages_pl.properties`, `messages_pt.properties`, `messages_sv.properties`: poprawione tłumaczenia i nowe napisy
+- `src/main/java/pl/aevum/AevumApp.java`: skutek meteorytu w chwili uderzenia, plansze zwycięstwa i porażki, kronika, osiągnięcia, tabela osad, komunikaty, menu wyjścia, prawdziwy zasięg mocy pod kursorem
+- `src/main/java/pl/aevum/audio/Sfx.java`, `src/main/java/pl/aevum/audio/Soundscape.java`: odgłos spadającego meteorytu i uderzenia
+- `src/main/java/pl/aevum/render/RenderAppState.java`: lot kilku meteorytów, łagodne zbocza krateru, fortyfikacja pokazana na linii muru
+- `src/main/java/pl/aevum/render/solid/Aftermath.java`, `src/main/java/pl/aevum/render/solid/SolidWorld.java`, `src/main/java/pl/aevum/render/solid/Wonders.java`: krater i lot meteorytu
+- `src/main/resources/languageProperties/messages.properties`, `messages_cs.properties`, `messages_de.properties`, `messages_es.properties`, `messages_fr.properties`, `messages_it.properties`, `messages_pl.properties`, `messages_pt.properties`, `messages_sv.properties`: nowe napisy, usunięte zdublowane klucze
 
 ## Jak sprawdzić, czy patch wszedł w całości
 
 1. Rozpakuj ZIP w katalogu repo, z nadpisaniem plików.
 2. `git status` powinien pokazać dokładnie pliki z listy powyżej.
-3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_15`, i wypchnij.
+3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_16`, i wypchnij.
 4. Na GitHubie ten plik ma pokazywać numer wgranego patcha.
 
 Jeśli numer się nie zmienił, patch nie został wgrany.

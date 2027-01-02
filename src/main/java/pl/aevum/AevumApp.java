@@ -44,6 +44,7 @@ import java.awt.DisplayMode;
 import java.awt.GraphicsEnvironment;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
@@ -147,12 +148,35 @@ public class AevumApp extends SimpleApplication implements ActionListener {
     private boolean uiHidden;
     private boolean savedHelp, savedGod, savedHud, savedMap, savedLabels;
     private static final int HUD_EVENTS = 6;
+    /** Kronika od poczatku sesji: symulacja pamieta tylko trzydziesci ostatnich zdarzen. */
+    private final List<Simulation.GameEvent> annals = new ArrayList<>();
+    private static final int ANNALS = 400, ANNALS_PAGE = 16;
+    private Container annalsPanel;
+    private int annalsPage;
+    private boolean annalsDeeds;     // zakladka osiagniec zamiast kroniki
+    /** Gracz wybral gre dalej po zwyciestwie: plansza juz nie wraca. */
+    private boolean playOn;
+    private Tribe endTribe;          // zwyciezca, albo null po przegranej
+    private boolean endWon;
     private Simulation.GameEvent lastSeenEvent;   // znacznik: co juz zagrano (lista rotuje, licznik by pekl)
 
     // krotki komunikat zwrotny edytora (limit/zly kafel)
     private Container toastPanel;
-    private float toastTimer;
-    private static final float TOAST_DURATION = 2.5f;
+    /** Komunikaty widoczne naraz, najnowszy na dole. */
+    private final List<Note> notes = new ArrayList<>();
+    private static final int NOTES = 3;
+
+    private static final class Note {
+        final String text;
+        final ColorRGBA color;
+        float left;
+
+        Note(String text, ColorRGBA color) {
+            this.text = text;
+            this.color = color;
+        }
+    }
+    private static final float TOAST_DURATION = 3.5f;
 
     private int cycleTribeId = -1;   // ostatnio ogladana osada (klawisze , .)
     private int rankIdx = -1;        // pozycja w rankingu kandydatow (Shift+TAB)
@@ -1220,6 +1244,21 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             dismissWelcome();
             showWelcome();
         }
+        if (victoryBanner != null) {
+            layEnd();
+        }
+        if (annalsPanel != null) {
+            openAnnals(annalsPage, annalsDeeds);
+        }
+        if (overviewPanel != null) {
+            toggleOverview();
+            toggleOverview();
+        }
+        if (quitPanel != null) {
+            guiNode.detachChild(quitPanel);
+            quitPanel = null;
+            layQuit();
+        }
         if (inTitle && titleScreen != null) {
             titleScreen.detach();
             titleScreen.attach(guiNode, cam);
@@ -1413,7 +1452,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
                 sim.addEvent("event.fortify", ft.id, -1);
                 RenderAppState rw = stateManager.getState(RenderAppState.class);
                 if (rw != null) {
-                    rw.fortifyAt((float) ft.homeX, (float) ft.homeY);
+                    rw.fortify(ft);
                 }
                 Soundscape sw = stateManager.getState(SimulationAppState.class).getSoundscape();
                 if (sw != null) {
@@ -1495,17 +1534,30 @@ public class AevumApp extends SimpleApplication implements ActionListener {
                 yield Simulation.GodResult.OK;
             }
             case METEOR -> {
-                sim.godMeteor(tx, ty, brushRadius + 4);
+                int reach = brushRadius + 4;
                 RenderAppState rm = stateManager.getState(RenderAppState.class);
-                if (rm != null) {
-                    rm.meteorAt((float) wx, (float) wy, brushRadius + 4f); // Dostosowane do nowej sygnatury
-                }
                 Soundscape sm = stateManager.getState(SimulationAppState.class).getSoundscape();
-                if (sm != null) {
-                    sm.stinger("quake"); // Użyjemy dźwięku trzęsienia ziemi jako bumu
+                Runnable strike = () -> {        // dopiero gdy spadnie
+                    if (sim() != sim) {
+                        return;                  // w miedzyczasie inny swiat
+                    }
+                    sim.godMeteor(tx, ty, reach);
+                    sim.unlock(Achievement.QUAKE_USED); // Możesz dodać własne osiągnięcie METEOR_USED
+                    terrainDirty = true;         // krater i piasek widac od razu
+                    terrainTimer = TERRAIN_REBUILD_DELAY;
+                    if (sm != null) {
+                        sm.stinger("impact");
+                    }
+                };
+                if (rm != null) {
+                    rm.meteorAt((float) wx, (float) wy, reach, strike);
+                    if (sm != null) {
+                        sm.stinger("meteor");
+                    }
+                } else {
+                    strike.run();
                 }
                 powersUsed++;
-                sim.unlock(Achievement.QUAKE_USED); // Możesz dodać własne osiągnięcie METEOR_USED
                 yield Simulation.GodResult.OK;
             }
         };
@@ -1536,19 +1588,51 @@ public class AevumApp extends SimpleApplication implements ActionListener {
     }
 
     private void showToast(String text, ColorRGBA color) {
+        notes.removeIf(n -> n.text.equals(text));
+        Note note = new Note(text, color);
+        note.left = TOAST_DURATION + text.length() * 0.02f;   // dluzszy tekst czyta sie dluzej
+        notes.add(note);
+        while (notes.size() > NOTES) {
+            notes.remove(0);
+        }
+        layNotes();
+    }
+
+    /** Jeden po drugim: dwie wiesci naraz nie zaslaniaja sie nawzajem. */
+    private void layNotes() {
         if (toastPanel != null) {
             guiNode.detachChild(toastPanel);
+            toastPanel = null;
+        }
+        if (notes.isEmpty()) {
+            return;
         }
         toastPanel = new Container();
         toastPanel.setBackground(panelBg());
-        Label l = new Label(text);
-        l.setColor(color);
-        toastPanel.addChild(l);
+        for (Note n : notes) {
+            Label l = new Label(n.text);
+            l.setColor(n.color);
+            l.setTextHAlignment(com.simsilica.lemur.HAlignment.Center);
+            toastPanel.addChild(l);
+        }
         Vector3f size = toastPanel.getPreferredSize();
         float y = showGod ? godPanelTopY + size.y + 8f : size.y + 24f;
         toastPanel.setLocalTranslation((uiW() - size.x) * 0.5f, y, 6);
         guiNode.attachChild(toastPanel);
-        toastTimer = TOAST_DURATION;
+    }
+
+    private void ageNotes(float tpf) {
+        boolean gone = false;
+        for (int i = notes.size() - 1; i >= 0; i--) {
+            notes.get(i).left -= tpf;
+            if (notes.get(i).left <= 0f) {
+                notes.remove(i);
+                gone = true;
+            }
+        }
+        if (gone) {
+            layNotes();
+        }
     }
 
     private void paintTerrain(Simulation sim, int x, int y, Biome b) {
@@ -1637,6 +1721,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             guiNode.detachChild(victoryBanner);
             victoryBanner = null;
         }
+        closeAnnals();
         if (welcomePanel != null) {
             dismissWelcome();
         }
@@ -1745,6 +1830,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         pushParams();                 // przenies ustawienia praw swiata do nowej symulacji
         reloadRenderer();
         resetBanner();
+        playOn = false;
         bannerShown = false;   // nowy swiat = nowa gra; bez tego flaga zostawala z poprzedniej
         victoryTimer = 0f;     // rozgrywki i checkVictory nie bylo wolane ANI RAZU
     }
@@ -1773,6 +1859,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             reloadRenderer();
             syncParamsFromSim();      // suwaki pokazuja prawa swiata z wczytanej gry
             resetBanner();
+            playOn = sim() != null && sim().victoryAchieved;   // zapis sprzed lat po zwyciestwie gra dalej
             showToast(I18n.get("msg.loaded", slotName()), TOAST_OK);
         } else {
             showToast(I18n.get("msg.loadfail", slotName()));
@@ -1797,6 +1884,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             guiNode.detachChild(victoryBanner);
             victoryBanner = null;
         }
+        closeAnnals();
         if (showHud) {
             rebuildHud();   // HUD od razu pokazuje stan nowego/wczytanego swiata
         }
@@ -1804,33 +1892,10 @@ public class AevumApp extends SimpleApplication implements ActionListener {
     }
 
     private void showVictory(Tribe t) {
-        victoryBanner = new Container();
-        victoryBanner.setBackground(panelBg());
-        victoryBanner.addChild(header(I18n.get("victory.title")));
-        Button descBtn = Type.button(I18n.get("victory.desc",
-                t.name != null ? t.name : "#" + t.id, sim().victoryPop));   // klik = kamera do triumfatora
-        final int winId = t.id;
-        descBtn.addClickCommands((Command<Button>) src -> jumpToTribe(winId));
-        victoryBanner.addChild(descBtn);
-        addEndStats(victoryBanner);
-        victoryBanner.addChild(new Label(I18n.get("victory.hint")));
-
-        // Przycisk "Nowy świat" dla wygody po zwycięstwie
-        Button newWorldBtn = Type.button(I18n.get("btn.newworld"));
-        newWorldBtn.addClickCommands((Command<Button>) src -> {
-            newWorld();
-            if (victoryBanner != null) {
-                guiNode.detachChild(victoryBanner);
-                victoryBanner = null;
-            }
-            bannerShown = false;
-        });
-        victoryBanner.addChild(newWorldBtn);
-        victoryBanner.addChild(actionButton("btn.continue", src -> continueAfterBanner()));
-
-        Vector3f size = victoryBanner.getPreferredSize();
-        victoryBanner.setLocalTranslation((uiW() - size.x) * 0.5f, uiH() - 60f, 10);
-        guiNode.attachChild(victoryBanner);
+        endTribe = t;
+        endWon = true;
+        closeForEnd();
+        layEnd();
         RenderAppState r = stateManager.getState(RenderAppState.class);
         if (r != null) {
             r.celebrateAt((float) t.homeX, (float) t.homeY);   // pokaz nad triumfatorem
@@ -1857,45 +1922,10 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         }
 
         // Zawsze pokazuj ekran przegranej, nawet jeśli nie ma już żadnej osady do opłakiwania
-        victoryBanner = new Container();
-        victoryBanner.setBackground(panelBg());
-        Label titleLabel = new Label(I18n.get("defeat.title"));
-        titleLabel.setColor(new ColorRGBA(1f, 0.35f, 0.30f, 1f));   // czerwien porazki
-        victoryBanner.addChild(titleLabel);
-        victoryBanner.addChild(new Label(I18n.get("defeat.desc")));
-        addEndStats(victoryBanner);
-        victoryBanner.addChild(new Label(I18n.get("victory.hint")));   // "F8 - nowy swiat"
-
-        // Przycisk "Nowy świat" dla wygody gracza po przegranej
-        Button newWorldBtn = Type.button(I18n.get("btn.newworld"));
-        newWorldBtn.addClickCommands((Command<Button>) src -> {
-            newWorld();
-            if (victoryBanner != null) {
-                guiNode.detachChild(victoryBanner);
-                victoryBanner = null;
-            }
-            bannerShown = false;
-        });
-        victoryBanner.addChild(newWorldBtn);
-
-        Vector3f size = victoryBanner.getPreferredSize();
-        victoryBanner.setLocalTranslation((uiW() - size.x) * 0.5f, uiH() - 60f, 10);
-        guiNode.attachChild(victoryBanner);
-
-        // Zamknij otwarte panele, żeby ekran końcowy był czysty
-        if (inspectPanel != null) {
-            guiNode.detachChild(inspectPanel);
-            inspectPanel = null;
-        }
-        if (godPanel != null && showGod) {
-            closeGodFlyout();
-            guiNode.detachChild(godPanel);
-            showGod = false;
-        }
-        if (overviewPanel != null) {
-            guiNode.detachChild(overviewPanel);
-            overviewPanel = null;
-        }
+        endTribe = null;
+        endWon = false;
+        closeForEnd();
+        layEnd();
         // Zagraj dźwięk przegranej
         Soundscape ss = stateManager.getState(SimulationAppState.class).getSoundscape();
         if (ss != null) {
@@ -1903,65 +1933,105 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         }
     }
 
+    /** Ekran koncowy ma byc czysty. */
+    private void closeForEnd() {
+        closeInspect();
+        closeAnnals();
+        if (showGod) {
+            toggleGod();
+        }
+        if (showHelp) {
+            toggleHelp();
+        }
+        if (overviewPanel != null) {
+            guiNode.detachChild(overviewPanel);
+            overviewPanel = null;
+        }
+    }
+
+    /** Plansza konca gry: tytul, epitafium w czterech ramkach, przyciski. Takze po zmianie jezyka i skali. */
+    private void layEnd() {
+        Simulation sim = sim();
+        if (sim == null) {
+            return;
+        }
+        if (victoryBanner != null) {
+            guiNode.detachChild(victoryBanner);
+        }
+        victoryBanner = new Container();
+        victoryBanner.setBackground(panelBg());
+        Label title = header(I18n.get(endWon ? "victory.title" : "defeat.title"));
+        title.setTextHAlignment(com.simsilica.lemur.HAlignment.Center);
+        if (!endWon) {
+            title.setColor(new ColorRGBA(1f, 0.35f, 0.30f, 1f));   // czerwien porazki
+        }
+        Type.set(title, 34f);
+        victoryBanner.addChild(title);
+        if (endWon && endTribe != null) {
+            final int winId = endTribe.id;
+            Button desc = Type.button(sim.surviveDays > 0 ? I18n.get("event.victory", tribeName(sim, winId))
+                    : I18n.get("victory.desc", tribeName(sim, winId), sim.victoryPop));   // klik = kamera do triumfatora
+            Type.set(desc, 20f);
+            desc.setTextHAlignment(com.simsilica.lemur.HAlignment.Center);
+            desc.addClickCommands((Command<Button>) src -> jumpToTribe(winId));
+            victoryBanner.addChild(desc);
+        } else {
+            Label desc = new Label(I18n.get(endAllDead(sim) ? "defeat.desc" : "defeat.time"));
+            Type.set(desc, 20f);
+            desc.setTextHAlignment(com.simsilica.lemur.HAlignment.Center);
+            victoryBanner.addChild(desc);
+        }
+        addEndStats(victoryBanner, sim);
+
+        Container keys = new Container(new com.simsilica.lemur.component.SpringGridLayout(Axis.X, Axis.Y,
+                FillMode.Even, FillMode.Even));
+        keys.addChild(endKey("btn.newworld", src -> newWorld()));
+        if (endWon) {
+            keys.addChild(endKey("btn.continue", src -> continueAfterBanner()));
+        }
+        keys.addChild(endKey("end.title", src -> openAnnals(0, false)));
+        victoryBanner.addChild(keys);
+
+        Vector3f size = victoryBanner.getPreferredSize();
+        victoryBanner.setLocalTranslation((uiW() - size.x) * 0.5f, (uiH() + size.y) * 0.5f, 10);
+        guiNode.attachChild(victoryBanner);
+    }
+
+    private static boolean endAllDead(Simulation sim) {
+        for (Tribe t : sim.getTribes()) {
+            if (sim.tribePopulation(t.id) > 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private Button endKey(String key, Command<Button> cmd) {
+        Button b = actionButton(key, cmd);
+        Type.set(b, 20f);
+        b.setTextHAlignment(com.simsilica.lemur.HAlignment.Center);
+        b.setInsets(new Insets3f(4f, 4f, 2f, 4f));
+        return b;
+    }
+
+    private static final ColorRGBA PLAIN = new ColorRGBA(0.90f, 0.88f, 0.80f, 1f);
+
     /**
      * Epitafium swiata: liczby zbierane OD POCZATKU gry (pola stat* w
      * Simulation), a nie z obcietej kroniki. Pogrupowane, zeby dalo sie to
      * przeczytac.
      */
-    private void addEndStats(Container banner) {
-        Simulation sim = sim();
-        if (sim == null) {
-            return;
-        }
-        banner.addChild(spacer());
-        banner.addChild(header(I18n.get("end.title")));
-
+    private void addEndStats(Container banner, Simulation sim) {
+        Container grid = new Container(new com.simsilica.lemur.component.SpringGridLayout(Axis.Y, Axis.X,
+                FillMode.Even, FillMode.Even));
         // --- CZAS I LUD ---
-        banner.addChild(new Label(I18n.get("end.days", (int) (sim.elapsed / sim.dayLength) + 1)));
-        banner.addChild(new Label(I18n.get("end.peak", sim.peakPopulation)));
-        banner.addChild(new Label(I18n.get("end.era", I18n.get("era." + eraIndex(sim.peakPopulation)))));
+        Container a = flyoutBox();
+        endLine(a, PLAIN, "end.days", (int) (sim.elapsed / sim.dayLength) + 1);
+        endLine(a, PLAIN, "end.peak", sim.peakPopulation);
+        endLine(a, PLAIN, "end.era", I18n.get("era." + eraIndex(sim.peakPopulation)));
         if (sim.peakTribeId >= 0) {
-            banner.addChild(new Label(I18n.get("end.biggest",
-                    tribeName(sim, sim.peakTribeId), sim.peakTribePop)));
+            endLine(a, PLAIN, "end.biggest", tribeName(sim, sim.peakTribeId), sim.peakTribePop);
         }
-
-        // --- CYWILIZACJA ---
-        banner.addChild(spacer());
-        banner.addChild(new Label(I18n.get("end.tribes", sim.getTribes().size())));
-        banner.addChild(new Label(I18n.get("end.colonies", sim.statColonies)));
-        banner.addChild(new Label(I18n.get("end.techs", sim.statTechs)));
-        banner.addChild(new Label(I18n.get("end.monuments", sim.statMonuments)));
-        banner.addChild(new Label(I18n.get("end.leaders", sim.statLeaders)));
-
-        // --- WOJNA I POKOJ ---
-        banner.addChild(spacer());
-        banner.addChild(new Label(I18n.get("end.wars", sim.statWars)));
-        banner.addChild(new Label(I18n.get("end.raids", sim.statRaids)));
-        banner.addChild(new Label(I18n.get("end.bandits", sim.statBanditRaids)));
-        banner.addChild(new Label(I18n.get("end.surrenders", sim.statSurrenders)));
-        Label al = new Label(I18n.get("end.alliances", sim.statAlliances));
-        al.setColor(new ColorRGBA(0.6f, 0.85f, 0.9f, 1f));
-        banner.addChild(al);
-        Label aid = new Label(I18n.get("end.aid", sim.statAid));
-        aid.setColor(new ColorRGBA(0.55f, 0.95f, 0.60f, 1f));
-        banner.addChild(aid);
-
-        // --- KLESKI I WEDROWKI ---
-        banner.addChild(spacer());
-        Label dis = new Label(I18n.get("end.disasters", sim.statDisasters));
-        dis.setColor(new ColorRGBA(1f, 0.6f, 0.3f, 1f));
-        banner.addChild(dis);
-        banner.addChild(new Label(I18n.get("end.migrations", sim.statMigrations)));
-
-        // --- TWOJE PANOWANIE ---
-        banner.addChild(spacer());
-        Label pw = new Label(I18n.get("end.powers", powersUsed));
-        pw.setColor(HEADER_COLOR);
-        banner.addChild(pw);
-        Label ach = new Label(I18n.get("end.achievements",
-                sim.unlockedAchievements.size(), Achievement.values().length));
-        ach.setColor(new ColorRGBA(1f, 0.9f, 0.3f, 1f));
-        banner.addChild(ach);
         int maxFort = 0;
         Tribe fortT = null;
         for (Tribe t : sim.getTribes()) {
@@ -1973,21 +2043,163 @@ public class AevumApp extends SimpleApplication implements ActionListener {
                 fortT = t;
             }
         }
-        if (maxFort > 0 && fortT != null) {
-            banner.addChild(new Label(I18n.get("end.max_fort", maxFort, tribeName(sim, fortT.id))));
+        if (fortT != null) {
+            endLine(a, PLAIN, "end.max_fort", maxFort, tribeName(sim, fortT.id));
         }
+        grid.addChild(a, 0, 0);
+
+        // --- CYWILIZACJA ---
+        Container b = flyoutBox();
+        endLine(b, PLAIN, "end.tribes", sim.getTribes().size());
+        endLine(b, PLAIN, "end.colonies", sim.statColonies);
+        endLine(b, PLAIN, "end.techs", sim.statTechs);
+        endLine(b, PLAIN, "end.monuments", sim.statMonuments);
+        endLine(b, PLAIN, "end.leaders", sim.statLeaders);
+        endLine(b, PLAIN, "end.migrations", sim.statMigrations);
+        grid.addChild(b, 0, 1);
+
+        // --- WOJNA I POKOJ ---
+        Container c = flyoutBox();
+        endLine(c, PLAIN, "end.wars", sim.statWars);
+        endLine(c, PLAIN, "end.raids", sim.statRaids);
+        endLine(c, PLAIN, "end.bandits", sim.statBanditRaids);
+        endLine(c, PLAIN, "end.surrenders", sim.statSurrenders);
+        endLine(c, new ColorRGBA(0.6f, 0.85f, 0.9f, 1f), "end.alliances", sim.statAlliances);
+        endLine(c, new ColorRGBA(0.55f, 0.95f, 0.60f, 1f), "end.aid", sim.statAid);
+        grid.addChild(c, 1, 0);
+
+        // --- TWOJE PANOWANIE ---
+        Container d = flyoutBox();
+        endLine(d, HEADER_COLOR, "end.powers", powersUsed);
+        endLine(d, new ColorRGBA(1f, 0.6f, 0.3f, 1f), "end.disasters", sim.statDisasters);
+        Button deeds = Type.button(I18n.get("end.achievements",
+                sim.unlockedAchievements.size(), Achievement.values().length));
+        Type.set(deeds, 18f);
+        deeds.setColor(new ColorRGBA(1f, 0.9f, 0.3f, 1f));
+        deeds.addClickCommands((Command<Button>) src -> openAnnals(0, true));
+        d.addChild(deeds);
+        grid.addChild(d, 1, 1);
+        banner.addChild(grid);
+    }
+
+    private static void endLine(Container box, ColorRGBA color, String key, Object... with) {
+        Label l = new Label(I18n.get(key, with));
+        Type.set(l, 18f);
+        l.setColor(color);
+        box.addChild(l);
+    }
+
+    // ===== pelna kronika i osiagniecia =====
+    private void openAnnals(int page, boolean deeds) {
+        closeAnnals();
+        Simulation sim = sim();
+        if (sim == null) {
+            return;
+        }
+        annalsDeeds = deeds;
+        annalsPanel = new Container();
+        annalsPanel.setBackground(panelBg());
+        Container tabs = new Container(new com.simsilica.lemur.component.SpringGridLayout(Axis.X, Axis.Y,
+                FillMode.Even, FillMode.Even));
+        tabs.addChild(annalsTab(I18n.get("end.title"), !deeds, false));
+        tabs.addChild(annalsTab(I18n.get("end.achievements", sim.unlockedAchievements.size(),
+                Achievement.values().length), deeds, true));
+        annalsPanel.addChild(tabs);
+
+        Container box = flyoutBox();
+        int pages = 1;
+        if (deeds) {
+            Container list = new Container(new com.simsilica.lemur.component.SpringGridLayout(Axis.Y, Axis.X,
+                    FillMode.Even, FillMode.Even));
+            Achievement[] all = Achievement.values();
+            int rows = (all.length + 1) / 2;
+            for (int i = 0; i < all.length; i++) {
+                boolean got = sim.unlockedAchievements.contains(all[i]);
+                Label l = new Label((got ? "\u2022 " : "   ") + I18n.get(all[i].key) + "   ");
+                l.setColor(got ? new ColorRGBA(1f, 0.9f, 0.3f, 1f) : new ColorRGBA(0.50f, 0.50f, 0.54f, 1f));
+                list.addChild(l, i % rows, i / rows);
+            }
+            box.addChild(list);
+        } else {
+            pages = Math.max(1, (annals.size() + ANNALS_PAGE - 1) / ANNALS_PAGE);
+            annalsPage = Math.max(0, Math.min(pages - 1, page));
+            int newest = annals.size() - 1 - annalsPage * ANNALS_PAGE;
+            for (int i = newest; i >= 0 && i > newest - ANNALS_PAGE; i--) {
+                Simulation.GameEvent e = annals.get(i);
+                String txt = I18n.get("chron.day", (int) (e.t / sim.dayLength) + 1) + " "
+                        + I18n.get(e.key, tribeName(sim, e.a), tribeName(sim, e.b));
+                Label l;
+                if (e.a >= 0) {
+                    final int tid = e.a;
+                    Button line = Type.button(txt);          // klik = kamera leci do tej osady
+                    line.addClickCommands((Command<Button>) src -> jumpToTribe(tid));
+                    l = line;
+                } else {
+                    l = new Label(txt);
+                }
+                l.setColor(chronColor(e.key));
+                box.addChild(l);
+            }
+        }
+        annalsPanel.addChild(box);
+
+        Container keys = new Container(new com.simsilica.lemur.component.SpringGridLayout(Axis.X, Axis.Y,
+                FillMode.Even, FillMode.Even));
+        if (!deeds && pages > 1) {
+            Button back = actionButton("lic.prev", src -> openAnnals(annalsPage - 1, false));
+            Button on = actionButton("lic.next", src -> openAnnals(annalsPage + 1, false));
+            back.setEnabled(annalsPage > 0);
+            on.setEnabled(annalsPage < pages - 1);
+            back.setAlpha(annalsPage > 0 ? 1f : 0.4f);
+            on.setAlpha(annalsPage < pages - 1 ? 1f : 0.4f);
+            keys.addChild(back);
+            keys.addChild(on);
+        }
+        keys.addChild(actionButton("ui.close", src -> closeAnnals()));
+        for (com.jme3.scene.Spatial k : keys.getChildren()) {
+            if (k instanceof Button b) {
+                b.setTextHAlignment(com.simsilica.lemur.HAlignment.Center);
+            }
+        }
+        annalsPanel.addChild(keys);
+        styleFonts(annalsPanel, 18f);
+        Vector3f size = annalsPanel.getPreferredSize();
+        size = new Vector3f(Math.max(size.x, 620f), size.y, size.z);
+        annalsPanel.setPreferredSize(size);
+        annalsPanel.setLocalTranslation((uiW() - size.x) * 0.5f, (uiH() + size.y) * 0.5f, 14);
+        guiNode.attachChild(annalsPanel);
+    }
+
+    private Button annalsTab(String text, boolean open, boolean deeds) {
+        Button b = Type.button(text);
+        b.setTextHAlignment(com.simsilica.lemur.HAlignment.Center);
+        b.setColor(open ? HEADER_COLOR : new ColorRGBA(0.65f, 0.62f, 0.56f, 1f));
+        b.addClickCommands((Command<Button>) src -> openAnnals(0, deeds));
+        return b;
+    }
+
+    private void closeAnnals() {
+        if (annalsPanel != null) {
+            guiNode.detachChild(annalsPanel);
+            annalsPanel = null;
+        }
+    }
+
+    /** Zdarzenia drobne: zostaja w pelnej kronice, nie zajmuja miejsca w HUD. */
+    private static boolean minor(String key) {
+        return switch (key) {
+            case "event.clear", "event.clear_sky", "event.rain", "event.fire.out", "event.pests", "event.remembrance",
+                 "event.research.start", "event.retrain", "event.achievement" ->
+                true;
+            default ->
+                false;
+        };
     }
 
     @Override
     public void simpleUpdate(float tpf) {
         if (inTitle) {
-            if (toastPanel != null) {                       // toasty (np. pusty slot) zyja i tu
-                toastTimer -= tpf;
-                if (toastTimer <= 0f) {
-                    guiNode.detachChild(toastPanel);
-                    toastPanel = null;
-                }
-            }
+            ageNotes(tpf);                                  // toasty (np. pusty slot) zyja i tu
             return;
         }
         if (displayCooldown > 0f) {
@@ -2020,8 +2232,8 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         }
         checkEra();
 
+        pollEventsForToasts();   // przed dzwiekami: to one odhaczaja zdarzenia jako widziane
         pollEventsForSound();
-        pollEventsForToasts();
 
         Simulation seasonSim = sim();
 
@@ -2078,16 +2290,25 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             if (showGod && selectedBrush != null && selectedBrush != Brush.INSPECT) {
                 boolean terrain = selectedBrush == Brush.WATER || selectedBrush == Brush.GRASS
                         || selectedBrush == Brush.FOREST || selectedBrush == Brush.SAND;
-                if (selectedBrush == Brush.BOLT || selectedBrush == Brush.FORTIFY) {
-                    br = 0.6f;
-                } else if (terrain) {
+                if (terrain) {
                     br = brushRadius;
                     sq = true;
-                } else if (selectedBrush == Brush.ERASE || selectedBrush == Brush.FIRE
-                        || selectedBrush == Brush.QUAKE || selectedBrush == Brush.BLESS
-                        || selectedBrush == Brush.BLOOM || selectedBrush == Brush.PLAGUE) {
-                    br = brushRadius;
-                }  // pedzle punktowe: maly celownik
+                } else {
+                    br = switch (selectedBrush) {      // tyle, ile moc naprawde obejmie
+                        case BOLT, FORTIFY ->
+                            0.6f;                      // celownik
+                        case FIRE, BLESS, BLOOM, PLAGUE ->
+                            brushRadius + 2;
+                        case QUAKE ->
+                            brushRadius + 3;
+                        case METEOR ->
+                            brushRadius + 4;
+                        case ERASE ->
+                            brushRadius;
+                        default ->
+                            0f;
+                    };
+                }
             }
             // DODANE: pedzle, ktore dotad nie mialy podgladu (zwierzeta, rosliny, zloza).
             // Wchodzi TYLKO gdy zadna z istniejacych galezi nie ustawila promienia,
@@ -2117,15 +2338,9 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             }
         }
 
-        if (toastPanel != null) {
-            toastTimer -= tpf;
-            if (toastTimer <= 0f) {
-                guiNode.detachChild(toastPanel);
-                toastPanel = null;
-            }
-        }
+        ageNotes(tpf);
 
-        if (!bannerShown) {
+        if (!bannerShown && !playOn) {
             victoryTimer += tpf;
             if (victoryTimer >= 1.0f) {
                 victoryTimer = 0f;
@@ -2212,11 +2427,21 @@ public class AevumApp extends SimpleApplication implements ActionListener {
                 break;
             }
         }
+        if (lastSeenEvent == null || idx < 0) {
+            annals.clear();              // start, F8 albo F9: kronika od tego, co swiat pamieta
+            annals.addAll(evts);
+            return;
+        }
         for (int i = idx + 1; i < evts.size(); i++) {
             Simulation.GameEvent ev = evts.get(i);
             if (ev == null) {
                 continue;
             }
+            annals.add(ev);
+            if (annals.size() > ANNALS) {
+                annals.remove(0);
+            }
+            announce(sim, ev);
             if ("event.achievement".equals(ev.key) && ev.b >= 0) {
                 Achievement[] vals = Achievement.values();
                 if (ev.b < vals.length) {
@@ -2261,6 +2486,25 @@ public class AevumApp extends SimpleApplication implements ActionListener {
                     showToast(I18n.get("msg.tech_tree_complete", tname),
                             new ColorRGBA(1f, 0.85f, 0.3f, 1f));
                 }
+            }
+        }
+    }
+
+    /** Wiesci, ktorych gracz nie moze przegapic: takze na srodku ekranu, nie tylko w kronice. */
+    private void announce(Simulation sim, Simulation.GameEvent ev) {
+        switch (ev.key) {
+            case "event.prayer" -> {
+                for (Prayer p : sim.prayers) {
+                    if (p.tribeId == ev.a) {
+                        showToast(I18n.get(p.key(), tribeName(sim, ev.a)) + "  \u00bb " + answer(p.kind),
+                                new ColorRGBA(1f, 0.92f, 0.55f, 1f));
+                    }
+                }
+            }
+            case "event.prayer.answered", "event.monument", "event.colony", "event.ally", "event.extinct",
+                 "event.plague", "event.conquest", "event.surrender" ->
+                showToast(I18n.get(ev.key, tribeName(sim, ev.a), tribeName(sim, ev.b)), chronColor(ev.key));
+            default -> {
             }
         }
     }
@@ -2672,10 +2916,8 @@ public class AevumApp extends SimpleApplication implements ActionListener {
                 toggleHud();
             }
             closeInspect();
-            if (toastPanel != null) {
-                guiNode.detachChild(toastPanel);
-                toastPanel = null;
-            }
+            notes.clear();
+            layNotes();
             if (r != null) {
                 r.setMinimapVisible(false);
             }
@@ -2879,7 +3121,14 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         } else {
             RenderAppState rov = stateManager.getState(RenderAppState.class);
             int threatId = rov != null ? rov.getBanditTargetId() : -1;
-            boolean first = true;
+            Container table = new Container(new com.simsilica.lemur.component.SpringGridLayout(Axis.Y, Axis.X,
+                    FillMode.Even, FillMode.Even));
+            String[] heads = {"mm.settlement", "overview.people", "overview.morale", "overview.know",
+                "overview.build", "overview.fort", "overview.allies", "overview.foes"};
+            for (int c = 0; c < heads.length; c++) {
+                table.addChild(cell(I18n.get(heads[c]), c, new ColorRGBA(0.72f, 0.68f, 0.58f, 1f)), 0, c);
+            }
+            int line = 0;
             for (Tribe t : live) {
                 int bld = 0;
                 Building[] refs = {t.monument, t.forge, t.library, t.shrine, t.mill,
@@ -2890,29 +3139,52 @@ public class AevumApp extends SimpleApplication implements ActionListener {
                         bld++;
                     }
                 }
-                String prefix = first ? "* " : (t.id == threatId ? "! " : "  ");   // lider / zagrozony
-                String row = prefix + I18n.get("overview.row",
-                        tribeName(sim, t.id), sim.tribePopulation(t.id), sim.victoryPop,
-                        fmt2(t.morale), fmt2(t.knowledge), bld, t.fortLevel);
-                final int tid = t.id;
-                Button line = Type.button(row);
-                if (first) {
-                    line.setColor(new ColorRGBA(1f, 0.85f, 0.35f, 1f));           // lider - zloto
-                } else if (t.id == threatId) {
-                    line.setColor(new ColorRGBA(1f, 0.45f, 0.4f, 1f));  // zagrozony - czerwien
+                int friends = 0, foes = 0;
+                for (Tribe o : live) {
+                    if (o != t && sim.areAllied(t.id, o.id)) {
+                        friends++;
+                    } else if (o != t && sim.areHostile(t.id, o.id)) {
+                        foes++;
+                    }
                 }
-                line.addClickCommands((Command<Button>) s -> {
+                ColorRGBA ink = line == 0 ? new ColorRGBA(1f, 0.85f, 0.35f, 1f)       // lider - zloto
+                        : t.id == threatId ? new ColorRGBA(1f, 0.45f, 0.4f, 1f)        // zagrozony - czerwien
+                                : new ColorRGBA(0.90f, 0.88f, 0.80f, 1f);
+                final int tid = t.id;
+                Button name = Type.button(tribeName(sim, t.id));
+                name.setColor(ink);
+                name.addClickCommands((Command<Button>) s -> {
                     jumpToTribe(tid);
                     toggleOverview();
                 });
-                overviewPanel.addChild(line);
-                first = false;
+                line++;
+                table.addChild(name, line, 0);
+                String[] v = {sim.tribePopulation(t.id) + " / " + sim.victoryPop, percent(t.morale), percent(t.knowledge),
+                    bld + " / " + refs.length, String.valueOf(t.fortLevel), String.valueOf(friends), String.valueOf(foes)};
+                for (int c = 0; c < v.length; c++) {
+                    table.addChild(cell(v[c], c + 1, ink), line, c + 1);
+                }
             }
+            overviewPanel.addChild(table);
         }
+        overviewPanel.addChild(actionButton("ui.close", src -> toggleOverview()));
+        styleFonts(overviewPanel, 18f);
         Vector3f size = overviewPanel.getPreferredSize();
         overviewPanel.setLocalTranslation((uiW() - size.x) * 0.5f,
                 (uiH() + size.y) * 0.5f, 10);   // srodek ekranu
         guiNode.attachChild(overviewPanel);
+    }
+
+    private static Label cell(String text, int column, ColorRGBA color) {
+        Label l = new Label(text);
+        l.setColor(color);
+        l.setInsets(new Insets3f(2f, 10f, 2f, 10f));
+        l.setTextHAlignment(column == 0 ? com.simsilica.lemur.HAlignment.Left : com.simsilica.lemur.HAlignment.Center);
+        return l;
+    }
+
+    private static String percent(double v) {
+        return Math.round(100 * v) + "%";
     }
 
     // ===== HUD celu gry i kronika =====
@@ -3178,9 +3450,13 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         List<Simulation.GameEvent> ev = sim.events;
         if (!ev.isEmpty()) {
             CollapsiblePanel evSec = hudSection("hud.sec.events", hudEventsOpen, v -> hudEventsOpen = v);
-            int from = Math.max(0, ev.size() - HUD_EVENTS);
-            for (int i = ev.size() - 1; i >= from; i--) {   // najnowsze na gorze
+            int shown = 0;
+            for (int i = ev.size() - 1; i >= 0 && shown < HUD_EVENTS; i--) {   // najnowsze na gorze
                 Simulation.GameEvent e = ev.get(i);
+                if (minor(e.key)) {
+                    continue;            // pogoda stoi juz w statusie; calosc jest w pelnej kronice
+                }
+                shown++;
                 int evDay = (int) (e.t / sim.dayLength) + 1;
                 String txt = I18n.get("chron.day", evDay) + " "
                         + I18n.get(e.key, tribeName(sim, e.a), tribeName(sim, e.b));
@@ -3197,6 +3473,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
                     evSec.content.addChild(wl);
                 }
             }
+            evSec.content.addChild(actionButton("end.title", src -> openAnnals(0, false)));
             hudPanel.addChild(evSec.root);
         }
         styleFonts(hudPanel, 18f);   // jednolita czcionka calego HUD (jak w H)
@@ -3310,52 +3587,26 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         }
         String fname = new java.io.File(dataDir(),
                 "chronicle_" + System.currentTimeMillis() + ".txt").getAbsolutePath();
-        try (FileWriter w = new FileWriter(fname)) {
-            w.write("=== AEVUM ===\n");
-            int day = (int) (sim.elapsed / sim.dayLength) + 1;
-            w.write("Dni: " + day + "   Szczyt populacji: " + sim.peakPopulation
-                    + "   Osady: " + sim.getTribes().size() + "\n");
-            w.write("Osiagniety wiek: " + I18n.get("era." + eraIndex(sim.peakPopulation)) + "\n");
+        try (FileWriter w = new FileWriter(fname, java.nio.charset.StandardCharsets.UTF_8)) {
+            w.write(I18n.get("app.title") + "\n" + I18n.get("end.title") + "\n\n");
+            w.write(I18n.get("end.days", (int) (sim.elapsed / sim.dayLength) + 1) + "\n");
+            w.write(I18n.get("end.peak", sim.peakPopulation) + "\n");
+            w.write(I18n.get("end.era", I18n.get("era." + eraIndex(sim.peakPopulation))) + "\n");
             if (sim.peakTribeId >= 0) {
-                w.write("Najwieksza osada: " + tribeName(sim, sim.peakTribeId)
-                        + " (" + sim.peakTribePop + ")\n");
+                w.write(I18n.get("end.biggest", tribeName(sim, sim.peakTribeId), sim.peakTribePop) + "\n");
             }
-            int wars = 0, raids = 0, disasters = 0, festivals = 0;
-            for (Simulation.GameEvent e : sim.events) {
-                switch (e.key) {
-                    case "event.war" ->
-                        wars++;
-                    case "event.bandit" ->
-                        raids++;
-                    case "event.fire", "event.quake", "event.bolt", "event.wildfire", "event.coldsnap" ->
-                        disasters++;
-                    case "event.festival" ->
-                        festivals++;
-                    default -> {
-                    }
-                }
-            }
-            w.write("Wojny: " + wars + "   Napasci: " + raids
-                    + "   Kleski: " + disasters + "   Swieta: " + festivals
-                    + "   Interwencje: " + powersUsed + "\n");
-            w.write("\n--- Kronika ---\n");
-            for (Simulation.GameEvent e : sim.events) {
-                int ed = (int) (e.t / sim.dayLength) + 1;
-                String line = I18n.get(e.key, tribeName(sim, e.a), tribeName(sim, e.b));
-                w.write("D" + ed + ": " + stripAscii(line) + "\n");
+            w.write(I18n.get("end.wars", sim.statWars) + "\n");
+            w.write(I18n.get("end.bandits", sim.statBanditRaids) + "\n");
+            w.write(I18n.get("end.disasters", sim.statDisasters) + "\n");
+            w.write(I18n.get("end.powers", powersUsed) + "\n\n");
+            for (Simulation.GameEvent e : annals) {
+                w.write(I18n.get("chron.day", (int) (e.t / sim.dayLength) + 1) + " "
+                        + I18n.get(e.key, tribeName(sim, e.a), tribeName(sim, e.b)) + "\n");
             }
             showToast(I18n.get("msg.chronsaved", fname), TOAST_OK);
         } catch (IOException ex) {
             showToast(I18n.get("msg.chronfail"));
         }
-    }
-
-    /**
-     * Font gry nie ma diakrytykow, ale plik .txt juz tak - zostawiamy tekst
-     * jaki jest (ASCII).
-     */
-    private static String stripAscii(String s) {
-        return s;
     }
 
     /**
@@ -3613,6 +3864,14 @@ public class AevumApp extends SimpleApplication implements ActionListener {
     private void handleEscape() {
         if (quitPanel != null) {
             closeQuitMenu();   // ESC przy otwartym menu = rezygnacja
+            return;
+        }
+        if (annalsPanel != null) {
+            closeAnnals();
+            return;
+        }
+        if (overviewPanel != null) {
+            toggleOverview();
             return;
         }
         if (selectedBrush != null) {
@@ -3960,10 +4219,11 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         guiNode.attachChild(licensePanel);
     }
     
-    /** Gra dalej na tej samej mapie po zwyciestwie. bannerShown ZOSTAJE true,
+    /** Gra dalej na tej samej mapie po zwyciestwie. playOn ZOSTAJE true,
      *  wiec plansza nie wraca przy kazdym sprawdzeniu - swiat staje sie piaskownica. */
     private void continueAfterBanner() {
         resetBanner();
+        playOn = true;        // bez tego plansza wracala po sekundzie
         SimulationAppState sas = stateManager.getState(SimulationAppState.class);
         if (sas != null) {
             sas.paused = false;   // banner mogl zatrzymac symulacje
@@ -3979,8 +4239,16 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         }
         SimulationAppState sas = stateManager.getState(SimulationAppState.class);
         if (sas != null) {
+            pausedBefore = sas.paused;
             sas.paused = true;   // swiat czeka na decyzje
         }
+        layQuit();
+    }
+
+    /** Czy gra stala juz przed otwarciem menu: po rezygnacji ma stac dalej. */
+    private boolean pausedBefore;
+
+    private void layQuit() {
         quitPanel = new Container();
         quitPanel.setBackground(panelBg());
         quitPanel.addChild(header(I18n.get("quit.title")));
@@ -3991,10 +4259,10 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         }));
         quitPanel.addChild(actionButton("quit.exit", src -> stop()));
         quitPanel.addChild(actionButton("quit.cancel", src -> closeQuitMenu()));
+        styleFonts(quitPanel, 20f);
         Vector3f size = quitPanel.getPreferredSize();
         quitPanel.setLocalTranslation((uiW() - size.x) * 0.5f,
                 (uiH() + size.y) * 0.5f, 50);
-        styleFonts(quitPanel, 20f);
         guiNode.attachChild(quitPanel);
     }
 
@@ -4004,7 +4272,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             quitPanel = null;
             SimulationAppState sas = stateManager.getState(SimulationAppState.class);
             if (sas != null) {
-                sas.paused = false;
+                sas.paused = pausedBefore;
             }
         }
     }
