@@ -3547,13 +3547,22 @@ public class AevumApp extends SimpleApplication implements ActionListener {
     }
 
     /** Warunki, na ktore czeka budowa Pomnika (te same co w Tribe.generateJobs i Npc). */
-    private static final int MONUMENT_STONE = 14, MONUMENT_GOLD = 4, MONUMENT_KNOWLEDGE = 50;
+    private static final int MONUMENT_STONE = pl.aevum.npc.Npc.MONUMENT_STONE, MONUMENT_GOLD = pl.aevum.npc.Npc.MONUMENT_GOLD,
+            MONUMENT_KNOWLEDGE = 50;
 
     private static void monumentNeeds(Container box, Tribe t) {
         int stone = t.stock(Resource.STONE), gold = t.stock(Resource.GOLD), know = (int) Math.round(100 * t.knowledge);
         need(box, "need.stone", stone, MONUMENT_STONE);
         need(box, "need.gold", gold, MONUMENT_GOLD);
         need(box, "need.know", know, MONUMENT_KNOWLEDGE);
+        standing(box, "obj.b.LIBRARY", t.library != null);
+        standing(box, "obj.b.MARKET", t.market != null);
+    }
+
+    private static void standing(Container box, String key, boolean is) {
+        Label l = new Label("   " + I18n.get(key) + ": " + I18n.get(is ? "hud.yes" : "hud.no"));
+        l.setColor(is ? MET : LACKING);
+        box.addChild(l);
     }
 
     private static final ColorRGBA MET = new ColorRGBA(0.55f, 0.92f, 0.55f, 1f), LACKING = new ColorRGBA(1f, 0.66f, 0.42f, 1f);

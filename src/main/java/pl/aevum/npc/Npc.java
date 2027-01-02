@@ -117,8 +117,8 @@ public class Npc implements java.io.Serializable {
     private static final int LIBRARY_STONE = 4;
     private static final double RESEARCH_GAIN = 0.02;    // wiedza z badania
     private static final double EXPLORE_GAIN = 0.04;     // wiedza z wyprawy
-    private static final int MONUMENT_STONE = 14;        // koszt pomnika
-    private static final int MONUMENT_GOLD = 4;
+    public static final int MONUMENT_STONE = 22;         // koszt pomnika: ukoronowanie osady, nie kolejny budynek
+    public static final int MONUMENT_GOLD = 8;
 
     private static final double COLD_RATE_NIGHT = 0.05;  // wychladzanie noca
     private static final double COLD_RATE_DAY = 0.04;    // ogrzewanie za dnia
@@ -207,6 +207,11 @@ public class Npc implements java.io.Serializable {
     private Building.Type buildSpotType;      // dla jakiego budynku zostal wybrany
     private static final int KEEP_FOOD = 1;   // ile jedzenia NPC nosi przy sobie (reszta do magazynu)
     public int formationSlot = -1;   // miejsce w szyku (rzad i szereg) - oddzial zamiast tlumu
+    private static final double HELD_MAX = 110;   // po tylu sekundach zadanie bez skutku wolno porzucic
+    private static final int STONE_PER_TRIP = 3;  // urobek z jednego uderzenia w zloze
+    private static final int GOLD_PER_TRIP = 2;
+    private transient Task held;                  // zadanie z poprzedniej chwili i jak dlugo trwa
+    private transient double heldFor;
 
     public boolean defendingHome() {
         return distHome() < DEFEND_RADIUS;
@@ -382,6 +387,8 @@ public class Npc implements java.io.Serializable {
         if (needs[Need.THIRST.ordinal()] >= 0.98) {
             hp = Math.max(0.0, hp - DEHYDRATE_DRAIN * dt);
         }
+        heldFor = task == held ? heldFor + dt : 0;
+        held = task;
         if (task == Task.NONE || decisionTimer <= 0) {
             decide(sim);
             decisionTimer = 0.5 + rng.nextDouble() * 0.5;
@@ -520,7 +527,9 @@ public class Npc implements java.io.Serializable {
 
         // 2. najpilniejsza potrzeba (tylko przy naprawdę wysokim poziomie - żeby nie przerywać pracy)
         Need urgent = mostUrgent();
-        if (urgent != null && needs[urgent.ordinal()] >= 0.75) {
+        // kto jest juz w drodze po cos, dochodzi, zanim zawroci: zmeczenie nie szkodzi, glod dopiero od 0.98
+        double patience = heldFor > 4 && heldFor < HELD_MAX && stillWorthIt(sim) ? (urgent == Need.ENERGY ? 0.95 : 0.86) : 0.75;
+        if (urgent != null && needs[urgent.ordinal()] >= patience) {
             handleUrgentNeeds(sim, urgent);
             return;
         }
@@ -569,6 +578,13 @@ public class Npc implements java.io.Serializable {
                 && (carry() >= CARRY_CAP || stockFood || stockMaterials || lowStock)) {
             task = Task.DEPOSIT;
             targetBuilding(tribe.granary);
+            return;
+        }
+
+        // 3a. RAZ WYBRANA ROBOTE SIE KONCZY. Bez tego decyzja co pol sekundy zawracala kazdego z drogi:
+        // na kilkanascie tysiecy wypraw po kamien udawalo sie kilkadziesiat. Glod, mroz, wrog, wilk,
+        // ogien i noc maja pierwszenstwo (wyzej); brud tylko wtedy, gdy zaczyna szkodzic.
+        if (heldFor < HELD_MAX && dirt < 0.88 && stillWorthIt(sim)) {
             return;
         }
 
@@ -672,56 +688,58 @@ public class Npc implements java.io.Serializable {
         // =====================================================================
         // PRZEŁOMOWY ALGORYTM: LICYTACJA ZLECEŃ PLEMIONY (JOB BOARD BIDDING)
         // =====================================================================
-        TribeJob bestJob = null;
-        double bestScore = -Double.MAX_VALUE;
-        // Iterujemy currentJobs WPROST - getAvailableJobs alokowalo nowa liste przy kazdej
-        // decyzji kazdego NPC. Rezerwacje NIE sa czyszczone: zlecenia zyja max 1 s
-        // (generateJobs robi clear()), a kasowanie tutaj psulo koordynacje osady.
-        for (TribeJob job : tribe.currentJobs) {
-            if (job.claimed) {
-                continue;
-            }
-            double score = job.priority;
+        // Zlecenie, ktorego akurat nie da sie wykonac (nic nie dojrzalo, brak zwierzyny), nie moze
+        // zatrzymac czlowieka w miejscu: bierze nastepne w kolejnosci.
+        TribeJob[] refused = new TribeJob[5];
+        for (int attempt = 0; attempt < refused.length; attempt++) {
+            TribeJob bestJob = null;
+            double bestScore = -Double.MAX_VALUE;
+            // Iterujemy currentJobs WPROST - getAvailableJobs alokowalo nowa liste przy kazdej
+            // decyzji kazdego NPC. Rezerwacje NIE sa czyszczone: zlecenia zyja max 1 s
+            // (generateJobs robi clear()), a kasowanie tutaj psulo koordynacje osady.
+            for (TribeJob job : tribe.currentJobs) {
+                if (job.claimed || isIn(refused, job)) {
+                    continue;
+                }
+                double score = job.priority;
 
-            // Mnożnik Roli - kluczowy przełom! Wojownik nie buduje, Rolnik nie kuje mieczów.
-            score *= getRoleAffinity(job.task, this.role);
-            // Charakter: odwazni ciagna do miecza, ciekawscy do wypraw, towarzyscy do handlu
-            score *= traitAffinity(job.task);
-            // Kary za odległość
-            double dist = Math.hypot(x - job.targetX, y - job.targetY);
-            score -= dist * 0.05;
+                // Mnożnik Roli - kluczowy przełom! Wojownik nie buduje, Rolnik nie kuje mieczów.
+                score *= getRoleAffinity(job.task, this.role);
+                // Charakter: odwazni ciagna do miecza, ciekawscy do wypraw, towarzyscy do handlu
+                score *= traitAffinity(job.task);
+                // Kary za odległość
+                double dist = Math.hypot(x - job.targetX, y - job.targetY);
+                score -= dist * 0.05;
 
-            // Kary za głód i zmęczenie (łagodniejsze, żeby NPC-e nie porzucały pracy przy lekkim głodzie)
-            score -= (needs[Need.HUNGER.ordinal()] + needs[Need.ENERGY.ordinal()]) * 4.0;
+                // Kary za głód i zmęczenie (łagodniejsze, żeby NPC-e nie porzucały pracy przy lekkim głodzie)
+                score -= (needs[Need.HUNGER.ordinal()] + needs[Need.ENERGY.ordinal()]) * 4.0;
 
-            // Dodatkowy bonus za zadania związane z produkcją jedzenia, gdy plemię ma mało zapasów
-            if (job.task == Task.HARVEST || job.task == Task.SOW || job.task == Task.FORAGE) {
-                if (tribe.stock(Resource.FOOD) < 8) {
-                    score += 15.0; // silny priorytet jedzenia gdy go brakuje
+                // Dodatkowy bonus za zadania związane z produkcją jedzenia, gdy plemię ma mało zapasów
+                if (job.task == Task.HARVEST || job.task == Task.SOW || job.task == Task.FORAGE) {
+                    if (tribe.stock(Resource.FOOD) < 8) {
+                        score += 15.0; // silny priorytet jedzenia gdy go brakuje
+                    }
+                }
+
+                // Delikatna losowość, by NPC nie myślały jak maszyny
+                score += rng.nextDouble() * 5.0;
+
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestJob = job;
                 }
             }
 
-            // Delikatna losowość, by NPC nie myślały jak maszyny
-            score += rng.nextDouble() * 5.0;
-
-            if (score > bestScore) {
-                bestScore = score;
-                bestJob = job;
+            if (bestJob == null) {
+                break;
             }
-        }
-
-        if (bestJob != null) {
             bestJob.claimed = true; // Rezerwacja!
             assignTargetFromJob(bestJob, sim);
-
-            // ZMIANA: Zamiast błąkać się jak zagubiony, po prostu zakończ cykl decyzyjny.
-            // W następnej klatce (za 0.5s) AI weźmie inne zadanie z tablicy!
-            if (task == Task.NONE) {
-                bestJob.claimed = false;
-                // USUNIĘTO: task = Task.WANDER; pickWander(sim);
+            if (task != Task.NONE) {
                 return;
             }
-            return;
+            refused[attempt] = bestJob;
+            bestJob.claimed = forNobody(bestJob.task);   // czego nie ma w okolicy, tego nie znajdzie i sasiad
         }
 
         // =====================================================================
@@ -780,6 +798,51 @@ public class Npc implements java.io.Serializable {
             // Tylko na samym początku gry (zanim jest spichlerz) pozwól im się rozejrzeć
             pickWander(sim);
         }
+    }
+
+    private static boolean isIn(TribeJob[] some, TribeJob job) {
+        for (TribeJob j : some) {
+            if (j == job) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Czy niemoznosc wykonania zlecenia dotyczy calej osady, a nie tylko tego czlowieka. */
+    private static boolean forNobody(Task t) {
+        return switch (t) {
+            case HARVEST, SOW, TAME, GATHER_HERB, FORAGE, DOUSE, MOURN, PILGRIM -> true;
+            default -> false;
+        };
+    }
+
+    /** Czy rozpoczete zadanie nadal ma cel, do ktorego warto dojsc. */
+    private boolean stillWorthIt(Simulation sim) {
+        return switch (task) {
+            case GATHER_WOOD -> woodTarget != null && !woodTarget.dead;
+            case GATHER_MINERAL -> mineralTarget != null && !mineralTarget.depleted;
+            case GATHER_HERB -> herbTarget != null && !herbTarget.dead;
+            case FORAGE -> foodTarget != null && !foodTarget.dead;
+            case HUNT -> huntTarget != null && !huntTarget.dead;
+            case TAME -> tameTarget != null && !tameTarget.dead;
+            case HARVEST -> cropTarget != null && !cropTarget.dead && cropTarget.mature();
+            case SOW -> sowTarget != null && !sim.cropAt(sowTarget[0], sowTarget[1]);
+            case TRADE -> tradeTribe != null && tradeTribe.granary != null;
+            case MILL_GRAIN -> tribe.mill != null;
+            case BAKE -> tribe.bakery != null;
+            case MAKE_CLOTHES -> tribe.workshop != null;
+            case RESEARCH -> tribe.library != null;
+            case FORGE_ARM -> tribe.forge != null;
+            case ARM, FORTIFY -> tribe.granary != null;
+            case EXPLORE -> true;
+            default -> {
+                // W drodze na plac: kafel juz wybrany. Rozpoczety plac (site) prowadzi sekcja 6.
+                Building.Type bt = typeForTask(task);
+                yield bt != null && site == null && buildSpot != null && buildSpotType == bt
+                        && (bt == Building.Type.HUT || slotOf(bt) == null);
+            }
+        };
     }
 
     // Nowa metoda: Obsługa krytycznych potrzeb bez zleceń
@@ -954,8 +1017,8 @@ public class Npc implements java.io.Serializable {
                 // niemal zawsze, wiec KAZDY gornik szedl po zloto, a kamien lezal odlogiem
                 // (log: zloto roslo 0->7, kamien staly 0 przez cala partie).
                 mineralTarget = null;
-                boolean needStone = tribe.stock(Resource.STONE) < 12;
-                boolean needGold = tribe.stock(Resource.GOLD) < 6;
+                boolean needStone = tribe.stock(Resource.STONE) < (tribe.saving ? MONUMENT_STONE : 12);
+                boolean needGold = tribe.stock(Resource.GOLD) < (tribe.saving ? MONUMENT_GOLD : 6);
                 // NAJPIERW BLISKO: przy 160 gornik zawracal z glodu, zanim dotarl
                 // (drewno przy promieniu 60 dochodzi do 41 sztuk - krotkie trasy dzialaja)
                 if (needStone && (!needGold || rng.nextDouble() < 0.7)) {
@@ -1410,7 +1473,11 @@ public class Npc implements java.io.Serializable {
                             Resource.SAND;
                     };
                     sim.gatherNode(mineralTarget);
-                    inv[r.ordinal()]++;
+                    inv[r.ordinal()] += switch (r) {
+                        case STONE -> STONE_PER_TRIP + (role == Role.GATHERER ? 1 : 0);
+                        case GOLD -> GOLD_PER_TRIP;
+                        default -> 1;
+                    };
                     mineralTarget = null;
                     task = Task.NONE;
                 }
@@ -1808,6 +1875,10 @@ public class Npc implements java.io.Serializable {
                 if (dist(tx, ty) < REACH) {
                     // Posiadanie RYNKU daje o wiele lepszy przelicznik i skalę handlu
                     int tradeVolume = tribe.market != null ? TRADE_AMOUNT * 2 : TRADE_AMOUNT;
+
+                    if (tribe.hasTech(Tech.TRADE)) {
+                        tradeVolume = tradeVolume * 3 / 2;   // kto zna sie na handlu, przywozi wiecej
+                    }
 
                     // NOWA ZAWARTOŚĆ: Wysoki prestiż zwiększa wolumen handlu
                     if (tribe.prestige > 50) {

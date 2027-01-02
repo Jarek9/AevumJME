@@ -374,9 +374,9 @@ public class Simulation implements Serializable {
                         type = ResourceNode.Type.STONE;
                         p = 0.07;
                     }
-                    case SAND -> {
-                        type = ResourceNode.Type.SAND;
-                        p = 0.04;
+                    case GRASS -> {             // glazy narzutowe: osady w dolinach mialy kamien o 80-110 kafli
+                        type = ResourceNode.Type.STONE;
+                        p = 0.0008;
                     }
                     default -> {
                     }
@@ -415,7 +415,8 @@ public class Simulation implements Serializable {
                     int y = center[1] + rng.nextInt(21) - 10;
                     if (world.inBounds(x, y) && world.isWalkable(x, y) && world.soilAt(x, y) > 0) {
                         Npc n = new Npc(x + 0.5, y + 0.5, tribe, rng);
-                        n.age = rng.nextDouble() * 120; // rozłóż wiek startowy
+                        // dzieci i dorosli w roznym wieku: inaczej cale pierwsze pokolenie umiera naraz ze starosci
+                        n.age = rng.nextDouble() < 0.3 ? rng.nextDouble() * 60 : 60 + rng.nextDouble() * 4400;
                         npcs.add(n);
                         break;
                     }
@@ -918,8 +919,7 @@ public class Simulation implements Serializable {
         // zyskują pasywny przepływ wiedzy i stabilizację morale (symulacja "szlaku jedwabnego").
         applyCulturalExchange(dt);
 
-        // Wewnątrz metody public void update(float dt) - na samym końcu, tuż przed zamykającą klamrą methody:
-        processInterTribeRelations(dt);
+        updateMarkets(dt);
 
         // Aktualizacja tornada
         if (tornadoActive) {
@@ -1208,7 +1208,7 @@ public class Simulation implements Serializable {
         Tree best = null;
         double bd = radius * radius;
         for (Tree t : trees) {
-            if (t.dead) {
+            if (t.dead || t.size < 0.6 * t.maxSize) {   // mlodnik zostaje, az podrosnie
                 continue;
             }
             double dx = (t.x + 0.5) - x, dy = (t.y + 0.5) - y, d = dx * dx + dy * dy;
@@ -1246,8 +1246,8 @@ public class Simulation implements Serializable {
         ResourceNode best = null;
         double bd = radius * radius;
         for (ResourceNode n : nodes) {
-            if (n.depleted || !world.isWalkable(n.x, n.y)) {
-                continue;
+            if (n.depleted || n.type == ResourceNode.Type.SAND || !world.isWalkable(n.x, n.y)) {
+                continue;   // piasek zostal tylko w starych zapisach i do niczego nie sluzy
             }
             double dx = (n.x + 0.5) - x, dy = (n.y + 0.5) - y, d = dx * dx + dy * dy;
             if (d < bd) {
@@ -1292,10 +1292,28 @@ public class Simulation implements Serializable {
         return (world.inBounds(x, y) && world.isWater(x, y)) ? new int[]{x, y} : null;
     }
 
+    private boolean nearHome(double x, double y, double r) {
+        for (Tribe t : tribes) {
+            double dx = t.homeX - x, dy = t.homeY - y;
+            if (t.granary != null && dx * dx + dy * dy < r * r) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static final double REPLANT = 0.75;      // jak czesto drwal zostawia po sobie sadzonke
+
     public void chopTree(Tree t) {
         t.dead = true;
         trees.remove(t);
         treeAt[t.x][t.y] = false;
+        // drwal sadzi w miejsce scietego: bez tego las w zasiegu kazdej osady znikal do ostatniego pnia
+        double soil = world.soilAt(t.x, t.y);
+        if (soil > 0 && world.isWalkable(t.x, t.y) && rng.nextDouble() < REPLANT && !nearHome(t.x, t.y, 20)) {   // przy domach zostaje miejsce na pola
+            trees.add(new Tree(t.x, t.y, 0.1, rng.nextLong(), soil));
+            treeAt[t.x][t.y] = true;
+        }
     }
 
     public void gatherNode(ResourceNode n) {
@@ -1712,7 +1730,9 @@ public class Simulation implements Serializable {
             for (int tr = 0; tr < 100; tr++) {
                 int x = spot[0] + rng.nextInt(11) - 5, y = spot[1] + rng.nextInt(11) - 5;
                 if (world.inBounds(x, y) && world.isWalkable(x, y) && world.soilAt(x, y) > 0) {
-                    npcPending.add(new Npc(x + 0.5, y + 0.5, colony, rng));
+                    Npc settler = new Npc(x + 0.5, y + 0.5, colony, rng);
+                    settler.age = 60 + rng.nextDouble() * 1500;   // w droge ruszaja dorosli, nie niemowleta
+                    npcPending.add(settler);
                     break;
                 }
             }
@@ -2075,6 +2095,9 @@ public class Simulation implements Serializable {
                 markVictory(champ);
                 return champ;
             }
+        }
+        if (surviveDays > 0) {
+            return null;      // cel brzmi "przetrwaj N dni": Pomnik nie konczy takiego scenariusza przed czasem
         }
         for (Tribe t : tribes) {
             if (t.granary == null || t.monument == null) {
@@ -2893,39 +2916,17 @@ public class Simulation implements Serializable {
      * Zamienia relacje dyplomatyczne w twarde mechaniki: handel generuje
      * jedzenie, wojna je odbiera.
      */
-    private void processInterTribeRelations(double dt) {
+    private void updateMarkets(double dt) {
         interTribeTimer += dt;
         if (interTribeTimer < INTER_TRIBE_INTERVAL) {
             return;
         }
         interTribeTimer = 0;
-
-        for (int i = 0; i < tribes.size(); i++) {
-            Tribe a = tribes.get(i);
-            if (a.granary == null || tribePopulation(a.id) == 0) {
-                continue;
-            }
-
-            for (int j = i + 1; j < tribes.size(); j++) {
-                Tribe b = tribes.get(j);
-                if (a.diplomacy.isAllied(b.id) && a.canTrade() && b.canTrade()) {
-                    // Handel: sojusz + technologia TRADE u obu = bonus jedzenia
-                    a.deposit(Resource.FOOD, (int) (5 * a.cropBonus()));
-                    b.deposit(Resource.FOOD, (int) (5 * b.cropBonus()));
-                    addEvent("event.trade_route", a.id, b.id);
-                } else if (a.diplomacy.isAtWar(b.id)) {
-                    // Wojna: rabowanie zapasów (strona słabsza populacyjnie traci zapasy)
-                    Tribe victim = tribePopulation(a.id) < tribePopulation(b.id) ? a : b;
-                    if (victim.take(Resource.FOOD, 10)) {
-                        addEvent("event.raid.resources", victim.id, -1);
-                    }
-                }
-            }
-            // Rynek generuje złoto z nadwyżki surowców (symulacja wymiany z wędrownymi kupcami)
-            if (a.market != null) {
-                if (a.stock(Resource.WOOD) > 20 || a.stock(Resource.STONE) > 15) {
-                    a.deposit(Resource.GOLD, 1);
-                }
+        for (Tribe t : tribes) {
+            // Rynek sprzedaje nadwyzke surowcow wedrownym kupcom
+            if (t.granary != null && t.market != null && tribePopulation(t.id) > 0
+                    && (t.stock(Resource.WOOD) > 20 || t.stock(Resource.STONE) > 15)) {
+                t.deposit(Resource.GOLD, 1);
             }
         }
     }
@@ -2936,14 +2937,6 @@ public class Simulation implements Serializable {
      */
     public int applyCropTechBonus(Tribe t, int baseAmount) {
         return (int) (baseAmount * t.cropBonus());
-    }
-
-    /**
-     * Modyfikator szansy na wyleczenie z choroby (HERBALISM daje +10%). Wywołaj
-     * w miejscu, gdzie sprawdzasz czy chory NPC wraca do zdrowia.
-     */
-    public boolean applyHerbalismHealCheck(Tribe t, double baseChance) {
-        return rng.nextDouble() < (baseChance * t.healthBonus());
     }
 
     /**
@@ -3314,6 +3307,8 @@ public class Simulation implements Serializable {
                     unlock(Achievement.SCENARIO_RACE);
                 case "barren" ->
                     unlock(Achievement.SCENARIO_BARREN);
+                case "deluge" ->
+                    unlock(Achievement.SCENARIO_DELUGE);   // brak tej linii zamykal Dluga noc i Pozoge na zawsze
                 case "night" ->
                     unlock(Achievement.SCENARIO_NIGHT);
                 case "blaze" ->
@@ -3491,34 +3486,6 @@ public class Simulation implements Serializable {
         }
         if (pendingSfx == null) {
             pendingSfx = new java.util.ArrayList<>();
-        }
-    }
-
-    /**
-     * AURA POMNIKA: stojacy cud buduje slawe (prestiz rosnie z czasem - progi
-     * 40/50 bonusow handlu, wiedzy i morale staja sie osiagalne po ~15-20 min
-     * posiadania), a sojusznicy w zasiegu czerpia natchnienie (kulturalna
-     * grawitacja cudu).
-     */
-    private void applyMonumentAura() {
-        for (Tribe t : tribes) {
-            if (t.monument == null || t.granary == null || tribePopulation(t.id) == 0) {
-                continue;
-            }
-            t.prestige = Math.min(100.0, t.prestige + 0.05);     // +0.05/s -> prog 40 po ~13 min
-            if (t.prestige > 20) {
-                t.morale = Math.min(1.0, t.morale + 0.0008);     // duma z rosnacej slawy
-            }
-            for (Tribe o : tribes) {                              // blask na sojusznikow w zasiegu
-                if (o == t || o.granary == null || tribePopulation(o.id) == 0
-                        || !areAllied(t.id, o.id)) {
-                    continue;
-                }
-                if (Math.hypot(o.homeX - t.monument.x, o.homeY - t.monument.y) < 90) {
-                    o.morale = Math.min(1.0, o.morale + 0.0004);
-                    o.knowledge = Math.min(1.0, o.knowledge + 0.0002);
-                }
-            }
         }
     }
 
@@ -3801,6 +3768,17 @@ public class Simulation implements Serializable {
             t.bonfire.unlit = false;
             t.unlitFor = 0;
         }
+    }
+
+    /** Ilu ludzi osady jest teraz przy ktorym zadaniu. */
+    public int[] atTasks(int id) {
+        int[] n = new int[Npc.Task.values().length];
+        for (Npc p : npcs) {
+            if (!p.dead && p.group == id) {
+                n[p.task.ordinal()]++;
+            }
+        }
+        return n;
     }
 
     /**

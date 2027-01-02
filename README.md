@@ -6,7 +6,7 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 - Uruchomienie z kodu: `gradlew run`
 - Wydanie na Windows: `build-release.bat`
 
-## Aktualny patch: 27
+## Aktualny patch: 28
 
 | Patch | Commit | Co wniósł |
 |---|---|---|
@@ -36,27 +36,31 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 | 24 | `6ab226f` AOW_patch_24 | Niebo, pogoda i moce: smugi niskiego słońca, sina burza z błyskawicami, zawieja, gwiazdy i księżyc na wodzie, mocniejsze efekty mocy |
 | 25 | `2235e54` AOW_patch_25 | Ruch i gesty: cieśla z piłą, siew z ręki, słoma, ziemia i trociny spod narzędzi, powitania, pogawędki, taniec przy śpiewie, pochyleni starcy z laską, jagnięta przy matkach |
 | 26 | `4650f8a` AOW_patch_26 | Przegląd całości: koniec latającej deski i odrywających się gałęzi, tempo testowe do x40 (klawisz 0), miękkie granice łąk, jaśniejsze pniaki |
-| 27 | AOW_patch_27 | Przed wydaniem: śnieg na płotach, palisadach i gontach, jaśniejszy deszcz w dzień, spokojniejsze kałuże, klawisz 0 jak dawniej |
+| 27 | `0c79938` AOW_patch_27 | Przed wydaniem: śnieg na płotach, palisadach i gontach, jaśniejszy deszcz w dzień, spokojniejsze kałuże, klawisz 0 jak dawniej |
+| 28 | AOW_patch_28 | Mechaniki, część 1: ludzie kończą zaczętą pracę, lasy odrastają, kamień bliżej osad, Pomnik jako cel miasta, scenariusze przetrwania trwają do końca |
 
-## Patch 27: lista zmian
+## Patch 28: lista zmian
 
 **Zmienione pliki** (nowych nie ma)
 - `README.md`, `CLAUDE.md`
-- `src/main/java/pl/aevum/AevumApp.java`, `src/main/java/pl/aevum/sim/SimulationAppState.java`: klawisz 0 i liczenie tempa przywrócone do stanu z patcha 25
-- `src/main/java/pl/aevum/render/solid/SolidWorld.java`: śnieg na płocie i palisadzie, jaśniejsze słupki
-- `src/main/java/pl/aevum/render/solid/Nature.java`: żerdzie płotów nie są już czarne
-- `src/main/java/pl/aevum/render/solid/Carpentry.java`, `src/main/java/pl/aevum/render/solid/Joinery.java`: śnieg w szczelinach gontu i łupku
-- `assets/Shaders/Timber.frag`: odblask śniegu pod okapami
-- `assets/Shaders/Terrain.frag`: kałuże ciemniejsze, o miękkich brzegach
-- `src/main/java/pl/aevum/render/RenderAppState.java`: jaśniejszy deszcz
+- `src/main/java/pl/aevum/npc/Npc.java`: rozpoczęta praca jest kończona, większy urobek kamienia i złota, następne zlecenie, gdy pierwszego nie da się wykonać
+- `src/main/java/pl/aevum/sim/Tribe.java`: liczba górników zależna od ludności, biblioteka także w czasie wojny, odkładanie na Pomnik
+- `src/main/java/pl/aevum/sim/Simulation.java`: sadzenie drzew, głazy na łąkach, wiek na starcie, cel scenariuszy przetrwania, odblokowanie po „Potopie", usunięty piasek i martwy kod
+- `src/main/java/pl/aevum/sim/Diplomacy.java`: pusta klasa, potrzebna tylko starym zapisom
+- `src/main/java/pl/aevum/render/RenderAppState.java`: usunięte Rok obfitości oraz druga fala mrozu i drugi pożar
+- `src/main/java/pl/aevum/AevumApp.java`: lista braków do Pomnika z nowymi kosztami, biblioteką i targiem
 
-**Tempo testowe:** klawisz `0`: pierwsze wciśnięcie x5, każde następne o 1 więcej, do x40. Klawisze `1`, `2`, `3` wracają do x1, x2, x4.
+**Zasady, które się zmieniły**
+- Pomnik: 22 kamienia, 8 złota, 50% wiedzy, a do tego biblioteka i targ (było 14 kamienia, 4 złota i 50% wiedzy).
+- „Przetrwaj N dni" kończy się dopiero po N dniach. Pomnik nie skraca takiego scenariusza.
+- Drwal w trzech przypadkach na cztery sadzi nowe drzewo, ale nie bliżej niż 20 pól od środka osady. Młodych drzew nie ścina.
+- Głazy na łąkach pojawiają się tylko w nowych światach.
 
 ## Jak sprawdzić, czy patch wszedł w całości
 
 1. Rozpakuj ZIP w katalogu repo, z nadpisaniem plików.
 2. `git status` powinien pokazać dokładnie pliki z listy powyżej.
-3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_27`, i wypchnij.
+3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_28`, i wypchnij.
 4. Na GitHubie ten plik ma pokazywać numer wgranego patcha.
 
 Jeśli numer się nie zmienił, patch nie został wgrany.

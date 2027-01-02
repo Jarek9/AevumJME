@@ -35,7 +35,8 @@ public class Tribe implements java.io.Serializable {
     public int livestock;        // liczba oswojonych zwierząt w zagrodzie
     public double penYield;      // akumulator produkcji jedzenia z zagrody
     public double morale = 0.4;  // 0..1, podnoszone integracją, opada z czasem
-    public Diplomacy diplomacy;
+    public transient boolean saving;   // miasto odklada kamien i zloto na Pomnik
+    public Diplomacy diplomacy;   // nieuzywane; zostaje, bo jest w starych zapisach
     public final Set<Tech> researchedTechs = EnumSet.noneOf(Tech.class);
     public Tech currentResearch;          // null = brak badań
     public int researchProgress;          // jednostki zasobów zebrane do celu
@@ -170,11 +171,14 @@ public class Tribe implements java.io.Serializable {
             stoneReserve = WORKSHOP_STONE;
         } else if (market == null) {
             stoneReserve = MARKET_STONE;
+        } else if (monument == null && library != null && knowledge >= MONUMENT_KNOWLEDGE) {
+            stoneReserve = Npc.MONUMENT_STONE;      // miasto juz stoi: odklada na Pomnik
         } else if (townhall == null) {
             stoneReserve = TOWNHALL_STONE;
         } else if (forge == null) {
             stoneReserve = FORGE_STONE;
         }
+        saving = stoneReserve == Npc.MONUMENT_STONE;
         // === 0. SYTUACJE NADZWYCZAJNE ===
         Building dmg = damagedBuilding();
         if (dmg != null) {
@@ -241,13 +245,13 @@ public class Tribe implements java.io.Serializable {
         } else if (wood < 30) {                                     // uzupelnianie zapasu
             addJob(Npc.Task.GATHER_WOOD, 58, homeX, homeY);
         }
-        if (stone < 10) {                                           // KAMIEN musi konkurowac z drewnem,
-            addJob(Npc.Task.GATHER_MINERAL, 70, homeX, homeY);      // inaczej zbieracze zawsze wybieraja las
-            addJob(Npc.Task.GATHER_MINERAL, 66, homeX, homeY);
-        } else if (stone < 30) {
-            addJob(Npc.Task.GATHER_MINERAL, 56, homeX, homeY);
+        if (stone < (saving ? Npc.MONUMENT_STONE + 6 : 30)) {        // KAMIEN musi konkurowac z drewnem,
+            int miners = stone < 10 || saving ? 2 + pop / 18 : 1 + pop / 30;  // inaczej zbieracze zawsze wybieraja las
+            for (int i = 0; i < miners; i++) {
+                addJob(Npc.Task.GATHER_MINERAL, (stone < 10 ? 70 : 58) - 2 * i, homeX, homeY);
+            }
         }
-        if (stock(Resource.GOLD) < 6) {
+        if (stock(Resource.GOLD) < (saving ? Npc.MONUMENT_GOLD + 2 : 6)) {
             addJob(Npc.Task.GATHER_MINERAL, 64, homeX, homeY);      // zloto: kuznia, ksiegi, Pomnik
         }
 
@@ -361,11 +365,12 @@ public class Tribe implements java.io.Serializable {
 
         // === 8. ROZWOJ (dopiero gdy osada stoi na nogach) ===
         if (canDevelop) {
-            if (library == null && knowledge >= 0.2 && !threatened && wood >= 5 && stone >= 4) {
-                addJob(Npc.Task.BUILD_LIBRARY, 60, homeX, homeY);
+            if (library == null && knowledge >= 0.2 && wood >= 5 && stone >= 4) {   // wroga ma sie prawie zawsze
+                addJob(Npc.Task.BUILD_LIBRARY, 66, homeX, homeY);
             }
             if (monument == null && knowledge >= MONUMENT_KNOWLEDGE   // takze w czasie wojny: wroga ma sie prawie zawsze
-                    && stone >= 14 && stock(Resource.GOLD) >= 4) {
+                    && library != null && market != null   // pomnik to ukoronowanie osady, nie jeden z pierwszych budynkow
+                    && stone >= Npc.MONUMENT_STONE && stock(Resource.GOLD) >= Npc.MONUMENT_GOLD) {
                 addJob(Npc.Task.BUILD_MONUMENT, 50, homeX, homeY);
             }
             if (townhall == null && market != null && wood >= TOWNHALL_WOOD && stone >= TOWNHALL_STONE) {
@@ -376,14 +381,14 @@ public class Tribe implements java.io.Serializable {
             }
         }
 
-        if (id == 0 && sim.elapsed % 8 < 1.1) {
-            java.util.List<TribeJob> dbg = new java.util.ArrayList<>(currentJobs);
-            dbg.sort((p, q) -> Double.compare(q.priority, p.priority));
-//            System.out.println("JOBS pop=" + pop + " food=" + food + " wood=" + wood
-//                    + " stone=" + stone + " gold=" + stock(Resource.GOLD)
-//                    + " know=" + String.format("%.2f", knowledge)
-//                    + " mill=" + (mill != null) + " market=" + (market != null)
-//                    + " -> " + dbg);
+        // Kto juz jest przy robocie, zajmuje jedno zlecenie: inaczej co sekunde szedlby ktos nastepny,
+        // az cala osada rabalaby jedno drzewo.
+        int[] busy = sim.atTasks(id);
+        for (TribeJob j : currentJobs) {
+            if (busy[j.task.ordinal()] > 0) {
+                busy[j.task.ordinal()]--;
+                j.claimed = true;
+            }
         }
 
         applyPassiveEffects();
@@ -494,16 +499,6 @@ public class Tribe implements java.io.Serializable {
         return hasTech(Tech.POTTERY) ? 1f + Tech.POTTERY.bonus : 1f;
     }
 
-    public boolean canTrade() {
-        return hasTech(Tech.TRADE);
-    }
-
-//    public boolean areAlliedTo(int otherTribeId) {
-//        // Uproszczone sprawdzenie relacji dla aury (odwrócone wywołanie do Simulation)
-//        // Jeśli Simulation nie jest tu dostępne, można to rozwiązać przekazując relacje z zewnątrz.
-//        // W ostateczności wystarczy sprawdzić wewnętrzną mapę sojuszy z klasy Diplomacy, jeśli istnieje.
-//        return this.diplomacy != null && this.diplomacy.isAllied(otherTribeId);
-//    }
     private void readObject(java.io.ObjectInputStream in)
             throws java.io.IOException, ClassNotFoundException {
         in.defaultReadObject();

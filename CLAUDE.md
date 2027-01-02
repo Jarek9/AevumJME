@@ -1,6 +1,6 @@
 # CLAUDE.md: kontekst dla kolejnych sesji
 
-Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 27**.
+Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 28**.
 
 ## Zasady współpracy
 
@@ -125,6 +125,17 @@ Patch 27, zima z bliska i deszcz:
 - Rodzaj `LOG` (kora) stojący pionowo jest o połowę ciemniejszy. Na słupki i żerdzie używać `PILE` z `water` = -9.
 - Barwa deszczu: `wMul` w `RenderAppState.applyDaylight`.
 
+### Mechaniki (przegląd po patchu 27, prace w patchach 28-30)
+
+Zostają: pory roku, pogoda, opał, mróz, zbiory, szkodniki, potrzeby, zawody, terminowanie, groby, kolonie, migracje, uchodźcy, pomoc sojuszników, ucieczka i poddanie, modlitwy, święte miejsca, wilki, wszystkie moce i scenariusze.
+Usunięte w 28: piasek jako surowiec, Rok obfitości, zdublowane fala mrozu i pożar w rendererze, szlaki i rajdy bez skutku, druga aura Pomnika, system `Diplomacy`. Wartości enumów, klasa `Diplomacy` i pola stanu zostają ze względu na stare zapisy.
+
+- `Npc.decide`, sekcja 3a: praca z ważnym celem (`stillWorthIt`) trwa do 110 s, a potrzeby przerywają ją później niż zwykle. RAID i MUSTER celowo poza listą, do patcha 30.
+- `Tribe.saving`: osada z młynem, piekarnią, warsztatem, targiem i biblioteką odkłada na Pomnik. Koszty są w `Npc.MONUMENT_*` i z nich korzysta też HUD.
+- `Simulation.chopTree` sadzi drzewo. Bez tego las w promieniu 70 pól znikał do zera, a osady stały bez drewna. Blisko domów nie sadzi, bo zabierał miejsce polom.
+
+Pomiar bez gracza, 6 światów po 40 dni (ziarna 1-6, piaskownica), patch 27 → 28: budynków na osadę 20. dnia 3,1 → 6,8; kamień w spichlerzu 0,9 → 11,7; udane wyprawy po surowiec (4 światy, 20 dni) 0,2% → 33%; wygrane bez gracza 1/6 → 3/6; ludzie bez zajęcia 23% → 13% czasu. Morale i wiedza nadal prawie wszędzie 100%. Światy są chaotyczne: pojedyncze ziarno niczego nie dowodzi.
+
 ## Sprawdzanie
 
 Środowisko Claude nie ma karty graficznej: zrzuty powstają w programowym OpenGL (`xvfb-run`), FPS jest nieznany, a dźwięku nie da się odsłuchać, tylko zmierzyć.
@@ -136,10 +147,13 @@ Przed oddaniem: kompilacja, zrzuty z pór roku, nocy i przybliżeń, krótka sym
 - Ocena nowej muzyki i efektów na słuch (od patcha 08). Nie wiadomo, jak gra chodzi na słabych i zintegrowanych kartach.
 - Tłumaczenia poprawione w patchu 15 bez udziału rodzimych użytkowników języka. Zrzuty na Steam: propozycje powstały przy patchu 26, do oceny Jarka.
 
-## Plan następnej iteracji: patch 28, wydanie 1.1.0
+## Plan następnej iteracji: patch 29, łaska i wędrowcy
 
-1. Uwagi Jarka po dłuższej grze, także na przyspieszonym tempie.
-2. Wynik próby `build-release.bat` na Windows i poprawki, jeśli coś nie zadziała.
-3. Zrzuty z żniw i bitwy, jeśli Jarek ich nie zrobi sam: potrzebny zapis gry z polami i wojną.
+1. Łaska jako koszt mocy: w scenariuszach moce kosztują wiarę, w piaskownicy są darmowe.
+2. Wędrowcy (kupiec, mędrzec, karawana, rozbójnicy) przeniesieni z `RenderAppState` do symulacji: tempo gry ich dotyczy i są w zapisie. Kupiec i karawana nie wysłuchują modlitw za gracza (dziś wołają `godBless`).
+3. Scenariusze przetrwania wymagają, by dożyła określona liczba ludzi.
 
-Uwagi Jarka do dźwięku i błędów mają pierwszeństwo.
+Patch 30: morale i wiedza (wolniejszy wzrost, prawdziwe spadki), technologie wolniej i zależnie od osady, wojny rzadsze, ale z bitwami, kronika bez powtórzeń. Po każdym patchu ten sam pomiar.
+Potem `AOW_steam_update.txt`: tekst mówi, że zasady się nie zmieniły, a od patcha 28 to nieprawda.
+
+Wynik `build-release.bat` na Windows oraz uwagi Jarka do dźwięku i błędów mają pierwszeństwo.

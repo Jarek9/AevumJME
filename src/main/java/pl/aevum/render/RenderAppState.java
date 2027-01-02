@@ -329,10 +329,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
     private float caravanX, caravanZ, caravanTimer = 55f;
     private int caravanTargetId = -1;
 
-    private float wildfireTimer = 20f;   // odliczanie do proby naturalnego pozaru (tylko w susze)
-    private float coldsnapTimer = 20f;   // odliczanie do fali mrozu (tylko w srogiej zamieci)
-    private float plentyTimer = 120f;    // odliczanie do proby Roku obfitosci (rzadkie, dobre czasy)
-    private float plentyGlowLeft;        // zlocista poswiata przechodzaca nad swiatem
     private final java.util.List<float[]> alarms = new java.util.ArrayList<>();  // {x, z, wiek} - czerwony alarm nad atakowana osada
     private float viewMinX, viewMaxX, viewMinZ, viewMaxZ;   // prostokat widocznosci w swiecie (z kamery)
     private com.jme3.scene.Node rootNode;      // uchwyt do sceny (Application nie ma getRootNode)
@@ -473,122 +469,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             }
         }
         return new float[]{cx, cz};
-    }
-
-    /**
-     * Rok obfitosci: rzadkie dobre wydarzenie w pogodne, spokojne czasy -
-     * obdarowuje wszystkie osady. Warunek: brak suszy i zamieci oraz przyzwoite
-     * srednie morale swiata. Przeciwwaga dla klesk.
-     */
-    private void updatePlenty(float tpf) {
-        if (plentyGlowLeft > 0f) {
-            plentyGlowLeft -= tpf;
-        }
-        if (droughtAmt > 0.3f || blizAmt > 0.3f) {
-            plentyTimer = 120f;
-            return;
-        }   // tylko lagodna aura
-        plentyTimer -= tpf;
-        if (plentyTimer > 0f) {
-            return;
-        }
-        plentyTimer = 150f + traderRng.nextFloat() * 120f;       // rzadkie: co 150-270 s
-        java.util.List<Tribe> live = new java.util.ArrayList<>();
-        double moraleSum = 0;
-        for (Tribe t : sim.getTribes()) {
-            if (t.granary != null && sim.tribePopulation(t.id) > 0) {
-                live.add(t);
-                moraleSum += t.morale;
-            }
-        }
-        if (live.size() < 2) {
-            return;                             // potrzeba zyjacego swiata
-        }
-        if (moraleSum / live.size() < 0.55) {
-            return;              // tylko gdy swiat sie ma dobrze
-        }
-        for (Tribe t : live) {
-            sim.godBless((int) t.homeX, (int) t.homeY, 1);       // zywnosc + zloto + morale kazdej osadzie
-        }
-        sim.addEvent("event.plenty", -1, -1);
-        plentyGlowLeft = 6f;                                     // zlocista poswiata nad krajobrazem
-        Soundscape ss = app.getStateManager().getState(SimulationAppState.class).getSoundscape();
-        if (ss != null) {
-            ss.stinger("festival");                 // radosny motyw (jak swieto, ale swiatowy)
-        }
-    }
-
-    /**
-     * Fala mrozu podczas srogiej zamieci: co jakis czas losowa osada traci
-     * troche jedzenia i morale. Odpowiednik pozaru dla zimy - czyni zamiec
-     * realnym zagrozeniem (reaguj Blogoslawienstwem/pogoda).
-     */
-    private void updateColdSnap(float tpf) {
-        if (blizAmt < 0.6f) {
-            coldsnapTimer = 20f;
-            return;
-        }
-        coldsnapTimer -= tpf;
-        if (coldsnapTimer > 0f) {
-            return;
-        }
-        coldsnapTimer = 30f + traderRng.nextFloat() * 40f;        // proba co 30-70 s
-        java.util.List<Tribe> live = new java.util.ArrayList<>();
-        for (Tribe t : sim.getTribes()) {
-            if (t.granary != null && sim.tribePopulation(t.id) > 0) {
-                live.add(t);
-            }
-        }
-        if (live.isEmpty()) {
-            return;
-        }
-        Tribe dest = live.get(traderRng.nextInt(live.size()));
-        int food = Math.min(dest.stock(Resource.FOOD), 6);
-        if (food > 0) {
-            dest.take(Resource.FOOD, food);            // zamarzniete/zuzyte zapasy
-        }
-        dest.morale = Math.max(0, dest.morale - 0.12);
-        sim.addEvent("event.coldsnap", dest.id, -1);
-        alarmAt((float) dest.homeX, (float) dest.homeY);         // wizualny sygnal (jak przy zagrozeniu)
-        Soundscape ss = app.getStateManager().getState(SimulationAppState.class).getSoundscape();
-        if (ss != null) {
-            ss.stinger("coldsnap");
-        }
-    }
-
-    /**
-     * Naturalny pozar lasu podczas suszy: co jakis czas zaplon losowego zywego
-     * drzewa i okolicy. Zamienia susze w realne zagrozenie - gracz musi
-     * reagowac (Deszcz/Rozkwit).
-     */
-    private void updateWildfire(float tpf) {
-        if (droughtAmt < 0.6f) {
-            wildfireTimer = 20f;
-            return;
-        }   // tylko przy wyraznej suszy
-        wildfireTimer -= tpf;
-        if (wildfireTimer > 0f) {
-            return;
-        }
-        wildfireTimer = 25f + traderRng.nextFloat() * 35f;        // kolejna proba za 25-60 s
-        java.util.List<Tree> trees = new java.util.ArrayList<>();
-        for (Tree t : sim.getTrees()) {
-            if (!t.dead && !inSettlement(t.x + 0.5f, t.y + 0.5f)) {
-                trees.add(t);
-            }
-        }
-        if (trees.isEmpty()) {
-            return;
-        }
-        Tree src = trees.get(traderRng.nextInt(trees.size()));
-        int r = 2 + traderRng.nextInt(2);                         // niewielki, ale rozprzestrzeniony ogien
-        sim.godFire(src.x, src.y, r);
-        igniteAt(src.x + 0.5f, src.y + 0.5f, r);
-        sim.addEvent("event.wildfire", -1, -1);
-        Soundscape ss = app.getStateManager().getState(SimulationAppState.class).getSoundscape();
-        if (ss != null) {
-            ss.stinger("fire");
-        }
     }
 
     /**
@@ -1965,9 +1845,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             updateSage(tpf);
             updateBandit(tpf);
             updateCaravan(tpf);
-            updateWildfire(tpf);
-            updateColdSnap(tpf);
-            updatePlenty(tpf);
             updateFestivals(tpf);
             for (int i = alarms.size() - 1; i >= 0; i--) {
                 alarms.get(i)[2] += tpf;
@@ -2779,26 +2656,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         }
         if (flashLeft > 0f && farBolt) {
             solid.farBolt(farX, farZ, flashLeft / 0.45f);
-        }
-
-        // ROK OBFITOSCI: cieply zloty deszcz iskier-klosow nad kazda osada (swiatowe swieto)
-        if (plentyGlowLeft > 0f) {
-            float pt = (System.currentTimeMillis() % 1000000L) / 1000f;
-            float pf = Math.min(1f, plentyGlowLeft / 6f);
-            for (Tribe t : sim.getTribes()) {
-                if (t.granary == null || sim.tribePopulation(t.id) == 0) {
-                    continue;
-                }
-                float cx = (float) t.homeX, cz = (float) t.homeY, g0 = heightAt(cx, cz);
-                for (int k = 0; k < 34; k++) {
-                    float ang = hash01(k, 3.1f) * 6.283f;
-                    float rr = hash01(k, 5.9f) * 6f;
-                    float fall = ((pt * 0.5f + hash01(k, 7.3f)) % 1f);   // klosy opadaja z gory
-                    float sx = cx + (float) Math.cos(ang) * rr;
-                    float sz = cz + (float) Math.sin(ang) * rr;
-                        solid.glow().star(sx, g0 + 5f - fall * 5f, sz, 0.42f, hash01(k, 2.2f), 1f, 0.82f, 0.30f, (float) Math.sin(Math.PI * fall) * pf);
-                }
-            }
         }
 
         // FORTYFIKACJA (moc Boga): szary pierscien walu obronnego + wznoszace sie iskry-kamienie
