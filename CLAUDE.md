@@ -1,6 +1,6 @@
 # CLAUDE.md: kontekst dla kolejnych sesji
 
-Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 14**.
+Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 15**.
 
 ## Zasady współpracy
 
@@ -59,6 +59,12 @@ Klasy w `render/solid`: `Ground` (teren i mapa zużycia), `Crowd` (instancje sia
 - Jarek potrafi wgrać patch bez `README.md` i `CLAUDE.md`: porównywać kod, nie sam numer.
 - Klasy zapisywane do pliku mają `serialVersionUID = 1L`; nowe pola w nich muszą mieć bezpieczną wartość po wczytaniu starego zapisu.
 - Dojrzała osada (55 osób) ma około 300 jedzenia, 65-100 drewna i 50-80 kamienia: do tego dobrane są progi stosów przy spichlerzu.
+- Interfejs liczy się w jednostkach ekranu 1080p, a `guiNode` jest skalowany przez `Scale.now()` (automat: 0,65 do 1 na małych ekranach, potem co 0,25). Szerokość i wysokość brać z `uiW()` i `uiH()`, kursor dzielić przez skalę. Wyjątek: `pickGround` chce surowych pikseli.
+- Zmiana języka lub skali przechodzi przez `setLanguage`, które buduje panele od nowa. Nowy panel dopisać tam.
+- Tłumaczenia to pliki ASCII z `\uXXXX`. Apostrof zawsze `\u2019`, bo zwykły znika w tekstach z `{0}`. Znaki spoza Latin Extended-A dopisać do `Type.MARKS`.
+- `insp.struct` dzieli się po spacjach na 14 nazw; spację w nazwie zapisać jako `_`.
+- Numery `{n}` w tłumaczeniu muszą być te same co w `messages.properties`. W pięciu językach były przesunięte.
+- Panel osady i pomoc stoją przy lewej krawędzi, więc jedno zamyka drugie. Sekcja trybu Boga odsuwa się w prawo od panelu osady.
 
 ## Sprawdzanie
 
@@ -68,13 +74,13 @@ Przed oddaniem: kompilacja, zrzuty z pór roku, nocy i przybliżeń, krótka sym
 ## Otwarte sprawy
 
 - Ocena nowej muzyki i efektów na słuch (od patcha 08). Nie wiadomo, jak gra chodzi na słabych i zintegrowanych kartach.
-- Tłumaczenia dodane przez Claude do przejrzenia, zrzuty ekranu na Steam do wymiany.
+- Tłumaczenia poprawione w patchu 15 bez udziału rodzimych użytkowników języka. Zrzuty ekranu na Steam do wymiany.
 
-## Plan następnej iteracji: patch 15, interfejs i pierwsze minuty
+## Plan następnej iteracji: patch 16, koniec gry i kronika
 
-1. Panele i podpowiedzi: spójny wygląd, czytelność na 1080p, 1440p i 4K, tekst wychodzący poza ramki we wszystkich językach.
-2. Pierwsze minuty gry: czy nowy gracz wie, co robić, i czy widzi skutek swoich mocy.
-3. Podpisy i dymki dla nowych rzeczy (ławy, strachy na wróble, dzieci).
-4. Przegląd tłumaczeń dodanych od patcha 03.
+1. Ekrany zwycięstwa i porażki, podsumowanie, przegląd osad, menu wyjścia: wygląd, skala, wszystkie języki.
+2. Kronika i osiągnięcia: czytelność, czy gracz zauważa ważne zdarzenia.
+3. Skutek mocy w obrazie: czy widać, kogo objęło błogosławieństwo, plaga i fortyfikacja.
+4. Długa symulacja na żywo: pamięć i płynność po kilkudziesięciu latach gry.
 
 Uwagi Jarka do dźwięku i błędów mają pierwszeństwo.

@@ -105,6 +105,22 @@ final class Wilds {
         trunks.clear();
     }
 
+    /** What of it is there, by the name it goes by on the screen, or null. */
+    String what(float x, float z) {
+        if (fox != null && Math.hypot(fox[0] - x, fox[1] - z) < 0.8) {
+            return "fox";
+        }
+        if (heron != null && heron[4] < 0f && Math.hypot(heron[0] - x, heron[1] - z) < 0.8) {
+            return "heron";
+        }
+        for (float[] d : ducks) {
+            if (Math.hypot(d[0] - x, d[1] - z) < 1.3) {
+                return "duck";
+            }
+        }
+        return null;
+    }
+
     // ---------------------------------------------------------------- the wood
 
     /** Whether its trunk is to be seen: no other tree stands before it. */

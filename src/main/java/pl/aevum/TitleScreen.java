@@ -21,6 +21,7 @@ import com.simsilica.lemur.Insets3f;
 import com.simsilica.lemur.Label;
 import pl.aevum.i18n.I18n;
 import pl.aevum.sim.Scenario;
+import pl.aevum.ui.Scale;
 import pl.aevum.ui.Skin;
 import pl.aevum.ui.TitleBanner;
 import pl.aevum.ui.Type;
@@ -44,14 +45,15 @@ public final class TitleScreen {
     }
 
     public void attach(Node guiNode, Camera cam) {
-        float w = cam.getWidth(), h = cam.getHeight();
+        float k = Scale.now(), w = cam.getWidth() / k, h = cam.getHeight() / k;
         node = new Node("title");
         node.attachChild(veil(w, h));
         column = Math.max(w * 0.27f, 260f);
         float cap = Math.min(h * 0.105f, w * 0.062f);
         letters = Math.max(18f, Math.min(34f, h * 0.030f));
         try {
-            Geometry banner = TitleBanner.build(app.getAssetManager(), TITLE, cap, System.nanoTime());
+            Geometry banner = TitleBanner.build(app.getAssetManager(), TITLE, cap * k, System.nanoTime());
+            banner.setLocalScale(1f / k, 1f / k, 1f);
             banner.setLocalTranslation(column, h * 0.97f - cap * 2.1f, 2f);
             node.attachChild(banner);
         } catch (RuntimeException | Error e) {   // brak krojow w systemie: zwykly napis
@@ -78,6 +80,7 @@ public final class TitleScreen {
         add(tr("btn.newgame", "New game"), src -> showScenarios());
         add(tr("btn.loadgame", "Load game"), src -> showSlots());
         add(tr("btn.sound", "Sound"), src -> showSound());
+        add(tr("god.sec.lang", "Language"), src -> showLanguages());
         add(tr("btn.licenses", "Licenses"), src -> app.openLicenses());
         add(tr("btn.exit", "Exit"), src -> app.stop());
         place();
@@ -112,6 +115,16 @@ public final class TitleScreen {
                 showSound();
             });
         }
+    }
+
+    /** Each under its own name; choosing one brings back the first menu, in it. */
+    private void showLanguages() {
+        open();
+        for (java.util.Locale l : AevumApp.LOCALES) {
+            add(tr("btn." + l.getLanguage(), l.getDisplayLanguage(l)), src -> app.setLanguage(l));
+        }
+        add(tr("btn.back", "Back"), src -> showMain());
+        place();
     }
 
     private void showSlots() {

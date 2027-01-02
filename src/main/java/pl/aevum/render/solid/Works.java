@@ -382,6 +382,16 @@ final class Works {
         }
     }
 
+    /** Whether one of the scarecrows stands there. */
+    boolean watched(float x, float z) {
+        for (float[] s : scarecrows) {
+            if (Math.hypot(s[0] - x, s[1] - z) < 0.8) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static void scarecrow(Carpentry c) {
         float[] pole = Carpentry.dye(0x94836A, 1f), straw = Carpentry.dye(0xDCC484, 1f);
         c.log(0f, -0.2f, 0f, 0.03f, 2.55f, 0f, 0.055f, 0.045f, Carpentry.PILE, 0.4f, pole, 0f, 0f, -99f);

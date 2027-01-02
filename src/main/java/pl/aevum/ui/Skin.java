@@ -77,13 +77,21 @@ public final class Skin {
         moved.put(Button.ButtonAction.Down, List.of(b -> tint(b, FACE_HOT, 0.72f)));
         moved.put(Button.ButtonAction.Up, List.of(b -> tint(b, b.isHighlightOn() ? FACE_HOT : FACE, 1f)));
         button.set("buttonCommands", moved);
-        com.jme3.font.BitmapFont letters = Type.at(16);
-        if (letters != null) {
-            label.set("font", letters);
-        }
+        letters();
         // Boxes within boxes show nothing of themselves; a panel is given its frame by hand.
         styles.getSelector(Container.ELEMENT_ID, NAME);
         styles.setDefaultStyle(NAME);
+    }
+
+    /** The usual letters, in the size that goes with the scale of the interface. */
+    public static void letters() {
+        int px = Math.round(16f * Scale.now());
+        com.jme3.font.BitmapFont letters = Type.at(px);
+        Attributes label = GuiGlobals.getInstance().getStyles().getSelector(Label.ELEMENT_ID, NAME);
+        if (letters != null) {
+            label.set("font", letters);
+            label.set("fontSize", px / Scale.now());
+        }
     }
 
     private static void tint(Button b, ColorRGBA hue, float k) {

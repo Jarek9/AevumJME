@@ -1109,7 +1109,8 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             }
             l.setCullHint(com.jme3.scene.Spatial.CullHint.Inherit);
             Vector3f ps = l.getPreferredSize();
-            l.setLocalTranslation(sp.x - ps.x * 0.5f, sp.y + ps.y, 4);
+            float k = pl.aevum.ui.Scale.now();   // rzut jest w kropkach ekranu, panele w swojej mierze
+            l.setLocalTranslation(sp.x / k - ps.x * 0.5f, sp.y / k + ps.y, 4);
         }
         java.util.Iterator<java.util.Map.Entry<Integer, Label>> it = nameLabels.entrySet().iterator();
         while (it.hasNext()) {
@@ -1118,6 +1119,15 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 e.getValue().removeFromParent();
                 it.remove();
             }
+        }
+    }
+
+    /** Inny jezyk albo inna wielkosc liter: podpisy i legenda powstaja od nowa. */
+    public void relabel() {
+        clearNameLabels();
+        if (mmLegend != null) {
+            mmLegend.removeFromParent();
+            buildMinimapLegend();   // dolaczy sie sama, gdy minimapa jest widoczna
         }
     }
 
@@ -1233,7 +1243,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             {"mm.bandit", "0.85,0.15,0.15"},
             {"mm.caravan", "0.70,0.75,0.35"},};
         for (String[] r : rows) {
-            Label l = new Label("* " + I18n.get(r[0]));
+            Label l = new Label("\u2022 " + I18n.get(r[0]));
             String[] c = r[1].split(",");
             l.setColor(new ColorRGBA(Float.parseFloat(c[0]), Float.parseFloat(c[1]), Float.parseFloat(c[2]), 1f));
             pl.aevum.ui.Type.set(l, 18f);
@@ -1888,9 +1898,9 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         if (mmNode != null && mmVisible) {
             // na srodku, a w waskim oknie dalej w lewo, zeby legenda nie wchodzila pod panel statusu
             float legend = mmLegend == null ? 0f : mmLegend.getPreferredSize().x;
-            mmX = Math.max(8f, Math.min((app.getCamera().getWidth() - MM_SIZE) * 0.5f,
-                    app.getCamera().getWidth() - 510f - MM_SIZE - legend - 20f));
-            mmY = app.getCamera().getHeight() - MM_SIZE - 12f;
+            float wide = app.getCamera().getWidth() / pl.aevum.ui.Scale.now();
+            mmX = Math.max(8f, Math.min((wide - MM_SIZE) * 0.5f, wide - 510f - MM_SIZE - legend - 20f));
+            mmY = app.getCamera().getHeight() / pl.aevum.ui.Scale.now() - MM_SIZE - 12f;
             mmNode.setLocalTranslation(mmX, mmY, 0);
             if (mmLegend != null && mmLegend.getParent() != null) {
                 // po PRAWEJ stronie minimapy, wyrownana do GORNEJ krawedzi (kontener rozwija sie w dol)
@@ -2865,6 +2875,11 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
 
     public float[] shown(Npc n) {
         return solid == null ? new float[]{(float) n.x, (float) n.y} : solid.shown(n);
+    }
+
+    /** Ozdoba pod kursorem, o ktorej symulacja nie wie (pies, lawa, strach na wroble), albo null. */
+    public String decor(float x, float z) {
+        return solid == null ? null : solid.what(x, z);
     }
 
     /** Dozynki w osadzie: kto akurat nie ma zajecia, ten tanczy. */

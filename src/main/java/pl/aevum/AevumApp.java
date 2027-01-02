@@ -49,6 +49,7 @@ import java.util.Locale;
 import java.util.Random;
 import pl.aevum.sim.Prayer;
 import pl.aevum.sim.Scenario;
+import pl.aevum.ui.Scale;
 import pl.aevum.ui.Skin;
 import pl.aevum.ui.Type;
 
@@ -97,7 +98,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
     private int helpOpen = -1;
     private float helpBarLeftX, helpBarRightX, helpBarTopY, helpBarBottomY, helpFlyoutLeftX, helpFlyoutTopY;
     private int brushRadius = 2;
-    private Label brushLabel, brushDesc, radiusLabel, vegLabel, dayLabel, seasonLabel, capLabel, volLabel, musLabel, gfxLabel, goalLabel, limitLabel;
+    private Label brushLabel, brushDesc, radiusLabel, vegLabel, dayLabel, seasonLabel, capLabel, volLabel, musLabel, gfxLabel, scaleLabel, goalLabel, limitLabel;
 
     private double vegMul = 1.0, dayLen = 150, seasonSev = 1.0, animalCap = 1.0;
     private double musMul = Math.max(0.0, Math.min(1.5, prefs.getDouble("music", 1.0)));   // glosnosc samej muzyki wzgledem reszty, zapamietana
@@ -204,17 +205,18 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         setDisplayFps(false);
 
         GuiGlobals.initialize(this);
+        Scale.fit(cam.getWidth(), cam.getHeight());
+        guiNode.setLocalScale(Scale.now(), Scale.now(), 1f);
         Skin.install(assetManager);   // wyglad, kroj i rozmiar liter wszystkich paneli - jedno zrodlo prawdy
 
         // wczytaj zapamietany jezyk UI (preferencja miedzy sesjami)
-        String savedLang = prefs.get("uiLang", null);
-        if (savedLang != null) {
-            for (Locale l : LOCALES) {
-                if (l.getLanguage().equals(savedLang)) {
-                    uiLocale = l;
-                    I18n.setLocale(l);
-                    break;
-                }
+        // The first time it speaks as the computer does, if it can.
+        String savedLang = prefs.get("uiLang", Locale.getDefault().getLanguage());
+        for (Locale l : LOCALES) {
+            if (l.getLanguage().equals(savedLang)) {
+                uiLocale = l;
+                I18n.setLocale(l);
+                break;
             }
         }
 
@@ -544,6 +546,39 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         rebuildHelpBar();
     }
 
+    /** Szerokosc i wysokosc ekranu w miarze, w ktorej ulozone sa panele. */
+    private float uiW() {
+        return cam.getWidth() / Scale.now();
+    }
+
+    private float uiH() {
+        return cam.getHeight() / Scale.now();
+    }
+
+    /** Dobiera wielkosc interfejsu do okna; gdy jest inna niz byla, panele powstaja od nowa. */
+    private void rescale() {
+        if (cam == null || guiNode == null || !Scale.fit(cam.getWidth(), cam.getHeight())) {
+            return;
+        }
+        guiNode.setLocalScale(Scale.now(), Scale.now(), 1f);
+        if (helpPanel == null) {
+            return;   // jeszcze nic nie zbudowano
+        }
+        Skin.letters();
+        setLanguage(uiLocale);
+    }
+
+    private static String scaleText() {
+        int p = Scale.asked();
+        return I18n.get("param.ui") + ": " + (p == 0 ? I18n.get("ui.auto") : p + "%");
+    }
+
+    private void stepScale(int by) {
+        Scale.step(by);
+        scaleLabel.setText(scaleText());
+        rescale();
+    }
+
     /**
      * Panel powitalny: jasno stawia cel gry i wskazuje kluczowe klawisze.
      * Wyświetlany raz na sesję, na starcie.
@@ -578,6 +613,17 @@ public class AevumApp extends SimpleApplication implements ActionListener {
 
         welcomePanel.addChild(spacer());
 
+        // the one thing to do first
+        Label first = new Label(I18n.get("welcome.first", I18n.get("brush.bless")));
+        first.setColor(new ColorRGBA(0.62f, 0.92f, 0.62f, 1f));
+        Type.set(first, 20f);
+        welcomePanel.addChild(first);
+        Label listen = new Label(I18n.get("welcome.pray"));
+        Type.set(listen, 20f);
+        welcomePanel.addChild(listen);
+
+        welcomePanel.addChild(spacer());
+
         // 5. Instrukcje / Akcje
         Label act1 = new Label(I18n.get("welcome.act1"));
         Label act2 = new Label(I18n.get("welcome.act2"));
@@ -606,8 +652,8 @@ public class AevumApp extends SimpleApplication implements ActionListener {
 
         // 7. Pozycjonowanie (środek ekranu, nad resztą UI)
         Vector3f size = welcomePanel.getPreferredSize();
-        float posX = (cam.getWidth() - size.x) * 0.5f;
-        float posY = (cam.getHeight() + size.y) * 0.5f;
+        float posX = (uiW() - size.x) * 0.5f;
+        float posY = (uiH() + size.y) * 0.5f;
 
         welcomePanel.setLocalTranslation(posX, posY, 20f);
 
@@ -628,6 +674,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
     private void toggleHelp() {
         showHelp = !showHelp;
         if (showHelp) {
+            closeInspect();              // both stand at the left edge
             positionHelp();
             guiNode.attachChild(helpPanel);
         } else {
@@ -642,7 +689,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
      */
     private void positionHelp() {
         Vector3f ps = helpPanel.getPreferredSize();
-        float top = cam.getHeight() - 20f;                 // stala gorna krawedz
+        float top = uiH() - 20f;                 // stala gorna krawedz
         helpPanel.setLocalTranslation(0, top, 5);          // dok do LEWEJ
         helpBarLeftX = 0f;
         helpBarRightX = ps.x;
@@ -795,6 +842,8 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         sLaws.addChild(paramRow(musLabel, src -> stepMusic(-1), src -> stepMusic(1)));
         gfxLabel = new Label(graphicsText());
         sLaws.addChild(paramRow(gfxLabel, src -> stepGraphics(-1), src -> stepGraphics(1)));
+        scaleLabel = new Label(scaleText());
+        sLaws.addChild(paramRow(scaleLabel, src -> stepScale(-1), src -> stepScale(1)));
 
         Container sWeather = flyoutBox();
         sWeather.addChild(actionButton("weather.clear", src -> setWeather(Simulation.Weather.CLEAR)));
@@ -1040,8 +1089,8 @@ public class AevumApp extends SimpleApplication implements ActionListener {
      * limit i zawijaja tekst - zakladki maja priorytet.
      */
     private void positionGod() {
-        float w = cam.getWidth();
-        if (w < 64f || cam.getHeight() < 64f) {
+        float w = uiW();
+        if (w < 64f || uiH() < 64f) {
             return;   // okno zminimalizowane - pomijamy uklad (wroci przy przywroceniu okna)
         }
         if (w < 1700f) {                                   // tryb okna / waski ekran                                  // tryb okna / waski ekran
@@ -1060,11 +1109,11 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             }
         }
         float barH = godPanel.getPreferredSize().y;;        // naturalna wysokosc (zawiera pionowe insety = grubosc)
-        godPanel.setPreferredSize(new Vector3f(cam.getWidth(), barH, 0));   // pelna szerokosc, ta sama wysokosc
+        godPanel.setPreferredSize(new Vector3f(uiW(), barH, 0));   // pelna szerokosc, ta sama wysokosc
         godPanel.setLocalTranslation(0, barH, 5);          // dok do dolu
         godBarTopY = barH;
         godPanelTopY = barH;                 // toast nad paskiem
-        godPanelRightX = cam.getWidth();
+        godPanelRightX = uiW();
         if (godFlyout != null) {
             repositionGodFlyout();
         }
@@ -1083,8 +1132,8 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         godOpen = i;
         godFlyout = godSections[i];
         Vector3f fs = godFlyout.getPreferredSize();
-        float tabX = godTabs[i].getWorldTranslation().x;                  // pozycja klikntej zakladki
-        float fx = Math.max(0f, Math.min(tabX, cam.getWidth() - fs.x));   // nad zakladka, w granicach ekranu
+        float tabX = godTabs[i].getWorldTranslation().x / Scale.now();                  // pozycja klikntej zakladki
+        float fx = flyoutX(tabX, fs.x);   // nad zakladka, w granicach ekranu
         float fy = godBarTopY + fs.y;
         godFlyout.setUserData("targetX", fx);
         godFlyout.setUserData("targetY", fy);
@@ -1094,9 +1143,12 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         godFlyoutTopY = fy;
         animatingPanels.add(godFlyout);
         guiNode.attachChild(godFlyout);
-        if (inspectPanel != null) {
-            rebuildInspect();   // wysunieta sekcja zmienia wysokosc listwy
-        }
+    }
+
+    /** Above its tab, inside the screen, and beside the settlement panel rather than under it. */
+    private float flyoutX(float tab, float width) {
+        float from = inspectPanel != null ? inspectLeftX + 8f : 0f;
+        return Math.max(0f, Math.min(Math.max(tab, from), uiW() - width));
     }
 
     private void repositionGodFlyout() {
@@ -1104,8 +1156,8 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             return;
         }
         Vector3f fs = godFlyout.getPreferredSize();
-        float tabX = godTabs[godOpen].getWorldTranslation().x;
-        float fx = Math.max(0f, Math.min(tabX, cam.getWidth() - fs.x));
+        float tabX = godTabs[godOpen].getWorldTranslation().x / Scale.now();
+        float fx = flyoutX(tabX, fs.x);
         float fy = godBarTopY + fs.y;
         godFlyout.setUserData("targetX", fx);
         godFlyout.setUserData("targetY", fy);
@@ -1122,16 +1174,13 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             godFlyout = null;
         }
         godOpen = -1;
-        if (inspectPanel != null) {
-            rebuildInspect();   // wysunieta sekcja zmienia wysokosc listwy
-        }
     }
 
     /**
      * Zmiana jezyka: przeladuj zasoby i przebuduj panele (etykiety tworzone sa
      * raz).
      */
-    private void setLanguage(Locale locale) {
+    void setLanguage(Locale locale) {
         uiLocale = locale;
         I18n.setLocale(locale);
         boolean helpWas = showHelp, godWas = showGod;
@@ -1157,11 +1206,23 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             positionGod();      // dokuje od razu do dolu - bez przeskoku
             guiNode.attachChild(godPanel);
         }
+        RenderAppState labels = stateManager.getState(RenderAppState.class);
+        if (labels != null) {
+            labels.relabel();   // imiona osad i legenda minimapy
+        }
         if (showHud) {
             rebuildHud();
         }
         if (inspectPanel != null) {
             rebuildInspect();
+        }
+        if (welcomePanel != null) {
+            dismissWelcome();
+            showWelcome();
+        }
+        if (inTitle && titleScreen != null) {
+            titleScreen.detach();
+            titleScreen.attach(guiNode, cam);
         }
         getContext().setTitle(I18n.get("app.title"));
         prefs.put("uiLang", locale.getLanguage());   // zapamietaj jezyk miedzy sesjami
@@ -1170,7 +1231,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
     /**
      * Kolejnosc jezykow dla klawisza L.
      */
-    private static final Locale[] LOCALES = {
+    static final Locale[] LOCALES = {
         Locale.ENGLISH, new Locale("pl"), new Locale("de"), new Locale("fr"),
         new Locale("es"), new Locale("cs"), new Locale("sv"),
         new Locale("pt"), new Locale("it")
@@ -1191,7 +1252,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
     }
 
     private void handleGodClick() {
-        Vector2f cur = inputManager.getCursorPosition();
+        Vector2f cur = inputManager.getCursorPosition().divide(Scale.now());   // w miarze paneli
         RenderAppState mm = stateManager.getState(RenderAppState.class);
         if (mm != null && mm.minimapClick(cur)) {
             return;   // klik w minimape = skok kamery (dziala zawsze)
@@ -1199,8 +1260,8 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         if (!showGod || selectedBrush == null) {
             return;
         }
-        if (cur.y <= godBarTopY) {
-            return; // klik w dolny pasek Boga
+        if (cur.y <= godBarTopY || overPanel(cur)) {
+            return; // klik w dolny pasek Boga albo w dowolny otwarty panel
         }
         if (godFlyout != null && cur.y <= godFlyoutTopY && cur.x >= godFlyoutLeftX && cur.x <= godFlyoutRightX) {
             return; // klik w wysunieta sekcje Boga (nad zakladka)
@@ -1223,7 +1284,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         if (renderer == null) {
             return;
         }
-        Vector3f hit = renderer.pickGround(cur);           // punkt na POWIERZCHNI terenu
+        Vector3f hit = renderer.pickGround(inputManager.getCursorPosition());           // punkt na POWIERZCHNI terenu
         if (hit == null) {
             return;
         }
@@ -1485,7 +1546,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         toastPanel.addChild(l);
         Vector3f size = toastPanel.getPreferredSize();
         float y = showGod ? godPanelTopY + size.y + 8f : size.y + 24f;
-        toastPanel.setLocalTranslation((cam.getWidth() - size.x) * 0.5f, y, 6);
+        toastPanel.setLocalTranslation((uiW() - size.x) * 0.5f, y, 6);
         guiNode.attachChild(toastPanel);
         toastTimer = TOAST_DURATION;
     }
@@ -1768,7 +1829,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         victoryBanner.addChild(actionButton("btn.continue", src -> continueAfterBanner()));
 
         Vector3f size = victoryBanner.getPreferredSize();
-        victoryBanner.setLocalTranslation((cam.getWidth() - size.x) * 0.5f, cam.getHeight() - 60f, 10);
+        victoryBanner.setLocalTranslation((uiW() - size.x) * 0.5f, uiH() - 60f, 10);
         guiNode.attachChild(victoryBanner);
         RenderAppState r = stateManager.getState(RenderAppState.class);
         if (r != null) {
@@ -1818,7 +1879,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         victoryBanner.addChild(newWorldBtn);
 
         Vector3f size = victoryBanner.getPreferredSize();
-        victoryBanner.setLocalTranslation((cam.getWidth() - size.x) * 0.5f, cam.getHeight() - 60f, 10);
+        victoryBanner.setLocalTranslation((uiW() - size.x) * 0.5f, uiH() - 60f, 10);
         guiNode.attachChild(victoryBanner);
 
         // Zamknij otwarte panele, żeby ekran końcowy był czysty
@@ -2294,6 +2355,10 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             return;
         }
         inspectTribeId = best.id;
+        if (showHelp) {
+            toggleHelp();                // both stand at the left edge
+            inspectTribeId = best.id;
+        }
         rebuildInspect();
     }
 
@@ -2402,7 +2467,11 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             t.bakery, t.well, t.healer, t.workshop, t.market, t.townhall,
             t.pen, t.bonfire, t.tavern};
         String[] tags = I18n.get("insp.struct").split(" ");
-        Container srow = new Container();
+        // trzy kolumny: czternascie wierszy wypychalo dol panelu poza ekran
+        Container srow = columns();
+        for (int i = 0; i < tags.length; i++) {
+            tags[i] = tags[i].replace('_', ' ');   // "Town Hall" to jedna nazwa
+        }
         for (int i = 0; i < key.length && i < tags.length; i++) {
             Building kb = key[i];
             if (kb != null) {
@@ -2416,11 +2485,11 @@ public class AevumApp extends SimpleApplication implements ActionListener {
                         r.highlightBuilding((float) kb.x, (float) kb.y);
                     }
                 });
-                srow.addChild(tb);
+                srow.addChild(tb, i / COLUMNS, i % COLUMNS);
             } else {
                 Label tag = new Label(tags[i] + " ");
                 tag.setColor(new ColorRGBA(0.45f, 0.45f, 0.50f, 1f));   // brak - szary
-                srow.addChild(tag);
+                srow.addChild(tag, i / COLUMNS, i % COLUMNS);
             }
         }
         bSec.content.addChild(srow);
@@ -2434,26 +2503,24 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         if (t.researchedTechs.isEmpty()) {
             tSec.content.addChild(new Label(I18n.get("inspect.tech.none")));
         } else {
+            Container known = columns();
+            int at = 0;
             for (Tech tech : t.researchedTechs) {
-                Label tl = new Label("  " + I18n.get(tech.key));
+                Label tl = new Label(I18n.get(tech.key) + " ");
                 tl.setColor(new ColorRGBA(0.5f, 0.9f, 0.5f, 1f));
-                tSec.content.addChild(tl);
+                known.addChild(tl, at / COLUMNS, at % COLUMNS);
+                at++;
             }
+            tSec.content.addChild(known);
         }
         if (t.currentResearch != null) {
             float pct = (float) t.researchProgress / t.currentResearch.cost;
-            int filled = (int) (pct * 10);
-            StringBuilder bar = new StringBuilder("[");
-            for (int bi = 0; bi < 10; bi++) {
-                bar.append(bi < filled ? "#" : ".");
-            }
-            bar.append("] ");
 
             // Pokazujemy aktualny bonus do szybkości badań (z technologii WRITING + biblioteka)
             float speedBonus = t.researchSpeedBonus();
             String speedInfo = String.format(Locale.US, " (x%.2f)", speedBonus);
 
-            Label rl = new Label("  " + I18n.get(t.currentResearch.key) + speedInfo + " " + bar.toString() + ((int) (pct * 100)) + "%");
+            Label rl = new Label("  " + I18n.get(t.currentResearch.key) + speedInfo + "  " + ((int) (pct * 100)) + "%");
             rl.setColor(new ColorRGBA(0.9f, 0.85f, 0.4f, 1f));
             inspectPanel.addChild(rl);
 
@@ -2485,21 +2552,18 @@ public class AevumApp extends SimpleApplication implements ActionListener {
                 t.monument != null ? yes : no,
                 hasLivingAlly(sim, t) ? yes : no)));
         inspectPanel.addChild(actionButton("ui.close", src -> closeInspect()));
+        styleFonts(inspectPanel, 18f);   // czcionka jak w G i H; przed pomiarem, bo zmienia rozmiar
         Vector3f size = inspectPanel.getPreferredSize();
         float dock = showGod ? godBarTopY : 0f;
-        if (godFlyout != null) {
-            dock = Math.max(dock, godFlyoutTopY);   // otwarta sekcja siega wyzej niz sam pasek
-        }
         float ix = 16f;                             // LEWY dolny rog
         float iy = size.y + dock + 28f;             // wyrazny odstep, panel nie dotyka listwy
-        iy = Math.min(iy, cam.getHeight() - 16f);   // ...ale nie wyzej niz gorna krawedz ekranu
+        iy = Math.min(iy, uiH() - 16f);   // ...ale nie wyzej niz gorna krawedz ekranu
 
         inspectPanel.setUserData("targetX", ix);
         inspectPanel.setUserData("targetY", iy);
 
         inspectTopY = iy;
         inspectLeftX = ix + size.x;   // prawa krawedz panelu stojacego po lewej (granica filtra klikniec)
-        styleFonts(inspectPanel, 18f);   // czcionka jak w G i H
         if (firstOpen) {
             inspectPanel.setLocalTranslation(-size.x, iy, 5);   // wjazd z LEWEJ krawedzi
             animatingPanels.add(inspectPanel);
@@ -2507,6 +2571,18 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             inspectPanel.setLocalTranslation(ix, iy, 5);
         }
         guiNode.attachChild(inspectPanel);
+        if (godFlyout != null && godFlyoutLeftX < inspectLeftX + 8f) {
+            repositionGodFlyout();    // the open section steps aside
+        }
+    }
+
+    /** Number of columns of the lists in the settlement panel. */
+    private static final int COLUMNS = 3;
+
+    private static Container columns() {
+        return new Container(new com.simsilica.lemur.component.SpringGridLayout(
+                com.simsilica.lemur.Axis.Y, com.simsilica.lemur.Axis.X,
+                com.simsilica.lemur.FillMode.Even, com.simsilica.lemur.FillMode.Even));
     }
 
     private static String fmt2(double v) {
@@ -2834,8 +2910,8 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             }
         }
         Vector3f size = overviewPanel.getPreferredSize();
-        overviewPanel.setLocalTranslation((cam.getWidth() - size.x) * 0.5f,
-                (cam.getHeight() + size.y) * 0.5f, 10);   // srodek ekranu
+        overviewPanel.setLocalTranslation((uiW() - size.x) * 0.5f,
+                (uiH() + size.y) * 0.5f, 10);   // srodek ekranu
         guiNode.attachChild(overviewPanel);
     }
 
@@ -2906,34 +2982,28 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         int slot = (int) (frac * 12);                                 // 12 segmentow doby
         StringBuilder bar = new StringBuilder();
         for (int i = 0; i < 12; i++) {
-            bar.append(i == slot ? "O" : ".");
+            bar.append(i == slot ? '\u2022' : '\u00b7');
         }
         String phaseKey;
-        String icon;
         boolean night = sim.isNight();
         RenderAppState rr = stateManager.getState(RenderAppState.class);
         boolean blood = sim.globalEvent.isBloodMoon();
         if (blood) {
             phaseKey = "hud.bloodmoon";
-            icon = "@";
         } // krwawy ksiezyc
         else if (night) {
             phaseKey = "hud.night";
-            icon = "@";
         } // ksiezyc
         else if (frac < 0.30) {
             phaseKey = "hud.dawn";
-            icon = "*";
         } // swit
         else if (frac < 0.70) {
             phaseKey = "hud.day2";
-            icon = "#";
         } // slonce
         else {
             phaseKey = "hud.dusk";
-            icon = "*";
         }                    // zmierzch
-        Label l = new Label(I18n.get("hud.clock", icon + bar.toString(), I18n.get(phaseKey)));
+        Label l = new Label(I18n.get("hud.clock", bar.toString(), I18n.get(phaseKey)));
         l.setColor(blood ? new ColorRGBA(1f, 0.35f, 0.32f, 1f) // krwawy ksiezyc - czerwien
                 : night ? new ColorRGBA(0.55f, 0.6f, 0.9f, 1f) // noc - chlodny blekit
                         : new ColorRGBA(1f, 0.85f, 0.5f, 1f));   // dzien - cieply zloty
@@ -3075,7 +3145,8 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             CollapsiblePanel prSec = hudSection("hud.sec.prayers", hudPrayersOpen, v -> hudPrayersOpen = v);
             for (Prayer p : sim.prayers) {
                 int secs = (int) Math.ceil(p.left);
-                Button line = Type.button(I18n.get(p.key(), tribeName(sim, p.tribeId)) + " (" + secs + "s)");
+                Button line = Type.button(I18n.get(p.key(), tribeName(sim, p.tribeId))
+                        + "  \u00bb " + answer(p.kind) + " (" + secs + "s)");
                 line.setColor(new ColorRGBA(1f, 0.92f, 0.55f, 1f));
                 final int tid = p.tribeId;
                 line.addClickCommands((Command<Button>) src -> jumpToTribe(tid));
@@ -3133,11 +3204,24 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         guiNode.attachChild(hudPanel);
     }
 
+    /** The name of the power that grants such a prayer. */
+    private static String answer(Prayer.Kind kind) {
+        return switch (kind) {
+            case RAIN ->
+                I18n.get("weather.rain");
+            case WARMTH ->
+                // lit beside the houses it warms; upon them it burns the stores
+                I18n.get("answer.beside", I18n.get("brush.fire"));
+            case HEAL, FOOD, PROTECT ->
+                I18n.get("brush.bless");
+        };
+    }
+
     private void positionHud() {
         Vector3f size = hudPanel.getPreferredSize();
-        hudPanel.setLocalTranslation(cam.getWidth() - size.x - 16f, cam.getHeight() - 16f, 5);
-        hudLeftX = cam.getWidth() - size.x - 16f;
-        hudBottomY = cam.getHeight() - 16f - size.y;
+        hudPanel.setLocalTranslation(uiW() - size.x - 16f, uiH() - 16f, 5);
+        hudLeftX = uiW() - size.x - 16f;
+        hudBottomY = uiH() - 16f - size.y;
     }
 
     /**
@@ -3424,7 +3508,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             godPanelRightX = x + size.x;
         }
         if (showHelp && helpPanel != null) {
-            float tx = 20f, ty = cam.getHeight() - 20f;   // pomoc zakotwiczona lewym GORNYM rogiem
+            float tx = 20f, ty = uiH() - 20f;   // pomoc zakotwiczona lewym GORNYM rogiem
             helpPanel.setLocalTranslation(tx, ty, 5);
             helpPanel.setUserData("targetX", tx);
             helpPanel.setUserData("targetY", ty);
@@ -3505,6 +3589,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         if (w < 64 || h < 64) {
             return;
         }
+        rescale();
         // wywolywane gdy framebuffer MA JUZ nowy rozmiar - jedyny bezpieczny moment na przeliczenie UI
         if (helpPanel != null && showHelp) {
             positionHelp();
@@ -3596,6 +3681,10 @@ public class AevumApp extends SimpleApplication implements ActionListener {
                 return I18n.get("obj.a." + a.species.name());
             }
         }
+        String decor = seen == null ? null : seen.decor(wx, wy);
+        if (decor != null) {
+            return I18n.get("obj.d." + decor);
+        }
         for (Building b : sim.getBuildings()) {
             if (Math.abs(b.x + 0.5 - wx) < 1.6 && Math.abs(b.y + 0.5 - wy) < 1.6) {
                 return I18n.get("obj.b." + b.type.name())
@@ -3633,6 +3722,20 @@ public class AevumApp extends SimpleApplication implements ActionListener {
     /**
      * Dymek pod kursorem - odswiezany 10x na sekunde, nie co klatke.
      */
+    /** Is the pointer over any open panel (the short messages and the tooltip itself do not count). */
+    private boolean overPanel(Vector2f cur) {
+        for (com.jme3.scene.Spatial c : guiNode.getChildren()) {
+            if (!(c instanceof Container box) || box == hoverPanel || box == toastPanel) {
+                continue;
+            }
+            Vector3f at = box.getLocalTranslation(), size = box.getSize();
+            if (cur.x >= at.x && cur.x <= at.x + size.x && cur.y <= at.y && cur.y >= at.y - size.y) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void updateHover(float tpf) {
         hoverTimer -= tpf;
         if (hoverTimer > 0f) {
@@ -3651,11 +3754,14 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         if (sim == null || r == null) {
             return;
         }
-        Vector2f cur = inputManager.getCursorPosition();
+        Vector2f dot = inputManager.getCursorPosition(), cur = dot.divide(Scale.now());   // kropki ekranu i miara paneli
         if (showGod && cur.y <= godBarTopY) {
             return;   // kursor nad listwa - nie pokazuj dymka
         }
-        Vector3f p = r.pickGround(cur);
+        if (overPanel(cur)) {
+            return;
+        }
+        Vector3f p = r.pickGround(dot);
         if (p == null) {
             return;
         }
@@ -3670,8 +3776,8 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         l.setColor(new ColorRGBA(0.95f, 0.93f, 0.82f, 1f));
         hoverPanel.addChild(l);
         Vector3f size = hoverPanel.getPreferredSize();
-        float hx = Math.min(cur.x + 18f, cam.getWidth() - size.x - 4f);
-        float hy = Math.min(cur.y + size.y + 18f, cam.getHeight() - 4f);
+        float hx = Math.min(cur.x + 18f, uiW() - size.x - 4f);
+        float hy = Math.min(cur.y + size.y + 18f, uiH() - 4f);
         hoverPanel.setLocalTranslation(hx, hy, 30);
         guiNode.attachChild(hoverPanel);
     }
@@ -3849,8 +3955,8 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         licensePanel.addChild(nav);
 
         Vector3f size = licensePanel.getPreferredSize();
-        licensePanel.setLocalTranslation((cam.getWidth() - size.x) * 0.5f,
-                (cam.getHeight() + size.y) * 0.5f, 40);
+        licensePanel.setLocalTranslation((uiW() - size.x) * 0.5f,
+                (uiH() + size.y) * 0.5f, 40);
         guiNode.attachChild(licensePanel);
     }
     
@@ -3886,8 +3992,8 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         quitPanel.addChild(actionButton("quit.exit", src -> stop()));
         quitPanel.addChild(actionButton("quit.cancel", src -> closeQuitMenu()));
         Vector3f size = quitPanel.getPreferredSize();
-        quitPanel.setLocalTranslation((cam.getWidth() - size.x) * 0.5f,
-                (cam.getHeight() + size.y) * 0.5f, 50);
+        quitPanel.setLocalTranslation((uiW() - size.x) * 0.5f,
+                (uiH() + size.y) * 0.5f, 50);
         styleFonts(quitPanel, 20f);
         guiNode.attachChild(quitPanel);
     }

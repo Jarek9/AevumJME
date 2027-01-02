@@ -1174,6 +1174,16 @@ public final class SolidWorld {
         return manners.at(n);
     }
 
+    /** What stands or goes there that the simulation knows nothing of, or null. */
+    public String what(float x, float z) {
+        if (children.at(x, z)) {
+            return "child";
+        }
+        String s = wilds.what(x, z);
+        s = s == null ? yard.what(x, z) : s;
+        return s == null && works.watched(x, z) ? "scarecrow" : s;
+    }
+
     /** It lifts its head and howls. */
     public void howl(Animal wolf) {
         herds.howl(wolf);

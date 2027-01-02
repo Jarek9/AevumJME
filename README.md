@@ -6,7 +6,7 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 - Uruchomienie z kodu: `gradlew run`
 - Wydanie na Windows: `build-release.bat`
 
-## Aktualny patch: 14
+## Aktualny patch: 15
 
 | Patch | Commit | Co wniósł |
 |---|---|---|
@@ -23,28 +23,28 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 | 11 | `8d00dcb` AOW_patch_11 | Budowa i pola: stosy na placu budowy, wiecha, oracz, snopy, strach na wróble, kopanie złóż; koniec chóralnych okrzyków i beczenia |
 | 12 | `9a461fe` AOW_patch_12 | Zwierzęta i dzicz: stada, które się pasą i kładą, wyjące wilki, lis, wiewiórka, dzięcioł, kaczki, czapla, klucze gęsi |
 | 13 | `9853747` AOW_patch_13 | Ludzie i codzienność: zabawy dzieci, rozmowy, ławy, tańce na festynie, powitania karawan, kaptury, śpiew przy ogniu |
-| 14 | AOW_patch_14 | Szlify: zwierzęta przy tempie x2 i x4, omijanie domów, wyrównana głośność, łagodniejsze wymagania dla słabszych kart |
+| 14 | `009cf8d` AOW_patch_14 | Szlify: zwierzęta przy tempie x2 i x4, omijanie domów, wyrównana głośność, łagodniejsze wymagania dla słabszych kart |
+| 15 | AOW_patch_15 | Interfejs i pierwsze minuty: skala do 4K i małych ekranów, tłumaczenia z ogonkami i akcentami, język na ekranie tytułowym, podpowiedź mocy przy prośbach |
 
-## Patch 14: lista zmian
+## Patch 15: lista zmian
+
+**Nowy plik**
+- `src/main/java/pl/aevum/ui/Scale.java`: wielkość interfejsu
 
 **Zmienione pliki**
 - `README.md`, `CLAUDE.md`
-- `src/main/java/pl/aevum/AevumApp.java`: samoczynne obniżenie jakości grafiki, gdy karta nie nadąża; niska jakość bez wygładzania krawędzi
-- `src/main/java/pl/aevum/audio/Sfx.java`: wyrównana głośność efektów
-- `src/main/java/pl/aevum/render/RenderAppState.java`: tempo gry przekazane do obrazu
-- `src/main/java/pl/aevum/render/solid/Herds.java`: zwierzęta nadążają przy x2 i x4 i obchodzą domy
-- `src/main/java/pl/aevum/render/solid/Manners.java`: ludzie wracający z ław nadążają przy x2 i x4
-- `src/main/java/pl/aevum/render/solid/Quality.java`: pamięta, czy jakość wybrał gracz
-- `src/main/java/pl/aevum/render/solid/SolidWorld.java`: podłączenie powyższych
-- `src/main/java/pl/aevum/render/solid/Works.java`: bruzdy tylko przy polu, nie na ulicach
-- `src/main/java/pl/aevum/render/solid/Yard.java`: śnieg na ławach
-- `src/main/resources/languageProperties/messages.properties`, `messages_cs.properties`, `messages_de.properties`, `messages_es.properties`, `messages_fr.properties`, `messages_it.properties`, `messages_pl.properties`, `messages_pt.properties`, `messages_sv.properties`: napis o obniżeniu jakości
+- `src/main/java/pl/aevum/AevumApp.java`: skala paneli, krótszy panel osady, podpowiedzi, powitanie, język systemu przy pierwszym uruchomieniu
+- `src/main/java/pl/aevum/TitleScreen.java`: wybór języka, skala
+- `src/main/java/pl/aevum/render/RenderAppState.java`: nazwy osad i minimapa w nowej skali, legenda zmienia język
+- `src/main/java/pl/aevum/render/solid/Children.java`, `src/main/java/pl/aevum/render/solid/SolidWorld.java`, `src/main/java/pl/aevum/render/solid/Wilds.java`, `src/main/java/pl/aevum/render/solid/Works.java`, `src/main/java/pl/aevum/render/solid/Yard.java`: podpisy pod kursorem
+- `src/main/java/pl/aevum/ui/Skin.java`, `src/main/java/pl/aevum/ui/Type.java`: litery malowane w skali ekranu, całe akcenty nad wielkimi literami
+- `src/main/resources/languageProperties/messages.properties`, `messages_cs.properties`, `messages_de.properties`, `messages_es.properties`, `messages_fr.properties`, `messages_it.properties`, `messages_pl.properties`, `messages_pt.properties`, `messages_sv.properties`: poprawione tłumaczenia i nowe napisy
 
 ## Jak sprawdzić, czy patch wszedł w całości
 
 1. Rozpakuj ZIP w katalogu repo, z nadpisaniem plików.
 2. `git status` powinien pokazać dokładnie pliki z listy powyżej.
-3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_14`, i wypchnij.
+3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_15`, i wypchnij.
 4. Na GitHubie ten plik ma pokazywać numer wgranego patcha.
 
 Jeśli numer się nie zmienił, patch nie został wgrany.

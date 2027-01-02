@@ -132,6 +132,18 @@ final class Children {
         }
     }
 
+    /** Whether one of them is there. */
+    boolean at(float x, float z) {
+        for (Band b : bands) {
+            for (Child c : b.all) {
+                if (!c.in && Math.hypot(c.x - x, c.z - z) < 0.7) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     // ---------------------------------------------------------------- the games
 
     private void band(Band b, float t, boolean out, SolidWorld.Sky sky) {

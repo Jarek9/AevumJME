@@ -63,6 +63,8 @@ final class Yard {
     private final List<float[]> houses = new ArrayList<>(), voices = new ArrayList<>();
     private final Mesh[] hen = new Mesh[FEATHERS.length * 4], washing = new Mesh[8];
     private Mesh seat;
+    /** Whether the hens are. */
+    private boolean out;
     private long known;
     private float bark = 6f, cluck = 3f;
 
@@ -156,6 +158,26 @@ final class Yard {
         dogs.removeIf(d -> living.stream().noneMatch(t -> t.id == d.village));
     }
 
+    /** What of the yard is there, by the name it goes by on the screen, or null. */
+    String what(float x, float z) {
+        for (Dog d : dogs) {
+            if (Math.hypot(d.x - x, d.z - z) < 0.7) {
+                return "dog";
+            }
+        }
+        for (Hen h : hens) {
+            if (out && Math.hypot(h.x - x, h.z - z) < 0.5) {
+                return "hen";
+            }
+        }
+        for (float[] b : benches) {
+            if (Math.abs(b[0] - x) < 0.5f && Math.abs(b[1] - z) < 0.8f) {
+                return "bench";
+            }
+        }
+        return null;
+    }
+
     List<float[]> benches() {
         return benches;
     }
@@ -219,7 +241,8 @@ final class Yard {
         float t = sky.lived;
         cluck -= t;
         bark -= t;
-        if (sky.night < 0.45f && !cold && sky.blizzard < 0.3f) {
+        out = sky.night < 0.45f && !cold && sky.blizzard < 0.3f;
+        if (out) {
             for (Hen h : hens) {
                 if (land.seen(h.x, h.z, 1f)) {
                     peck(h, t);

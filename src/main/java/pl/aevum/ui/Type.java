@@ -55,6 +55,8 @@ public final class Type {
     /** Of the old width: single words stray from the mean, and some of them have little room. */
     private static final float NARROW = 0.97f;
     private static final int FIRST = 32, LAST = 0x17F, MARGIN = 2;
+    /** The apostrophe, quotation marks and dashes of print. */
+    private static final String MARKS = "\u2018\u2019\u201c\u201d\u201e\u2013\u2014\u2026\u2022";
     /** Pairs that stand too far apart in capitals and round letters. */
     private static final String PAIRS = "AVAWAYATLTLVLYTaTeToTrTuTyVaVeVoWaWeWoYaYeYoFaFoPaPor.r,y.y,v.v,w.w,T.T,V.V,P.P,11";
 
@@ -67,11 +69,13 @@ public final class Type {
 
     /** Sets a label or a button in letters so many pixels high; what the engine's font would call that size. */
     public static void set(Label label, float size) {
-        int px = Math.max(8, Math.round(size));
+        float k = Scale.now();
+        int px = Math.max(8, Math.round(size * k));
         BitmapFont f = at(px);
         if (f != null) {
+            // Painted as large as it is shown, and laid out in the measure of the boards.
             label.setFont(f);
-            label.setFontSize(px);
+            label.setFontSize(px / k);
         } else {
             label.setFontSize(size);
         }
@@ -86,10 +90,11 @@ public final class Type {
 
     /** How broad a line comes out in letters of that size. */
     static float width(String text, float size) {
-        BitmapFont f = at(Math.max(8, Math.round(size)));
+        int px = Math.max(8, Math.round(size * Scale.now()));
+        BitmapFont f = at(px);
         com.jme3.font.BitmapText t = new com.jme3.font.BitmapText(f != null ? f
                 : GuiGlobals.getInstance().loadFont("Interface/Fonts/Default.fnt"));
-        t.setSize(f != null ? Math.max(8, Math.round(size)) : size);
+        t.setSize(f != null ? px / Scale.now() : size);
         t.setText(text);
         return t.getLineWidth();
     }
@@ -201,8 +206,20 @@ public final class Type {
                 all.append(c);
             }
         }
+        for (char c : MARKS.toCharArray()) {
+            if (f.canDisplay(c)) {
+                all.append(c);
+            }
+        }
         LineMetrics m = f.getLineMetrics("Agj", CONTEXT);
-        int up = (int) Math.ceil(m.getAscent()) + MARGIN, cell = up + (int) Math.ceil(m.getDescent()) + shade + MARGIN;
+        // A capital with a mark on it stands higher than the face says it does.
+        int high = (int) Math.ceil(m.getAscent()), low = (int) Math.ceil(m.getDescent());
+        for (int i = 0; i < all.length(); i++) {
+            java.awt.Rectangle b = box(f, all.charAt(i));
+            high = Math.max(high, -b.y);
+            low = Math.max(low, b.y + b.height);
+        }
+        int up = high + MARGIN, cell = up + low + shade + MARGIN;
         // Laid in rows on a sheet as broad as is needed to keep it about square.
         double area = 0;
         for (int i = 0; i < all.length(); i++) {
