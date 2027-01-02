@@ -242,6 +242,22 @@ final class Carpentry {
         }
     }
 
+    /** Paints what has been made since in the colour of the village that owns it. */
+    void paint(int since) {
+        for (int i = since; i < n; i++) {
+            col[i * 4 + 3] = -1f;
+        }
+    }
+
+    /** Makes metal of what has been made since: it throws back the sun. */
+    void gild(int since, float shine) {
+        for (int i = since; i < n; i++) {
+            tex[i * 4 + 2] = 43.4f;
+            tex[i * 4 + 3] = shine;
+            col[i * 4 + 3] = 0f;
+        }
+    }
+
     /** Makes coals of everything built since there were so many corners. */
     void kindle(int since, float what, float bright) {
         for (int i = since; i < n; i++) {

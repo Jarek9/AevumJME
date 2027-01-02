@@ -48,6 +48,9 @@ void main() {
     n = dot(n, vec3(-0.5145, 0.6860, -0.5145)) < 0.0 ? -n : n;
     vec3 rgb = look.rgb;
     float worn = look.a;
+    // Doors and shutters of a village are in its own colour, rubbed off here and there.
+    float painted = worn < -0.5 && kind < 28.5 ? livery.a > 0.01 ? 1.0 : 0.5 : 0.0;
+    worn = painted > 0.0 ? 0.0 : worn;
     // From far off the fine lines would only glitter.
     float fine = 1.0 - smoothstep(0.03, 0.10, length(fwidth(worldPos)));
     float seam = 1.0, mossy = 0.0, live = 0.0, shine = 0.0;
@@ -214,10 +217,27 @@ void main() {
     } else if (kind > 10.5) {
         // Hay and thatch: strands hanging down, combed one way, bleached outside and darker between.
         float round = v * 6.2832;
-        float strand = cnoise(vec2(v * 150.0, u * 3.2 + own * 30.0)) * 0.6 + cnoise(vec2(v * 320.0 + 7.0, u * 7.0)) * 0.4;
-        float wisp = cnoise(vec2(v * 46.0 + u * 2.5, u * 11.0 + own * 9.0));
-        rgb *= 0.50 + 0.72 * strand + 0.24 * wisp;
-        rgb *= 0.90 + 0.12 * sin(u * 21.0 + 1.5 * sin(round * 3.0));
+        // Each straw is thin: from farther off they run together into one smooth coat.
+        float dots = fwidth(v) * 620.0;
+        float strand = cnoise(vec2(v * 620.0, u * 2.6 + own * 30.0)) * 0.6 + cnoise(vec2(v * 1150.0 + 7.0, u * 5.0)) * 0.4;
+        strand = mix(strand, 0.5, smoothstep(0.35, 1.1, dots));
+        // Laid in bundles side by side.
+        float bundle = cnoise(vec2(v * 105.0 + 0.5 * sin(u * 4.0), u * 0.9 + own * 9.0));
+        bundle = mix(bundle, 0.5, smoothstep(0.5, 1.4, fwidth(v) * 105.0));
+        // And a dark seam where one bundle meets the next.
+        float seamy = speck(abs(fract(v * 52.0 + 0.10 * sin(u * 5.0 + floor(v * 52.0) * 2.3)) - 0.5), 0.16) * (1.0 - smoothstep(0.25, 0.7, fwidth(v) * 52.0));
+        rgb *= (0.54 + 0.62 * strand + 0.32 * bundle) * (1.0 - 0.20 * seamy);
+        if (worn > 0.2) {
+            // On a roof: gold while it is new, brown and then grey with the years; darker where the wet runs off.
+            float years = livery.a > 0.01 ? livery.a : 0.5;
+            rgb *= mix(vec3(1.06, 1.02, 0.94), vec3(0.74, 0.73, 0.73), smoothstep(0.30, 1.0, years));
+            rgb *= 0.86 + 0.16 * smoothstep(0.0, 2.2, u);
+            float shadyside = smoothstep(0.25, -0.35, dot(n, m_Sun));
+            mossy = smoothstep(0.55, 1.0, years) * (0.30 + 0.45 * shadyside);
+            worn = 0.0;
+        } else {
+            rgb *= 0.90 + 0.12 * sin(u * 21.0 + 1.5 * sin(round * 3.0));
+        }
     } else if (kind > 9.5) {
         // A cap, smooth and a little shiny, darker at the rim; a fly agaric has its flecks.
         float r = length(vec2(u, v));
@@ -270,6 +290,10 @@ void main() {
             mossy = 0.30 + 0.45 * smoothstep(0.15, 0.30, over);
         }
     }
+    if (painted > 0.75) {
+        float chipped = smoothstep(0.60, 0.72, cnoise(worldPos.xy * 7.0 + worldPos.z * 5.0));
+        rgb = mix(livery.rgb * (0.55 + 0.75 * clamp(dot(rgb, vec3(1.1)), 0.0, 1.2)), rgb, 0.18 + 0.60 * chipped);
+    }
     // Moss on what lies still and damp, thicker on top.
     float moss = smoothstep(0.52, 0.72, cnoise(worldPos.xz * 2.7 + own * 5.0) * 0.6 + cnoise(worldPos.xz * 9.0 + worldPos.y * 7.0) * 0.4 + 0.18 * n.y - 0.32 * (1.0 - mossy));
     rgb = mix(rgb, vec3(0.105, 0.150, 0.052) * (0.65 + 0.7 * cnoise(worldPos.xz * 23.0 + worldPos.y * 19.0)), moss * min(1.0, mossy * 1.6) * 0.80);
@@ -318,7 +342,7 @@ void main() {
     if (shine > 0.01) {
         // Steel and gold take the light of the sky, and throw back the sun.
         float bright = pow(max(0.0, dot(n, normalize(m_Sun + vec3(-0.5145, 0.6860, -0.5145)))), 24.0);
-        lit = lit * (0.72 + 0.50 * smoothstep(-0.2, 0.9, n.y)) + vec3(0.62, 0.62, 0.58) * bright * shine;
+        lit = lit * (0.72 + 0.50 * smoothstep(-0.2, 0.9, n.y)) + mix(vec3(0.62, 0.62, 0.58), rgb / max(0.05, max(rgb.r, max(rgb.g, rgb.b))) * 0.95, smoothstep(0.15, 0.5, rgb.r - rgb.b)) * bright * shine;
     }
     if (m_Wet > 0.02) {
         // Wet wood shines toward the light.
@@ -342,7 +366,7 @@ void main() {
         lit += rgb * vec3(1.0, 0.42, 0.11) * k * k * fract(m_Fires[i].w) * (0.25 + 0.75 * max(0.0, dot(n, d / max(len, 0.3)))) * 3.4 * m_Blaze;
     }
     lit += vec3(2.0, 0.55, 0.08) * ember * m_Blaze;
-    lit += vec3(1.9, 1.02, 0.34) * lamp;
+    lit += vec3(2.5, 1.38, 0.46) * lamp;
 #ifdef MIRROR
     // The water does the rest; it asks how high this is.
     gl_FragColor = vec4(lit, standing.y);

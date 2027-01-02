@@ -1,6 +1,6 @@
 # CLAUDE.md: kontekst dla kolejnych sesji
 
-Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 21**.
+Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 22**.
 
 ## Zasady współpracy
 
@@ -91,6 +91,10 @@ Klasy w `render/solid`: `Ground` (teren i mapa zużycia), `Crowd` (instancje sia
 - `Scenery.tile`: ostatnia liczba to próg gęstości. Powyżej 1 roślina pojawia się dopiero z bliska (`keep` do 2,3). Koszt `grow` 0,3-1,4 ms.
 - Kwiaty i krzewy z `Scenery` to ozdoba. Zbierane przez ludzi są `Flora`; krzewy ozdobne to leszczyna i żarnowiec, a owocowe głóg i róża, żeby się nie myliły.
 - Pochylenie wzdłuż stoku: oś obrotu `(-sz, 0, sx)`. Odwrotny znak zanurza zagon w ziemi.
+- Budynki: `livery.rgb` to barwa osady, a `livery.a` wiek domu (0,2-1; 0 znaczy brak). Zużycie -1 (`Carpentry.paint`) oznacza farbę, słoma ze zużyciem 0,3 to dach i starzeje się.
+- `Carpentry.gild` robi z brył metal (rodzaj 43, połysk w `grain.w`).
+- Pomnik: `Market.monument(c, x, z, stage)` ma cztery etapy i ruinę, powiększony 1,28 raza w `Village.build`. Ten sam mnożnik jest przy ogniu w `SolidWorld.building`.
+- Dokładne bryły domów powstają po dwie na klatkę, więc zrzuty budynków robić z `-Dsettle` co najmniej 6.
 
 ## Sprawdzanie
 
@@ -103,13 +107,13 @@ Przed oddaniem: kompilacja, zrzuty z pór roku, nocy i przybliżeń, krótka sym
 - Ocena nowej muzyki i efektów na słuch (od patcha 08). Nie wiadomo, jak gra chodzi na słabych i zintegrowanych kartach.
 - Tłumaczenia poprawione w patchu 15 bez udziału rodzimych użytkowników języka. Zrzuty ekranu na Steam do wymiany.
 
-## Plan następnej iteracji: patch 22, budynki i Pomnik
+## Plan następnej iteracji: patch 23, ludzie i zwierzęta
 
-1. Strzecha: gładkie snopki i równy okap zamiast plam, jaśniejszy grzbiet, mech od północy.
-2. Ściany: cieplejszy tynk i drewno, ślady wieku, mocniej świecące okna o zmierzchu.
-3. Obejścia: ogródki, studnie, drewno, ścieżki do drzwi, wyraźniejsze różnice między kulturami.
-4. Pomnik i cuda: większy efekt, złoto w słońcu, etapy budowy, światło po ukończeniu.
+1. Ludzie: czytelniejsze sylwetki z daleka, żywsze stroje w barwach osady, różnice wieku i zawodu.
+2. Ruch: płynniejszy chód i praca, gesty przy rozmowie, zabawie i ognisku.
+3. Zwierzęta: bogatsza sierść i wełna, gatunki łatwe do odróżnienia, zachowanie w stadzie.
+4. Wojownicy i wódz: wyraźna zbroja, chorągiew, połysk broni.
 
-Potem: 23 ludzie i zwierzęta, 24 niebo, pogoda i efekty mocy.
+Potem: 24 niebo, pogoda i efekty mocy.
 
 Uwagi Jarka do dźwięku i błędów mają pierwszeństwo.

@@ -130,7 +130,7 @@ final class Market {
         face(c, hi[0], hi[1], hi[2], hi[3], x, y, z, own, rgb);
     }
 
-    static void monument(Carpentry c, float x, float z) {
+    static void monument(Carpentry c, float x, float z, int stage) {
         float g = 0f, y = g - 0.12f;
         // Three steps, every stone of them seen.
         float[] half = {1.38f, 1.12f, 0.88f};
@@ -154,6 +154,7 @@ final class Market {
         c.block(x, y + 1.10f, z, v(0.74f, 0f, 0f), v(0f, 0.045f, 0f), v(0f, 0f, 0.74f), 0.7f, pale);
         for (int k = 0; k < 4; k++) {
             float nx = k == 0 ? 1f : k == 1 ? -1f : 0f, nz = k == 2 ? 1f : k == 3 ? -1f : 0f, ax = nz, az = -nx;
+            int plate = c.corners();
             c.beam(x + nx * 0.612f, y + 0.56f, z + nz * 0.612f, v(ax * 0.42f, 0f, az * 0.42f), v(0f, 0.30f, 0f), v(nx * 0.016f, 0f, nz * 0.016f), 0.5f, bronze);
             for (int i = 0; i < 5; i++) {
                 float w = i == 4 ? 0.18f : 0.32f - 0.03f * (i % 2), ly = y + 0.77f - 0.10f * i;
@@ -163,20 +164,56 @@ final class Market {
                 float u = i % 2 == 0 ? -0.37f : 0.37f, ly = y + 0.56f + (i < 2 ? -0.25f : 0.25f);
                 c.log(x + nx * 0.62f + ax * u, ly, z + nz * 0.62f + az * u, x + nx * 0.65f + ax * u, ly, z + nz * 0.65f + az * u, 0.026f, 0.016f, Carpentry.CAP, 0.4f, gold, 0f, 0f, 0f);
             }
+            c.gild(plate, 0.5f);
         }
         y += 1.145f;
         // The shaft, of six stones, each a little narrower; bands; a gilded point.
         float b0 = 0.44f, t0 = 0.25f, tall = 3.7f;
-        for (int k = 0; k < 6; k++) {
+        boolean done = stage == Village.DONE, ruin = stage == Village.RUIN;
+        int stones = stage == Village.WALLS ? 0 : stage == Village.RAFTERS ? 3 : ruin ? 2 : 6;
+        for (int k = 0; k < stones; k++) {
             float h = hash(x + k, z, 412), lo = b0 + (t0 - b0) * k / 6f, hi = b0 + (t0 - b0) * (k + 1) / 6f;
             taper(c, x, y + tall * k / 6f, z, lo, hi, tall / 6f - 0.018f, h, Carpentry.dye(k % 2 == 0 ? PALE : GREY, 0.92f + 0.14f * h));
         }
+        if (!done) {
+            if (ruin) {
+                broken(c, x, z);
+            } else {
+                staging(c, x, z, y + tall * stones / 6f);
+            }
+            return;
+        }
         for (float at : new float[]{0.03f, 0.166f, 0.835f}) {
             float w = b0 + (t0 - b0) * at + 0.028f;
-            c.block(x, y + tall * at, z, v(w, 0f, 0f), v(0f, 0.05f, 0f), v(0f, 0f, w), 0.4f, at > 0.5f ? gold : pale);
+            int since = c.corners();
+            c.block(x, y + tall * at, z, v(w, 0f, 0f), v(0f, 0.05f, 0f), v(0f, 0f, w), 0.4f, gold);
+            c.gild(since, 0.8f);
         }
         c.block(x, y + tall + 0.02f, z, v(t0 + 0.075f, 0f, 0f), v(0f, 0.045f, 0f), v(0f, 0f, t0 + 0.075f), 0.4f, pale);
+        int top = c.corners();
         taper(c, x, y + tall + 0.065f, z, t0 + 0.02f, 0.004f, 0.58f, 0.4f, gold);
+        // A sun of gold over it, its rays all round.
+        float sy = y + tall + 1.02f;
+        for (int k = 0; k < 16; k++) {
+            float p = k * 0.3927f, q = p + 0.3927f, far = k % 2 == 0 ? 0.52f : 0.40f;
+            // Broad side to where one looks from.
+            c.log(x + 0.707f * 0.23f * cos(p), sy + 0.23f * sin(p), z - 0.707f * 0.23f * cos(p), x + 0.707f * 0.23f * cos(q), sy + 0.23f * sin(q), z - 0.707f * 0.23f * cos(q), 0.048f, 0.048f, Carpentry.CAP, 0.4f, gold, 0f, 0f, 0f);
+            c.log(x + 0.707f * 0.27f * cos(p), sy + 0.27f * sin(p), z - 0.707f * 0.27f * cos(p), x + 0.707f * far * cos(p), sy + far * sin(p), z - 0.707f * far * cos(p), 0.036f, 0.006f, Carpentry.CAP, 0.4f, gold, 0f, 0f, 0f);
+        }
+        Wayside.ball(c, x, sy, z, 0.15f, GOLD);
+        c.gild(top, 1f);
+        for (int k = 0; k < 4; k++) {
+            // A bowl for fire on a post at each corner; what burns in them is lit by SolidWorld.
+            float bx = x + BOWL * (k < 2 ? 1f : -1f), bz = z + BOWL * (k % 2 == 0 ? 1f : -1f);
+            c.block(bx, 0.10f, bz, v(0.24f, 0f, 0f), v(0f, 0.12f, 0f), v(0f, 0f, 0.24f), 0.2f * k, grey);
+            taper(c, bx, 0.20f, bz, 0.15f, 0.11f, 0.72f, 0.2f * k, pale);
+            int bowl = c.corners();
+            c.turned(bx, 0.92f, bz, new float[]{0.07f, 0.17f, 0.25f, 0.28f, 0.22f}, new float[]{0f, 0.04f, 0.14f, 0.22f, 0.20f}, c.plain ? 8 : 14, Carpentry.CAP + 0.4f, gold, 0f);
+            c.gild(bowl, 0.9f);
+            bowl = c.corners();
+            c.turned(bx, 1.08f, bz, new float[]{0.20f, 0.02f}, new float[]{0f, 0.05f}, 8, Carpentry.CAP + 0.4f, Carpentry.dye(0x3A342E, 1f), 0f);
+            c.kindle(bowl, Carpentry.COALS + 0.4f, 1f);
+        }
         for (int k = 0; k < 2; k++) {
             // A sword cut into the two faces one sees, point down, in a wreath.
             float nx = k == 0 ? 1f : 0f, nz = 1f - nx, ax = nz, az = -nx;
@@ -193,6 +230,47 @@ final class Market {
         Wayside.flowers(c, x - 0.30f, g + 0.53f, z + 1.00f, true);
         Wayside.flowers(c, x + 0.45f, g + 0.53f, z + 1.02f, false);
     }
+
+    /** How far from the middle the bowls of fire stand, and how high the coals lie in them. */
+    static final float BOWL = 1.52f, COALS_AT = 1.12f;
+
+    /** Poles, planks and a crane about it while it goes up. */
+    private static void staging(Carpentry c, float x, float z, float high) {
+        float[] pole = Carpentry.dye(BOARD, 1.02f), rope = Carpentry.dye(HEMP, 1f);
+        float r = 0.98f, top = high + 0.9f;
+        for (int k = 0; k < 4; k++) {
+            float px = k < 2 ? r : -r, pz = k % 2 == 0 ? r : -r;
+            c.log(x + px, 0f, z + pz, x + px, top, z + pz, 0.055f, 0.045f, Carpentry.LOG, 0.2f * k, pole, 0f, 0.006f, 0f);
+        }
+        for (float y = 1.25f; y < top; y += 1.15f) {
+            for (int e = -1; e <= 1; e += 2) {
+                c.log(x - r - 0.15f, y, z + r * e, x + r + 0.15f, y, z + r * e, 0.042f, 0.040f, Carpentry.LOG, 0.3f, pole, 0f, 0f, 0f);
+                c.log(x + r * e, y + 0.07f, z - r - 0.15f, x + r * e, y + 0.07f, z + r + 0.15f, 0.042f, 0.040f, Carpentry.LOG, 0.6f, pole, 0f, 0f, 0f);
+                for (int k = 0; k < 2; k++) {
+                    c.beam(x + (r - 0.10f - 0.21f * k) * e, y + 0.14f, z, v(0.10f, 0f, 0f), v(0f, 0f, r + 0.1f), v(0f, 0.022f, 0f), 0.3f * k + 0.1f, Carpentry.dye(BOARD, 0.95f + 0.12f * k));
+                }
+            }
+            c.log(x - r, y - 1.1f, z + r, x + r, y, z + r, 0.032f, 0.030f, Carpentry.LOG, 0.7f, pole, 0f, 0f, 0f);
+        }
+        // The arm of the crane, and a stone on its way up.
+        c.log(x - r, top - 0.1f, z, x + r + 0.95f, top + 0.45f, z, 0.060f, 0.050f, Carpentry.LOG, 0.4f, pole, 0f, 0f, 0f);
+        float hx = x + r + 0.85f, hy = Math.max(0.9f, high * 0.55f);
+        c.log(hx, top + 0.42f, z, hx, hy, z, 0.014f, 0.014f, Carpentry.ROPE, 0.4f, rope, 0f, 0f, 0f);
+        c.block(hx, hy - 0.22f, z, v(0.24f, 0f, 0f), v(0f, 0.20f, 0f), v(0f, 0f, 0.24f), 0.5f, Carpentry.dye(PALE, 1f));
+        for (int k = 0; k < 5; k++) {
+            float h = hash(k, 3f, 414);
+            c.block(x - 1.45f + 0.46f * (k % 3), 0.17f + 0.34f * (k / 3), z + 1.75f - 0.1f * h, v(0.21f, 0f, 0.02f), v(0f, 0.17f, 0f), v(-0.02f, 0f, 0.19f), h, Carpentry.dye(k % 2 == 0 ? PALE : GREY, 0.9f + 0.2f * h));
+        }
+    }
+
+    /** The shaft lies beside its foot in pieces. */
+    private static void broken(Carpentry c, float x, float z) {
+        for (int k = 0; k < 9; k++) {
+            float h = hash(k, 5f, 415), d = 1.15f + 0.22f * k, a = 0.5f + 0.35f * (h - 0.5f);
+            c.crag(x + d * cos(a), 0.18f, z + d * sin(a), cos(h * 7), sin(h * 7), 0.40f - 0.025f * k, 0.27f, 0.30f, h, Carpentry.dye(k % 2 == 0 ? PALE : GREY, 0.82f + 0.2f * h), true);
+        }
+    }
+
 
     static void sword(Carpentry c, float x, float y, float z, float nx, float nz, float ax, float az, float b, float in, float[] rgb) {
         float[] at = {1.05f, 2.55f, 2.62f, 2.95f};

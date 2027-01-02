@@ -12,7 +12,9 @@ class Joinery {
     /** Two ways of building besides the four of Settlement.Style. */
     static final int PLANKED = 4, BARN = 5;
     static final int OAK = 0x8C7860, FRESH = 0xD6C096, BOARD = 0xA48E70, GREY = 0xB2ADA2, WARM = 0xB8AC98, IRON = 0x6E6A64, CHAR = 0x3A342E, GLASS = 0x46565E, LEAD = 0x7C8084, INSIDE = 0x2E2822, HEMP = 0xC4B48E, LOGS = 0xA08868;
-    static final int[] DAUB = {0xEADEC2, 0xE2D2B2, 0xEEE6D4, 0xDACAA8}, THATCH = {0xD4C09C, 0xC6B08C, 0xDCCAA6, 0xBEAA88}, SLATE = {0x8C96A0, 0x989298}, REED = {0xE6D6A4, 0xDCCC9C};
+    static final int[] DAUB = {0xF0E2C2, 0xE8D3A8, 0xF4EAD4, 0xE2CCA0}, THATCH = {0xD8C294, 0xCCB286, 0xDECCA0, 0xC4AC80}, SLATE = {0x8C96A0, 0x989298}, REED = {0xE8D8A2, 0xDECC98};
+    /** Told by its wear: straw that lies on a roof, in the weather. */
+    private static final float ROOF = 0.3f;
     static final int STRAW = Carpentry.HAY, PLASTER = 16;
 
     final int style;
@@ -592,6 +594,7 @@ class Joinery {
                 double a = Math.PI * shut;
                 float dx = ax * e * cos(a) + nx * sin(a), dz = az * e * cos(a) + nz * sin(a), px = -dz, pz = dx;
                 float hx = w[0] + ax * (GW + 0.055f) * e + nx * 0.065f, hz = w[2] + az * (GW + 0.055f) * e + nz * 0.065f, half = (GW + 0.035f) / 2f;
+                int since = c.corners();
                 for (int k = 0; k < 3; k++) {
                     float at = half * 2f * (k + 0.5f) / 3f, h = hash(k, e, 831);
                     c.beam(hx + dx * at, w[1], hz + dz * at, v(dx * half / 3f * 0.95f, 0f, dz * half / 3f * 0.95f), v(0f, GH + 0.03f, 0f), v(px * 0.014f, 0f, pz * 0.014f), h, Carpentry.dye(0x94806A, 0.88f + 0.22f * h));
@@ -601,6 +604,7 @@ class Joinery {
                         c.beam(hx + dx * half + px * 0.022f * f, w[1] + 0.19f * k, hz + dz * half + pz * 0.022f * f, v(0f, 0.028f, 0f), v(dx * half * 0.94f, 0f, dz * half * 0.94f), v(px * 0.010f, 0f, pz * 0.010f), 0.4f, Carpentry.dye(0x7A684E, 1f));
                     }
                 }
+                c.paint(since);
             }
         }
     }
@@ -647,10 +651,12 @@ class Joinery {
             }
             return;
         }
+        int since = c.corners();
         for (int k = 0; k < 4; k++) {
             float h = hash(k, style, 843);
             c.beam(wide * (k + 0.5f) / 4f, high / 2f, 0f, v(wide / 8f * 0.95f, 0f, 0f), v(0f, high / 2f - 0.01f, 0f), v(0f, 0f, 0.030f), h, Carpentry.dye(0x9A7C5A, 0.84f + 0.28f * h));
         }
+        c.paint(since);
         for (int f = -1; f <= 1; f += 2) {
             for (int k = 0; k < 2; k++) {
                 float y = high * (0.20f + 0.58f * k);
@@ -732,16 +738,16 @@ class Joinery {
             double r0 = i / (double) n, r1 = (i + 1.0) / n;
             float h = hash(i, v, 861);
             for (int k = 0; k < courses; k++) {
-                float from = k / (float) courses, to = Math.min(1f, (k + 1.12f) / courses);
-                float[] shade = Carpentry.dye(rgb, 0.90f + 0.14f * hash(i / 3, k, 862)), dark = Carpentry.dye(rgb, 0.56f);
-                float rag = 0.035f * (h - 0.5f), rag1 = 0.035f * (hash(i + 1, v, 861) - 0.5f);
+                float from = k / (float) courses, to = Math.min(1f, (k + 1.22f) / courses);
+                float[] shade = Carpentry.dye(rgb, 0.92f + 0.035f * k + 0.05f * hash(i / 3, k, 862)), dark = Carpentry.dye(rgb, 0.56f), under = Carpentry.dye(rgb, 0.80f);
+                float rag = 0.024f * (h - 0.5f), rag1 = 0.024f * (hash(i + 1, v, 861) - 0.5f);
                 for (int j = 0; j < fine; j++) {
                     // Each course stands off at its foot over the one below.
-                    float t0 = from + (to - from) * j / fine, t1 = from + (to - from) * (j + 1f) / fine, o0 = 0.075f * (1f - j / (float) fine), o1 = 0.075f * (1f - (j + 1f) / fine);
+                    float t0 = from + (to - from) * (j / (float) fine), t1 = from + (to - from) * ((j + 1f) / fine), o0 = 0.075f * (1f - j / (float) fine), o1 = 0.075f * (1f - (j + 1f) / fine);
                     strip(c, hip(style, r0, t0 + (j == 0 ? rag : 0f), o0), hip(style, r1, t0 + (j == 0 ? rag1 : 0f), o0), hip(style, r1, t1, o1), hip(style, r0, t1, o1), mid, i, t0, t1, shade);
                 }
                 // The cut ends under it.
-                float[] a = hip(style, r0, from + rag, 0.075f), b = hip(style, r1, from + rag1, 0.075f), d = hip(style, r1, from + rag1, k == 0 ? 0f : -0.03f), e = hip(style, r0, from + rag, k == 0 ? 0f : -0.03f);
+                float[] a = hip(style, r0, from + rag, 0.075f), b = hip(style, r1, from + rag1, 0.075f), d = hip(style, r1, from + rag1, k == 0 ? 0f : -0.06f), e = hip(style, r0, from + rag, k == 0 ? 0f : -0.06f);
                 if (k == 0) {
                     float[] la = v(a[0] * 0.985f, a[1] - thick, a[2] * 0.985f), lb = v(b[0] * 0.985f, b[1] - thick, b[2] * 0.985f), ua = v(a[0] * 0.78f, a[1] - thick + 0.10f, a[2] * 0.72f), ub = v(b[0] * 0.78f, b[1] - thick + 0.10f, b[2] * 0.72f);
                     strip(c, la, lb, b, a, mid, i, 0f, 0.1f, Carpentry.dye(rgb, 0.80f));
@@ -750,7 +756,8 @@ class Joinery {
                         c.corner(p[0], p[1], p[2], 0f, -1f, 0f, p[1], i * 0.05f, STRAW + 0.4f, 9f, dark, 0f);
                     }
                 } else {
-                    strip(c, e, d, b, a, mid, i, from, from + 0.02f, dark);
+                    // Seen edge on, and lit like the coat above it, or it would show as black specks.
+                    quad(c, e, d, b, a, 0f, 1f, 0f, STRAW + 0.4f, under, 0f);
                 }
             }
             for (int k = 0; k < 2; k++) {
@@ -797,7 +804,7 @@ class Joinery {
         float[][] p = {a, b, d, a, d, e};
         float[] s = {i, i + 1, i + 1, i, i + 1, i}, t = {t0, t0, t1, t0, t1, t1};
         for (int k = 0; k < 6; k++) {
-            c.corner(p[k][0], p[k][1], p[k][2], nx / l, ny / l, nz / l, t[k] * 3f, s[k] * 0.014f, STRAW + 0.4f, 9f, rgb, 0f);
+            c.corner(p[k][0], p[k][1], p[k][2], nx / l, ny / l, nz / l, t[k] * 3f, s[k] * 0.014f, STRAW + 0.4f, 9f, rgb, ROOF);
         }
     }
 
@@ -867,18 +874,18 @@ class Joinery {
     void ricked(Carpentry c, int v, int piece) {
         float low = eaves(style), high = ridge(style), run = halfZ + 0.42f, slope = (high - low) / run, along = halfX + 0.30f, thick = 0.26f, mid = low + 0.5f;
         int n = c.plain ? 12 : 44, courses = 5, fine = c.plain ? 1 : 3, rgb = THATCH[v + 1 & 3];
-        float[] dark = Carpentry.dye(rgb, 0.56f);
+        float[] dark = Carpentry.dye(rgb, 0.56f), under = Carpentry.dye(rgb, 0.80f);
         for (int e = -1; e <= 1; e += 2) {
             for (int i = 0; i < n; i++) {
                 if (!in(piece, (e > 0 ? 4 : 0) + i * 4 / n)) {
                     continue;
                 }
-                float x0 = -along + 2f * along * i / n, x1 = -along + 2f * along * (i + 1) / n, r0 = 0.035f * (hash(i, e + v, 861) - 0.5f), r1 = 0.035f * (hash(i + 1, e + v, 861) - 0.5f);
+                float x0 = -along + 2f * along * i / n, x1 = -along + 2f * along * (i + 1) / n, r0 = 0.024f * (hash(i, e + v, 861) - 0.5f), r1 = 0.024f * (hash(i + 1, e + v, 861) - 0.5f);
                 for (int k = 0; k < courses; k++) {
-                    float from = k / (float) courses, to = Math.min(1f, (k + 1.12f) / courses);
+                    float from = k / (float) courses, to = Math.min(1f, (k + 1.22f) / courses);
                     float[] shade = Carpentry.dye(rgb, 0.90f + 0.14f * hash(i / 2, k + 9 * e, 862));
                     for (int j = 0; j < fine; j++) {
-                        float t0 = from + (to - from) * j / fine, t1 = from + (to - from) * (j + 1f) / fine, o0 = 0.075f * (1f - j / (float) fine), o1 = 0.075f * (1f - (j + 1f) / fine), a = t0 + (j == 0 ? r0 : 0f), b = t0 + (j == 0 ? r1 : 0f);
+                        float t0 = from + (to - from) * (j / (float) fine), t1 = from + (to - from) * ((j + 1f) / fine), o0 = 0.075f * (1f - j / (float) fine), o1 = 0.075f * (1f - (j + 1f) / fine), a = t0 + (j == 0 ? r0 : 0f), b = t0 + (j == 0 ? r1 : 0f);
                         strip(c, slope(x0, a, o0, low, high, run, e), slope(x1, b, o0, low, high, run, e), slope(x1, t1, o1, low, high, run, e), slope(x0, t1, o1, low, high, run, e), mid, i, t0, t1, shade);
                     }
                     float[] a = slope(x0, from + r0, 0.075f, low, high, run, e), b = slope(x1, from + r1, 0.075f, low, high, run, e);
@@ -891,7 +898,7 @@ class Joinery {
                             c.log(x, a[1] - thick * (0.3f + 0.6f * g), a[2], x, a[1] - thick - 0.05f - 0.08f * g, a[2] + 0.06f * e, 0.017f, 0.006f, Carpentry.ROPE, g, Carpentry.dye(rgb, 0.85f + 0.25f * g), 0f, 0f, 0f);
                         }
                     } else {
-                        strip(c, slope(x0, from + r0, -0.03f, low, high, run, e), slope(x1, from + r1, -0.03f, low, high, run, e), b, a, mid, i, from, from + 0.02f, dark);
+                        quad(c, slope(x0, from + r0, -0.06f, low, high, run, e), slope(x1, from + r1, -0.06f, low, high, run, e), b, a, 0f, 1f, 0f, STRAW + 0.4f, under, 0f);
                     }
                 }
             }

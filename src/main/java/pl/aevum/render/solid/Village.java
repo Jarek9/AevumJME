@@ -166,6 +166,7 @@ final class Village {
                 j.shutters(c, j.style, 0f);
                 panes(c, j);
                 own(c, type, j);
+                steps(c, j, v);
             } else {
                 if (stage >= RAFTERS) {
                     j.rafters(c, j.style, false);
@@ -208,7 +209,8 @@ final class Village {
                 c.grow(since, 0f, 0f, 0f, 1.25f);
                 break;
             case MONUMENT:
-                Market.monument(c, 0f, 0f);
+                Market.monument(c, 0f, 0f, stage);
+                c.grow(since, 0f, 0f, 0f, 1.28f);
                 break;
             case MARKET:
                 for (int k = 0; k < 2; k++) {
@@ -261,7 +263,7 @@ final class Village {
     private static void door(Carpentry c, Joinery j) {
         float[] d = j.door(j.style);
         if (c.plain) {
-            Joinery.quad(c, v(d[0] - d[3], d[1], d[4] + 0.04f), v(d[0] + d[3], d[1], d[4] + 0.04f), v(d[0] + d[3], d[2], d[4] + 0.04f), v(d[0] - d[3], d[2], d[4] + 0.04f), 0f, 0f, 1f, Carpentry.CAP + 0.4f, Carpentry.dye(0x9A7C5A, 1f), 0f);
+            Joinery.quad(c, v(d[0] - d[3], d[1], d[4] + 0.04f), v(d[0] + d[3], d[1], d[4] + 0.04f), v(d[0] + d[3], d[2], d[4] + 0.04f), v(d[0] - d[3], d[2], d[4] + 0.04f), 0f, 0f, 1f, Carpentry.CAP + 0.4f, Carpentry.dye(0x9A7C5A, 1f), j.style == 2 ? 0f : -1f);
             return;
         }
         int since = c.corners();
@@ -286,6 +288,30 @@ final class Village {
         for (int k = 0; k < 6; k++) {
             float u = k == 0 || k == 3 || k == 5 ? -1f : 1f, t = k < 2 || k == 3 ? -1f : 1f;
             c.corner(d[0] + d[3] * 0.9f * u, d[1] + 0.02f + 0.025f * t, d[4] + 0.075f, 0f, 0f, 1f, 0.5f * u, 0.5f, LAMP + 0.3f, 9f, glass, 0f);
+        }
+    }
+
+    /** Flat stones from the door to the street, and a bed of flowers under the wall. */
+    private static void steps(Carpentry c, Joinery j, int v) {
+        float[] d = j.door(j.style);
+        float from = d[4] + (j.style == 2 ? 1.75f : d[1] > 0.3f ? 0.95f : 0.55f);
+        for (int k = 0; k < 7; k++) {
+            float h = hash(k, v, 1905), g = hash(v, k, 1906);
+            c.crag(d[0] + (k % 2 == 0 ? -0.19f : 0.19f) + 0.10f * (h - 0.5f), 0.03f, from + 0.27f * k, (float) Math.cos(h * 7), (float) Math.sin(h * 7), 0.25f + 0.06f * g, 0.085f, 0.19f + 0.05f * h, h, Carpentry.dye(0xC2BCAE, 0.84f + 0.28f * g), false);
+        }
+        if (j.style == 2 || j.style == Joinery.BARN) {
+            return;
+        }
+        int[] bloom = v == 0 ? new int[]{0xE8604C, 0xF6E8D8, 0xF0B43C} : new int[]{0x8C7CE0, 0xF4D8E4, 0xE886A8};
+        float side = j.halfX + 0.30f;
+        int n = c.plain ? 12 : 34;
+        for (int k = 0; k < n; k++) {
+            // Along the end wall, where nothing else stands.
+            float h = hash(k, v, 1907), g = hash(v, k, 1908), x = side + 0.26f * g, z = -j.halfZ * 0.8f + 1.15f * (k + h) / n * j.halfZ, a = h * 40f, up = 0.26f + 0.30f * h;
+            c.leaf(x, 0f, z, (float) Math.cos(a), (float) Math.sin(a), up, c.plain ? 0.06f : 0.034f, 0.7f, 0.05f, h, Carpentry.dye(k % 3 == 0 ? 0xA2BC70 : 0x86A85C, 0.85f + 0.3f * g));
+            if (k % 2 == 0) {
+                Wayside.ball(c, x, up + 0.05f, z, c.plain ? 0.07f : 0.055f, bloom[k / 2 % 3]);
+            }
         }
     }
 

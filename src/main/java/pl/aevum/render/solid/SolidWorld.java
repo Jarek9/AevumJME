@@ -912,8 +912,15 @@ public final class SolidWorld {
         if (b.type == Building.Type.BAKERY || b.type == Building.Type.FORGE) {
             glow = Math.max(glow, works ? 0.8f : 0f);
         }
-        float rising = stage < Village.DONE && Village.vent(b.type, look) == null && b.type != Building.Type.WORKSHOP && b.type != Building.Type.GRANARY ? Math.max(0.15f, (float) b.progress) : 1f;
-        still.add(village.of(b.type, look, stage, level), x, y, z, size, turned, 1f, glow, stage == Village.PLOT ? 1f : rising);
+        float rising = stage < Village.DONE && Village.vent(b.type, look) == null && b.type != Building.Type.WORKSHOP && b.type != Building.Type.GRANARY && b.type != Building.Type.MONUMENT ? Math.max(0.15f, (float) b.progress) : 1f;
+        if (b.type == Building.Type.MONUMENT && works) {
+            glow = 0.9f;
+        }
+        // Doors and shutters are painted in the colour of the village, and no two roofs are equally old.
+        ColorRGBA hue = tribe < 0 ? null : land.hue(tribe);
+        float age = 0.2f + 0.8f * own(b.shapeSeed, 7);
+        float r = hue == null ? 1f : 0.13f + 0.30f * hue.r * hue.r, g = hue == null ? 1f : 0.13f + 0.30f * hue.g * hue.g, bl = hue == null ? 1f : 0.13f + 0.30f * hue.b * hue.b;
+        still.add(village.of(b.type, look, stage, level), x, y, z, size, 0f, (float) Math.sin(turned * 0.5), 0f, (float) Math.cos(turned * 0.5), r, g, bl, hue == null ? 0f : age, 1f, 1f, glow, stage == Village.PLOT ? 1f : rising);
         if (!ruined && b.abandonedAt < 0) {
             this.works.site(b, stage, Village.ridge(b.type, look), x, y, z, size, turned, sky.lived, sky.view < 30f);
         }
@@ -943,6 +950,16 @@ public final class SolidWorld {
                 light(x, y + 0.9f, z, 7.5f, 0.25f + 0.65f * sky.night);
                 smoke.column(x, y + 1.1f, z, 0.9f, a, 8, 0.50f, 0.45f * (1f - 0.5f * sky.rain), 0.72f, 0.5f);
             }
+            return;
+        }
+        if (b.type == Building.Type.MONUMENT) {
+            if (sky.view < 60f) {
+                for (int k = 0; k < 4; k++) {
+                    float px = Market.BOWL * 1.28f * size * (k < 2 ? 1f : -1f), pz = Market.BOWL * 1.28f * size * (k % 2 == 0 ? 1f : -1f);
+                    fire(x + px * cos + pz * sin, y + Market.COALS_AT * 1.28f * size, z - px * sin + pz * cos, 0.34f, (a + 0.23f * k) % 1f);
+                }
+            }
+            light(x, y + 2.4f, z, 8f, 0.15f + 0.65f * sky.night);
             return;
         }
         if (glow > 0.1f) {
@@ -976,7 +993,7 @@ public final class SolidWorld {
 
     /** How bright a window is: they are lit one after another as it gets dark, and most are out by midnight. */
     private float lamps(long seed) {
-        float n = sky.night, due = 0.25f + 0.45f * own(seed, 9);
+        float n = sky.night, due = 0.16f + 0.42f * own(seed, 9);
         return Ground.smooth(due - 0.12f, due + 0.12f, n) * (0.75f + 0.25f * own(seed, 10));
     }
 
