@@ -165,7 +165,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         }
     }
     private boolean banditFacingLeft;
-    private final ColorRGBA tintBuf = new ColorRGBA(1f, 1f, 1f, 1f);   // bufor: zero alokacji na klatke
     private final List<float[]> souls = new ArrayList<>();   // {x, y, wiek}
     private static final float SOUL_LIFE = 30f;   // sekundy wznoszenia do zaniku
     private static final float[] ZERO12 = new float[12];
@@ -321,7 +320,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
     private int banditTargetId = -1;
     private float banditPulseTimer;   // odliczanie do kolejnego werbla napiecia (przyspiesza przy zblizeniu)
     private boolean bloodMoon;        // rzadka noc krwawego ksiezyca (zlowieszcza, smielsi rozbojnicy)
-    private float prevNightAmt;       // poprzednia wartosc nocy - do wykrycia zapadania zmroku
 
     // karawana sojusznicza: kursuje miedzy dwiema sprzymierzonymi osadami (zysk z sojuszu)
     private boolean caravanActive;
@@ -1204,7 +1202,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             Label l = nameLabels.get(t.id);
             if (l == null) {
                 l = new Label(t.name);
-                l.setColor(new ColorRGBA().interpolateLocal(tribeHue(t.id), ColorRGBA.White, 0.35f));   // czytelne na trawie i na ciemnym tle
+                l.setColor(new ColorRGBA().interpolateLocal(tribeHue(t.id), ColorRGBA.White, 0.55f));   // czytelne na trawie i na ciemnym tle
                 l.setBackground(new com.simsilica.lemur.component.QuadBackgroundComponent(new ColorRGBA(0.05f, 0.04f, 0.03f, 0.55f), 7f, 2f));
                 nameLabels.put(t.id, l);
                 app.getGuiNode().attachChild(l);
@@ -1706,24 +1704,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
     }
 
     // ---------- teren ----------
-    private ColorRGBA tileColor(int x, int z) {
-        Biome b = world.biomeAt(x, z);
-        ColorRGBA green = b.color;
-        double soil = world.soilAt(x, z);
-        if ((b != Biome.GRASS && b != Biome.FOREST) || soil <= 0) {
-            return green; // tylko zielone biomy maja trawe/snieg
-        }
-        float frac = (float) Math.max(0, Math.min(1, world.grassAt(x, z) / soil));
-        ColorRGBA bare = new ColorRGBA(green.r * 1.35f, green.g * 1.25f, green.b * 1.0f, 1f);
-        ColorRGBA c = new ColorRGBA(bare.r + (green.r - bare.r) * frac, bare.g + (green.g - bare.g) * frac,
-                bare.b + (green.b - bare.b) * frac, 1f);
-        float snow = snowAmt();
-        if (snow > 0) {
-            c = lerpColor(c, SNOW_COLOR, snow); // snieg na lakach zima
-        }
-        return c;
-    }
-
     /**
      * Ile sniegu (0..1) wg pory roku - tylko w glebokiej zimie.
      */
@@ -3550,19 +3530,6 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         viewMaxX = maxX;
         viewMinZ = minZ;
         viewMaxZ = maxZ;
-    }
-
-    /**
-     * Normalizacja kata do [-PI, PI].
-     */
-    private static float normAng(float a) {
-        while (a > Math.PI) {
-            a -= (float) (Math.PI * 2);
-        }
-        while (a < -Math.PI) {
-            a += (float) (Math.PI * 2);
-        }
-        return a;
     }
 
     private float inlandSignX(Tribe t) {

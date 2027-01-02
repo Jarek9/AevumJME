@@ -6,7 +6,7 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 - Uruchomienie z kodu: `gradlew run`
 - Wydanie na Windows: `build-release.bat`
 
-## Aktualny patch: 17
+## Aktualny patch: 18
 
 | Patch | Commit | Co wniósł |
 |---|---|---|
@@ -26,26 +26,23 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 | 14 | `009cf8d` AOW_patch_14 | Szlify: zwierzęta przy tempie x2 i x4, omijanie domów, wyrównana głośność, łagodniejsze wymagania dla słabszych kart |
 | 15 | `a190e12` AOW_patch_15 | Interfejs i pierwsze minuty: skala do 4K i małych ekranów, tłumaczenia z ogonkami i akcentami, język na ekranie tytułowym, podpowiedź mocy przy prośbach |
 | 16 | `3cdbfaa` AOW_patch_16 | Meteoryt niszczy dopiero przy uderzeniu; nowe plansze końca gry, pełna kronika i osiągnięcia, tabela osad, komunikaty o ważnych zdarzeniach |
-| 17 | AOW_patch_17 | Opisy scenariuszy i warunki odblokowania, szczegóły zapisów, strzałki i podpisy oddziałów na wojnie, bezpieczniejszy zapis |
+| 17 | `60d9b49` AOW_patch_17 | Opisy scenariuszy i warunki odblokowania, szczegóły zapisów, strzałki i podpisy oddziałów na wojnie, bezpieczniejszy zapis |
+| 18 | AOW_patch_18 | Lista braków do Pomnika, opisy mocy pod kursorem, zrzuty ekranu w stałym folderze, porządek w kodzie i tekstach |
 
-## Patch 17: lista zmian
-
-**Nowy plik**
-- `src/main/java/pl/aevum/SaveNote.java`: mały plik obok zapisu z dniem, liczbą ludzi i kroniką
+## Patch 18: lista zmian
 
 **Zmienione pliki**
 - `README.md`, `CLAUDE.md`
-- `src/main/java/pl/aevum/AevumApp.java`: zapis przez plik tymczasowy, kronika i licznik mocy po wczytaniu, komunikaty o wojnie, odgłosy plagi i tornada
-- `src/main/java/pl/aevum/TitleScreen.java`: opis scenariusza przed startem, szczegóły zapisów
-- `src/main/java/pl/aevum/audio/Soundscape.java`: odgłos tornada
-- `src/main/java/pl/aevum/render/RenderAppState.java`: strzałki marszu, podpisy osad z tłem, oddziały na minimapie
-- `src/main/resources/languageProperties/messages.properties`, `messages_cs.properties`, `messages_de.properties`, `messages_es.properties`, `messages_fr.properties`, `messages_it.properties`, `messages_pl.properties`, `messages_pt.properties`, `messages_sv.properties`: nowe napisy
+- `src/main/java/pl/aevum/AevumApp.java`: czego brakuje do Pomnika, opis mocy po najechaniu, folder zrzutów ekranu, usunięty martwy kod
+- `src/main/java/pl/aevum/render/RenderAppState.java`: jaśniejsze nazwy osad, usunięty martwy kod
+- `src/main/java/pl/aevum/render/solid/Fields.java`: usunięty martwy kod
+- `src/main/resources/languageProperties/messages.properties`, `messages_cs.properties`, `messages_de.properties`, `messages_es.properties`, `messages_fr.properties`, `messages_it.properties`, `messages_pl.properties`, `messages_pt.properties`, `messages_sv.properties`: nowe napisy, usunięte nieużywane
 
 ## Jak sprawdzić, czy patch wszedł w całości
 
 1. Rozpakuj ZIP w katalogu repo, z nadpisaniem plików.
 2. `git status` powinien pokazać dokładnie pliki z listy powyżej.
-3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_17`, i wypchnij.
+3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_18`, i wypchnij.
 4. Na GitHubie ten plik ma pokazywać numer wgranego patcha.
 
 Jeśli numer się nie zmienił, patch nie został wgrany.

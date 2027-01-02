@@ -1,6 +1,6 @@
 # CLAUDE.md: kontekst dla kolejnych sesji
 
-Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 17**.
+Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 18**.
 
 ## Zasady współpracy
 
@@ -75,6 +75,10 @@ Klasy w `render/solid`: `Ground` (teren i mapa zużycia), `Crowd` (instancje sia
 - Zapis: `AevumApp.saveTo` pisze do `.new` i przenosi na miejsce. `SaveNote` (`save_1.dat.info`) to dodatek: bez niego albo przy innym rozmiarze pliku gra wczytuje się normalnie, tylko bez szczegółów.
 - Zdarzenie na tekst zamieniać przez `told(sim, e)`: plaga od gracza nie ma osady i dawała "?".
 - Cel oddziału liczy `RenderAppState.foeOf` tą samą zasadą co `updateWarband`. Zmiana jednego wymaga zmiany drugiego. Strzałki chowa klawisz K razem z liniami dyplomacji.
+- Warunki Pomnika w HUD (`MONUMENT_*` w `AevumApp`) są przepisane z `Tribe.generateJobs` i `Npc`: 14 kamieni, 4 złota, wiedza 50%, brak jakiegokolwiek żywego wroga.
+- Próby botem (2.01.2027, 40 dni, 6 światów): bez gracza 0 wygranych. Z kamieniem, złotem i błogosławieństwem 0 na 12, bo osada prawie zawsze ma wroga, a `threatened` blokuje Pomnik. Z niszczeniem wrogów meteorem 3 na 6. Bez warunku pokoju dla Pomnika: 0 na 6 bez gracza, 3 na 12 z pomocą. To mechanika: zmiana tylko za zgodą Jarka.
+- Scenariusze na przetrwanie kończyły się w próbach zwycięstwem bez udziału gracza (3 światy na scenariusz).
+- Zrzuty ekranu (PrtScr) trafiają do `dataDir()`, numerowane zegarem.
 
 ## Sprawdzanie
 
@@ -83,14 +87,15 @@ Przed oddaniem: kompilacja, zrzuty z pór roku, nocy i przybliżeń, krótka sym
 
 ## Otwarte sprawy
 
+- Decyzja Jarka: czy Pomnik ma powstawać także w czasie wojny (jeden warunek w `Tribe.generateJobs`).
 - Ocena nowej muzyki i efektów na słuch (od patcha 08). Nie wiadomo, jak gra chodzi na słabych i zintegrowanych kartach.
 - Tłumaczenia poprawione w patchu 15 bez udziału rodzimych użytkowników języka. Zrzuty ekranu na Steam do wymiany.
 
-## Plan następnej iteracji: patch 18, przegląd przed wydaniem
+## Plan następnej iteracji: patch 19
 
-1. Pełna rozgrywka od nowego świata: pierwsze 20 dni w zwykłym tempie, scenariusze zimowy i nocny, kolejno zwycięstwo i porażka.
-2. Wygląd nowego, małego świata: pierwsza osada, pierwsze domy, pusta okolica.
-3. Spójność paneli: odstępy, wyśrodkowanie, kolory ostrzeżeń, podpowiedzi przy przyciskach mocy.
-4. Porządek w kodzie: nieużywane pola, klucze tekstów i stare efekty.
+1. Decyzja Jarka o Pomniku, a po zgodzie zmiana i powtórzenie prób na większej liczbie światów.
+2. Wydajność: klatki przy 400 ludziach i 14 osadach, oddalony widok, długa gra.
+3. Pozostałe teksty: licencje, okna komunikatów, kronika w pliku, we wszystkich językach.
+4. Instalator: nowe ikony, wersja i czysta instalacja według `build-release.bat`.
 
 Uwagi Jarka do dźwięku i błędów mają pierwszeństwo.

@@ -95,7 +95,6 @@ public class AevumApp extends SimpleApplication implements ActionListener {
     private Container[] helpSections;
     private Button[] helpTabs;
     private Label helpTitle;
-    private Container helpFlyout;
     private int helpOpen = -1;
     private float helpBarLeftX, helpBarRightX, helpBarTopY, helpBarBottomY, helpFlyoutLeftX, helpFlyoutTopY;
     private int brushRadius = 2;
@@ -137,8 +136,6 @@ public class AevumApp extends SimpleApplication implements ActionListener {
     private float hudTimer;
     private float hudLeftX, hudBottomY;   // obrys HUD (filtr klikniec - kronika ma przyciski)
 
-    private Container diplomacyPanel;    // podpanel relacji w inspekcji
-    private Container techPanel;         // podpanel technologii w inspekcji
     private boolean showDiplomacy = true;
     private boolean showTech = true;
 
@@ -253,7 +250,15 @@ public class AevumApp extends SimpleApplication implements ActionListener {
 
         stateManager.attach(new SimulationAppState());
         stateManager.attach(new RenderAppState());
-        stateManager.attach(new ScreenshotAppState());   // PrintScreen -> PNG w katalogu gry
+        // PrintScreen -> PNG w katalogu danych gracza; numer z zegara, bo liczenie od zera nadpisywalo starsze
+        stateManager.attach(new ScreenshotAppState(dataDir().getAbsolutePath() + java.io.File.separator,
+                System.currentTimeMillis() / 1000L));
+        inputManager.addMapping("shot_note", new KeyTrigger(KeyInput.KEY_SYSRQ));
+        inputManager.addListener((com.jme3.input.controls.ActionListener) (name, pressed, tpf) -> {
+            if (!pressed) {                      // po zdjeciu, zeby napis sie na nie nie zalapal
+                showToast(I18n.get("msg.shot", dataDir().getAbsolutePath()), TOAST_OK);
+            }
+        }, "shot_note");
 
         inputManager.deleteMapping(SimpleApplication.INPUT_MAPPING_EXIT);
         // jME domyslnie trzyma F5 (pokaz/ukryj panel statystyk silnika) - zwalniamy pod zapis gry
@@ -521,8 +526,6 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         basics.addChild(createStyledLabel(I18n.get("help.zoom")));
         basics.addChild(createStyledLabel(I18n.get("help.center")));
         basics.addChild(createStyledLabel(I18n.get("help.pause")));
-//        basics.addChild(createStyledLabel(I18n.get("help.speed1")));
-//        basics.addChild(createStyledLabel(I18n.get("help.speed2")));
         basics.addChild(createStyledLabel(I18n.get("help.ui")));
 
         Container godS = flyoutBox();
@@ -541,6 +544,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
 
         Container system = flyoutBox();
         system.addChild(createStyledLabel(I18n.get("help.save")));
+        system.addChild(createStyledLabel(I18n.get("help.shot")));
         system.addChild(createStyledLabel(I18n.get("help.lang")));
         system.addChild(createStyledLabel(I18n.get("help.hud")));
         system.addChild(createStyledLabel(I18n.get("help.map")));
@@ -966,8 +970,22 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             showToast(d, TOAST_OK);   // opis wybranego pedzla jako krotki komunikat
         });
         Type.set(b, 18f);
+        com.simsilica.lemur.event.MouseEventControl.addListenersToSpatial(b, new com.simsilica.lemur.event.DefaultMouseListener() {
+            @Override
+            public void mouseEntered(com.jme3.input.event.MouseMotionEvent e, com.jme3.scene.Spatial on, com.jme3.scene.Spatial from) {
+                hint = I18n.get("desc." + labelKey.substring(labelKey.indexOf('.') + 1));
+            }
+
+            @Override
+            public void mouseExited(com.jme3.input.event.MouseMotionEvent e, com.jme3.scene.Spatial on, com.jme3.scene.Spatial from) {
+                hint = null;
+            }
+        });
         return b;
     }
+
+    /** Opis przycisku, nad ktorym stoi kursor. */
+    private String hint;
 
     private Button actionButton(String labelKey, Command<Button> cmd) {
         Button b = Type.button(I18n.get(labelKey));
@@ -1014,17 +1032,6 @@ public class AevumApp extends SimpleApplication implements ActionListener {
 
     private Label spacer() {
         return new Label(" ");
-    }
-
-    /**
-     * Etykieta warunku: zielona gdy spelniony (tak), przygaszona gdy nie -
-     * czytelny sygnal celu.
-     */
-    private Label condLabel(String text, boolean met) {
-        Label l = new Label(text);
-        l.setColor(met ? new ColorRGBA(0.55f, 0.92f, 0.55f, 1f) // spelnione - zielen
-                : new ColorRGBA(0.70f, 0.72f, 0.78f, 1f));  // niespelnione - szarosc
-        return l;
     }
 
     private static com.simsilica.lemur.component.TbtQuadBackgroundComponent panelBg() {
@@ -1192,6 +1199,7 @@ public class AevumApp extends SimpleApplication implements ActionListener {
     }
 
     private void closeGodFlyout() {
+        hint = null;
         if (godFlyout != null) {
             animatingPanels.remove(godFlyout);
             guiNode.detachChild(godFlyout);
@@ -3492,6 +3500,9 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             ldSec.content.addChild(new Label(I18n.get("hud.pop", pop, sim.victoryPop)));
             ldSec.content.addChild(new Label(I18n.get("hud.monument",
                     best.monument != null ? I18n.get("hud.yes") : I18n.get("hud.no"))));
+            if (best.monument == null) {
+                monumentNeeds(ldSec.content, best);
+            }
             ldSec.content.addChild(new Label(I18n.get("hud.ally",
                     ally ? I18n.get("hud.yes") : I18n.get("hud.no"))));
             hudPanel.addChild(ldSec.root);
@@ -3530,6 +3541,27 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         styleFonts(hudPanel, 18f);   // jednolita czcionka calego HUD (jak w H)
         positionHud();
         guiNode.attachChild(hudPanel);
+    }
+
+    /** Warunki, na ktore czeka budowa Pomnika (te same co w Tribe.generateJobs i Npc). */
+    private static final int MONUMENT_STONE = 14, MONUMENT_GOLD = 4, MONUMENT_KNOWLEDGE = 50;
+
+    private static void monumentNeeds(Container box, Tribe t) {
+        int stone = t.stock(Resource.STONE), gold = t.stock(Resource.GOLD), know = (int) Math.round(100 * t.knowledge);
+        need(box, "need.stone", stone, MONUMENT_STONE);
+        need(box, "need.gold", gold, MONUMENT_GOLD);
+        need(box, "need.know", know, MONUMENT_KNOWLEDGE);
+        Label peace = new Label("   " + I18n.get(t.threatened ? "need.war" : "need.peace"));
+        peace.setColor(t.threatened ? LACKING : MET);
+        box.addChild(peace);
+    }
+
+    private static final ColorRGBA MET = new ColorRGBA(0.55f, 0.92f, 0.55f, 1f), LACKING = new ColorRGBA(1f, 0.66f, 0.42f, 1f);
+
+    private static void need(Container box, String key, int has, int of) {
+        Label l = new Label("   " + I18n.get(key, has, of));
+        l.setColor(has >= of ? MET : LACKING);
+        box.addChild(l);
     }
 
     /** The name of the power that grants such a prayer. */
@@ -3761,38 +3793,6 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         Container root;
         Container content;
         boolean open;
-    }
-
-    private CollapsiblePanel createCollapsibleSection(String titleKey, boolean defaultOpen) {
-        CollapsiblePanel cp = new CollapsiblePanel();
-        cp.root = new Container(new BoxLayout(Axis.Y, FillMode.None));
-        cp.content = new Container(new BoxLayout(Axis.Y, FillMode.None));
-        cp.open = defaultOpen;
-
-        Button header = Type.button((defaultOpen ? "[-] " : "[+] ") + I18n.get(titleKey));
-        Type.set(header, 18f);
-        header.setColor(HEADER_COLOR);
-        header.setBackground(Skin.strip());
-        header.setInsets(new Insets3f(2f, 3f, 2f, 3f));
-
-        final String tk = titleKey;
-        header.addClickCommands(src -> {
-            cp.open = !cp.open;
-            if (cp.open) {
-                cp.root.addChild(cp.content);        // realne rozwiniecie: dziecko wraca do layoutu
-                src.setText("[-] " + I18n.get(tk));
-            } else {
-                cp.root.removeChild(cp.content);     // realne zwiniecie: layout sie kurczy
-                src.setText("[+] " + I18n.get(tk));
-            }
-            onSectionToggled();                      // panel przelicza wysokosc i zostaje zakotwiczony
-        });
-
-        cp.root.addChild(header);
-        if (defaultOpen) {
-            cp.root.addChild(cp.content);   // domyslnie otwarte sekcje od razu pokazuja tresc
-        }
-        return cp;
     }
 
     /**
@@ -4056,6 +4056,10 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             guiNode.detachChild(hoverPanel);
             hoverPanel = null;
         }
+        if (hint != null && showGod) {       // opis mocy takze przy wylaczonych podpowiedziach mapy
+            showHint(hint, inputManager.getCursorPosition().divide(Scale.now()));
+            return;
+        }
         if (!showTooltips || uiHidden || inTitle) {
             return;
         }
@@ -4079,10 +4083,17 @@ public class AevumApp extends SimpleApplication implements ActionListener {
         if (txt == null) {
             return;
         }
+        showHint(txt, cur);
+    }
+
+    private void showHint(String txt, Vector2f cur) {
         hoverPanel = new Container();
         hoverPanel.setBackground(panelBg());
         Label l = new Label(txt);
         Type.set(l, 16f);
+        if (l.getPreferredSize().x > 420f) {
+            l.setMaxWidth(420f);
+        }
         l.setColor(new ColorRGBA(0.95f, 0.93f, 0.82f, 1f));
         hoverPanel.addChild(l);
         Vector3f size = hoverPanel.getPreferredSize();
