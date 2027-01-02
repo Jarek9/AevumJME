@@ -377,10 +377,11 @@ final class Folk {
 
     // ------------------------------------------------------------------ beasts
 
-    void animal(Animal a) {
-        float x = (float) a.x, z = (float) a.y;
-        Gone g = follow(a, x, z, a.heading);
-        boolean moves = g.speed > 0.10f;
+    /** @param s where it is shown, and what it does there */
+    void animal(Animal a, Herds.Seat s) {
+        float x = s.x, z = s.z;
+        Gone g = follow(a, x, z, s.heading);
+        boolean moves = s.does == null && g.speed > 0.10f;
         long own = a.shapeSeed;
         boolean paws = a.species == Species.WOLF || a.species == Species.HARE;
         tread(g, x, z, paws ? Footprints.PAW : Footprints.CLOVEN, a.species == Species.DEER ? 0.30f : 0.22f, 0.05f, (a.species == Species.HARE ? 0.045f : a.species == Species.DEER ? 0.075f : 0.06f) * (0.5f + 0.5f * (float) a.displayScale()));
@@ -397,16 +398,24 @@ final class Folk {
             size = BEAST * (0.75f + 0.25f * (float) a.displayScale());
         }
         boolean runs = g.speed > (a.species == Species.SHEEP ? 1.4f : 2.1f);
-        Animals.Anim anim = moves ? runs ? Animals.Anim.RUN : Animals.Anim.WALK
-                : a.species == Species.WOLF ? Animals.Anim.IDLE : ((int) (g.idle / 9f) + (own & 3)) % 4 == 0 ? Animals.Anim.IDLE : Animals.Anim.GRAZE;
-        if (runs && seconds > 0f && a.species != Species.WOLF && passed((g.ticks - g.step) * 3.4f, g.ticks * 3.4f, 0f, STROKE)) {
+        Animals.Anim anim = moves ? runs ? Animals.Anim.RUN : Animals.Anim.WALK : s.does == null ? Animals.Anim.IDLE : s.does;
+        if (moves && runs && seconds > 0f && a.species != Species.WOLF && passed((g.ticks - g.step) * 3.4f, g.ticks * 3.4f, 0f, STROKE)) {
             hear(Sfx.Cue.HOOVES, x, z, a.species == Species.DEER ? 1f : 0.6f);
         }
-        if (anim != Animals.Anim.GRAZE) {
+        if (anim == Animals.Anim.IDLE || moves) {
             boolean deer = a.species == Species.DEER;
             breathe(g, x, z, (deer ? 1.05f : 0.62f) * size, (deer ? 0.62f : 0.55f) * size, 0.9f);
         }
-        beast(kind, anim, moves ? g.ticks * (runs ? 3.4f : TROT) : g.idle * 2.4f, x, z, g.way, size, null);
+        beast(kind, anim, moves ? g.ticks * (runs ? 3.4f : TROT) : s.ticks, x, z, g.way, size, null);
+    }
+
+    private static final Object FOX = new Object();
+
+    /** A fox on its round; it leaves a trail. */
+    void fox(float x, float z, float way, boolean runs) {
+        Gone g = follow(FOX, x, z, Math.PI / 2 - way);
+        tread(g, x, z, Footprints.PAW, 0.24f, 0.03f, 0.042f);
+        beast(Bodies.DOG + Bodies.FOX, runs ? Animals.Anim.RUN : Animals.Anim.WALK, g.ticks * (runs ? 3.4f : TROT), x, z, g.way, BEAST * 0.80f, null);
     }
 
     /** A dog of the village. */

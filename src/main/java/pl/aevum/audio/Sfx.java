@@ -265,7 +265,7 @@ public final class Sfx {
     private static long apart(Cue cue) {
         return switch (cue) {
             case CHEER, FANFARE, DIRGE, GRACE, GROWTH, CAPTURE, THUNDER, QUAKE, PLAGUE, TALK -> 1800;
-            case BLEAT, LAMB, HOWL, STAG, NEIGH, COCK, OWL, CUCKOO, COO, PIPE, HORN, TREE_FALL -> 900;
+            case BLEAT, LAMB, HOWL, STAG, NEIGH, COCK, OWL, CUCKOO, COO, PIPE, HORN, TREE_FALL, WOODPECKER, DUCK, HONK -> 900;
             case BARK, CLUCK, CAW, RAVEN, CHIRP, BELL, DEATH, TRADE -> 350;
             default -> 25;
         };

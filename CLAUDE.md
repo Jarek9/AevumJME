@@ -1,6 +1,6 @@
 # CLAUDE.md: kontekst dla kolejnych sesji
 
-Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 10**.
+Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 12**.
 
 ## Zasady współpracy
 
@@ -26,7 +26,7 @@ Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 10**.
 | `ui` | `Skin`, `Type`, `Relief`, `TitleBanner` |
 | `assets/Shaders`, `assets/MatDefs` | Shadery |
 
-Klasy w `render/solid`: `Ground` (teren i mapa zużycia), `Crowd` (instancje siatek), `Carpentry` (budowanie siatek), `Village`/`Joinery`/`Workshops` (budynki), `Folk`/`Bodies`/`Gait` (ludzie i zwierzęta), `Woods`/`Nature`/`Fields` (rośliny), `Scenery`/`Shoreline` (trawa, brzegi, pomosty), `Yard` (kury, psy, pranie), `Aftermath` (ślady walki i kratery), `Craft` (praca: drzewa, warsztaty, zapasy), `Footprints`, `Ripples`, `Haze`, `Smoke`, `Flames`, `Glow`, `Wonders` (moce), `Precipitation`, `Reflections`, `Sunlight`, `Quality`.
+Klasy w `render/solid`: `Ground` (teren i mapa zużycia), `Crowd` (instancje siatek), `Carpentry` (budowanie siatek), `Village`/`Joinery`/`Workshops` (budynki), `Folk`/`Bodies`/`Gait` (ludzie i zwierzęta), `Woods`/`Nature`/`Fields` (rośliny), `Scenery`/`Shoreline` (trawa, brzegi, pomosty), `Yard` (kury, psy, pranie), `Aftermath` (ślady walki i kratery), `Craft` (praca: drzewa, warsztaty, zapasy), `Works` (place budowy, pola, złoża), `Herds` (zachowanie zwierząt), `Wilds` (drobna dzicz), `Footprints`, `Ripples`, `Haze`, `Smoke`, `Flames`, `Glow`, `Wonders` (moce), `Precipitation`, `Reflections`, `Sunlight`, `Quality`.
 
 ## Ustalenia techniczne
 
@@ -41,6 +41,14 @@ Klasy w `render/solid`: `Ground` (teren i mapa zużycia), `Crowd` (instancje sia
 - Nowe dekoracje trzymać poza zapisem gry i czyścić przy zmianie świata (`lay`).
 - Wydanie działa z `-Xmx2G`.
 - W symulacji ścięcie drzewa, kopanie, kucie, mielenie, pieczenie i szycie trwają jedną klatkę. `Craft` rozciąga je w czasie tylko w obrazie i dźwięku.
+- Kilka osad potrafi w tej samej chwili zgłosić to samo zdarzenie (awans epoki, festyn). `Soundscape.stinger` gra je raz na 2,5 s, a `Sfx.apart` pilnuje odstępu między takimi samymi odgłosami. Nowy długi lub wielogłosowy dźwięk trzeba tam dopisać.
+- Skargę "owce beczą chórem" z patcha 11 wywoływał najpewniej `CHEER`: 26 dźwięcznych głosów na "e", zagrany pięć razy w 7 ms. Okrzyk tłumu ma być szumem bez wyraźnej wysokości.
+- `Carpentry.beam(x,y,z, u,v,w)`: wektory w kolejności szerokość, długość, wysokość, z ujemnym wyznacznikiem, inaczej bryła jest wywinięta na lewą stronę.
+- Budynek stoi niżej niż najwyższy grunt pod nim: to, co leży przed nim, stawiać osobno na `land.heightAt`.
+- W symulacji zwierzę nigdy nie stoi, tylko krąży. `Herds` pokazuje je w miejscu postoju, zwykle do 3 kafli (nocą do 5) od prawdziwej pozycji. Przy wilku lub myśliwym obraz dogania symulację. Do dźwięku i kursora używać `solid.shown(zwierzę)`, nie `a.x`, `a.y`.
+- Wilk w symulacji biegnie prosto na ofiarę z prędkością 4,6 kafla/s, więc skradania nie da się pokazać bez zmiany mechaniki.
+- `land.heightAt` nad wodą zwraca 0, nigdy mniej: wodę poznaje się po wartości poniżej 0,004.
+- Jarek potrafi wgrać patch bez `README.md` i `CLAUDE.md`: porównywać kod, nie sam numer.
 - Klasy zapisywane do pliku mają `serialVersionUID = 1L`; nowe pola w nich muszą mieć bezpieczną wartość po wczytaniu starego zapisu.
 - Dojrzała osada (55 osób) ma około 300 jedzenia, 65-100 drewna i 50-80 kamienia: do tego dobrane są progi stosów przy spichlerzu.
 
@@ -54,9 +62,11 @@ Przed oddaniem: kompilacja, zrzuty z pór roku, nocy i przybliżeń, krótka sym
 - Ocena nowej muzyki i efektów na słuch (patch 08) oraz FPS na prawdziwej karcie, najbardziej na łące przy dużym zbliżeniu.
 - Tłumaczenia dodane przez Claude do przejrzenia, zrzuty ekranu na Steam do wymiany.
 
-## Plan następnej iteracji: patch 11, budowa i pola
+## Plan następnej iteracji: patch 13, ludzie i codzienność
 
-1. Plac budowy: stosy desek i kamieni malejące z postępem, kurz i stuk przy wznoszeniu, moment ukończenia domu.
-2. Pola: oracz i ślad pługa, snopy po żniwach, strach na wróble i ptaki na zasiewach.
-3. Kopanie złóż rozciągnięte w obrazie jak ścinka drzew, kamień ubywający na oczach.
-4. Dźwięk: żniwa, wiatr w zbożu i osobne odgłosy wznoszenia ścian i krycia dachu.
+1. Dzieci: bieganie, zabawa przy ognisku i na śniegu. Starsi na ławach przed domem.
+2. Gesty: rozmowy we dwoje, odpoczynek po pracy, grzanie rąk przy ogniu, kaptury w deszczu i szale zimą.
+3. Wydarzenia osady: taniec na festynie, orszak przy grobie, powitanie karawany.
+4. Dźwięk: śmiech dzieci, śpiew przy ogniu wieczorem, wszystko pojedynczo i z miejsca, w którym to widać.
+
+Najpierw sprawdzić, co z tego już jest w `Folk` i `Figure`. Wszystko tylko w obrazie i dźwięku.

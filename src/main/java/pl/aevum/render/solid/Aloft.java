@@ -16,7 +16,7 @@ final class Aloft {
 
     /** Moments of one beat of the wings. */
     private static final int BEAT = 12, FLUTTER = 6;
-    private static final int BIRD = 0, SITS = 40, BUTTERFLY = 50, BEE = 90, FISH = 100, LEAF = 110, SOUL = 130, CROWN = 150;
+    private static final int BIRD = 0, SITS = 40, BUTTERFLY = 50, BEE = 90, FISH = 100, LEAF = 110, SOUL = 130, CROWN = 150, PECKS = 160, SQUIRREL = 161, DUCK = 164, HERON = 168;
     private static final int[] WINGS = {0xF2EBB0, 0xE08A36, 0x6F97D8, 0xF4F1EA}, LEAVES = {0xD08A26, 0xB4491C, 0xD9B23A, 0x8A5A22, 0x86B83C, 0xA6CC58, 0xF4D4DE, 0xFFF4F2};
 
     private final Map<Integer, Mesh> made = new HashMap<>();
@@ -180,6 +180,95 @@ final class Aloft {
                 c.log(0.12f * (float) Math.cos(a), 0.84f, 0.12f * (float) Math.sin(a), 0.12f * (float) Math.cos(b), 0.84f, 0.12f * (float) Math.sin(b), 0.014f, 0.014f, Carpentry.CAP, 0.5f, Carpentry.dye(0xFFDC6A, 1.4f), 0f, 0f, 0f);
             }
         }), x, y, z, (float) Math.PI + 0.785f, 0f, 0.06f * (float) Math.sin(lived * 2f), size);
+    }
+
+    /** Clinging to a trunk. @param turned towards the wood; {@code knock} how far its head is drawn in to it, 0..1 */
+    void woodpecker(float x, float y, float z, float turned, float knock) {
+        put(mesh(PECKS, c -> {
+            float[] black = Carpentry.dye(0x24221F, 1f), white = Carpentry.dye(0xEEE8DA, 1f);
+            c.log(0f, -0.11f, -0.055f, 0f, 0.07f, -0.060f, 0.040f, 0.060f, Carpentry.CAP, 0.4f, black, 0f, 0f, 0f);
+            c.log(0f, -0.08f, -0.030f, 0f, 0.06f, -0.030f, 0.034f, 0.050f, Carpentry.CAP, 0.5f, white, 0f, 0f, 0f);
+            for (int e = -1; e <= 1; e += 2) {
+                c.log(0.036f * e, 0.04f, -0.095f, 0.026f * e, -0.06f, -0.085f, 0.015f, 0.009f, Carpentry.CAP, 0.4f, white, 0f, 0f, 0f);
+            }
+            Wayside.ball(c, 0f, 0.115f, -0.050f, 0.045f, 0x24221F);
+            Wayside.ball(c, 0f, 0.135f, -0.072f, 0.032f, 0xC8281E);
+            c.log(0f, 0.115f, -0.02f, 0f, 0.110f, 0.055f, 0.014f, 0.004f, Carpentry.CAP, 0.4f, Carpentry.dye(0x6A6258, 1f), 0f, 0f, 0f);
+            c.log(0f, -0.10f, -0.050f, 0f, -0.24f, -0.005f, 0.028f, 0.012f, Carpentry.CAP, 0.4f, black, 0f, 0f, 0f);
+            Wayside.ball(c, 0f, -0.085f, -0.040f, 0.036f, 0xC8281E);
+        }), x, y, z, turned, 0.28f - 0.30f * knock, 0f, 1.15f);
+    }
+
+    /** @param nose how steeply it climbs; {@code sits} up, with its tail along its back */
+    void squirrel(float x, float y, float z, float turned, float nose, boolean sits) {
+        put(mesh(sits ? SQUIRREL + 1 : SQUIRREL, c -> {
+            float[] fur = Carpentry.dye(0x9A6440, 1f), pale = Carpentry.dye(0xEADCC4, 1f);
+            float up = sits ? 0.13f : 0.02f, fore = sits ? 0.03f : 0.11f;
+            c.log(0f, 0.065f, -0.07f, 0f, 0.075f + up, fore, 0.062f, 0.046f, Carpentry.CAP, 0.4f, fur, 0f, 0f, 0f);
+            c.log(0f, 0.045f, -0.04f, 0f, 0.055f + up, fore + 0.018f, 0.042f, 0.034f, Carpentry.CAP, 0.5f, pale, 0f, 0f, 0f);
+            Wayside.ball(c, 0f, 0.115f + up, fore + 0.055f, 0.042f, 0x9A6440);
+            c.log(0f, 0.108f + up, fore + 0.07f, 0f, 0.098f + up, fore + 0.115f, 0.026f, 0.011f, Carpentry.CAP, 0.4f, fur, 0f, 0f, 0f);
+            Wayside.ball(c, 0f, 0.066f, -0.075f, 0.062f, 0x9A6440);
+            Wayside.ball(c, 0f, 0.075f + up, fore, 0.047f, 0x9A6440);
+            float[][] tail = sits ? new float[][]{{0.06f, -0.12f}, {0.17f, -0.17f}, {0.29f, -0.14f}, {0.34f, -0.20f}} : new float[][]{{0.07f, -0.12f}, {0.11f, -0.22f}, {0.13f, -0.33f}, {0.11f, -0.42f}};
+            for (int k = 0; k < 3; k++) {
+                Wayside.ball(c, 0f, tail[k + 1][0], tail[k + 1][1], k == 2 ? 0.026f : 0.047f + 0.014f * k, 0xA87048);
+                c.log(0f, tail[k][0], tail[k][1], 0f, tail[k + 1][0], tail[k + 1][1], 0.034f + 0.014f * k, k == 2 ? 0.020f : 0.048f + 0.014f * k, Carpentry.CAP, 0.4f, fur, 0f, 0f, 0f);
+            }
+            for (int e = -1; e <= 1; e += 2) {
+                c.log(0.020f * e, 0.145f + up, fore + 0.045f, 0.028f * e, 0.195f + up, fore + 0.030f, 0.013f, 0.004f, Carpentry.CAP, 0.4f, fur, 0f, 0f, 0f);
+                c.log(0.035f * e, 0.045f, -0.06f, 0.045f * e, 0f, sits ? 0.02f : -0.10f, 0.030f, 0.014f, Carpentry.CAP, 0.4f, fur, 0f, 0f, 0f);
+                c.log(0.028f * e, 0.065f + up, fore, 0.022f * e, sits ? 0.12f : 0f, fore + 0.06f, 0.016f, 0.010f, Carpentry.CAP, 0.4f, fur, 0f, 0f, 0f);
+                Wayside.ball(c, 0.032f * e, 0.125f + up, fore + 0.080f, 0.008f, 0x141210);
+            }
+        }), x, y, z, turned, nose, 0f, 1.15f);
+    }
+
+    /** On the water. @param kind a drake, a duck, one not yet fledged; {@code dives} with its tail in the air */
+    void duck(float x, float y, float z, float turned, int kind, float size, boolean dives) {
+        put(mesh(DUCK + kind, c -> {
+            int head = kind == 0 ? 0x1E5A40 : kind == 1 ? 0x8A6A48 : 0xE8CC60, flank = kind == 0 ? 0xC4C2BC : kind == 1 ? 0x9A7A54 : 0xDCC058;
+            float[] body = Carpentry.dye(flank, 1f), back = Carpentry.dye(kind == 0 ? 0x8A8078 : kind == 1 ? 0x74583C : 0x8A7038, 1f), chest = Carpentry.dye(kind == 0 ? 0x6A3C28 : flank, 1f);
+            c.log(0f, 0.035f, -0.15f, 0f, 0.045f, 0.08f, 0.060f, 0.098f, Carpentry.CAP, 0.4f, body, 0f, 0f, 0f);
+            c.log(0f, 0.045f, 0.06f, 0f, 0.060f, 0.17f, 0.095f, 0.050f, Carpentry.CAP, 0.4f, chest, 0f, 0f, 0f);
+            c.log(0f, 0.075f, -0.20f, 0f, 0.085f, 0.06f, 0.040f, 0.070f, Carpentry.CAP, 0.4f, back, 0f, 0f, 0f);
+            c.log(0f, 0.060f, -0.15f, 0f, 0.115f, -0.26f, 0.048f, 0.010f, Carpentry.CAP, 0.4f, Carpentry.dye(kind == 0 ? 0x2A2826 : 0x84664A, 1f), 0f, 0f, 0f);
+            c.log(0f, 0.09f, 0.14f, 0f, 0.20f, 0.175f, 0.040f, 0.034f, Carpentry.CAP, 0.4f, Carpentry.dye(head, 1f), 0f, 0f, 0f);
+            if (kind == 0) {
+                c.log(0f, 0.118f, 0.148f, 0f, 0.134f, 0.153f, 0.041f, 0.041f, Carpentry.CAP, 0.5f, Carpentry.dye(0xF4F0E6, 1f), 0f, 0f, 0f);
+            }
+            Wayside.ball(c, 0f, 0.225f, 0.190f, 0.050f, head);
+            c.log(0f, 0.218f, 0.225f, 0f, 0.204f, 0.305f, 0.022f, 0.016f, Carpentry.CAP, 0.4f, Carpentry.dye(kind == 0 ? 0xD8B83C : 0xC08438, 1f), 0f, 0f, 0f);
+            for (int e = -1; e <= 1; e += 2) {
+                blade(c, 0.080f * e, 0.085f, 0.07f, 0.045f * e, 0.095f, -0.19f, 0.8f * e, 0.6f, 0f, 0.055f, kind == 0 ? 0xA8A49C : kind == 1 ? 0x7E6044 : 0xC0A048);
+                Wayside.ball(c, 0.042f * e, 0.235f, 0.212f, 0.008f, 0x141210);
+            }
+        }), x, y, z, turned, dives ? -1.35f : 0f, 0f, size);
+    }
+
+    /** In the shallows, as still as a post; or its bill goes down like a spear. */
+    void heron(float x, float y, float z, float turned, boolean stabs) {
+        put(mesh(stabs ? HERON + 1 : HERON, c -> {
+            float[] grey = Carpentry.dye(0x9AA4AC, 1f), white = Carpentry.dye(0xECEAE2, 1f), black = Carpentry.dye(0x2A2C30, 1f), bill = Carpentry.dye(0xD0A040, 1f), leg = Carpentry.dye(0x7A6A48, 1f);
+            for (int e = -1; e <= 1; e += 2) {
+                c.log(0.045f * e, 0f, 0.02f * e, 0.045f * e, 0.30f, -0.02f + 0.02f * e, 0.011f, 0.012f, Carpentry.CAP, 0.4f, leg, 0f, 0f, 0f);
+                c.log(0.045f * e, 0.30f, -0.02f + 0.02f * e, 0.04f * e, 0.56f, 0.02f, 0.012f, 0.020f, Carpentry.CAP, 0.4f, leg, 0f, 0f, 0f);
+                blade(c, 0.095f * e, 0.68f, 0.14f, 0.05f * e, 0.56f, -0.34f, 0.9f * e, 0.45f, 0f, 0.085f, 0x7E8890);
+                blade(c, 0.07f * e, 0.60f, -0.12f, 0.03f * e, 0.52f, -0.38f, 0.9f * e, 0.45f, 0f, 0.050f, 0x34383E);
+            }
+            c.log(0f, 0.58f, -0.24f, 0f, 0.66f, 0.12f, 0.060f, 0.100f, Carpentry.CAP, 0.4f, grey, 0f, 0f, 0f);
+            c.log(0f, 0.65f, 0.10f, 0f, 0.70f, 0.20f, 0.092f, 0.048f, Carpentry.CAP, 0.4f, white, 0f, 0f, 0f);
+            float[][] neck = stabs ? new float[][]{{0.70f, 0.19f}, {0.62f, 0.33f}, {0.44f, 0.42f}, {0.25f, 0.47f}} : new float[][]{{0.70f, 0.19f}, {0.80f, 0.27f}, {0.94f, 0.20f}, {1.09f, 0.21f}};
+            for (int k = 0; k < 3; k++) {
+                c.log(0f, neck[k][0], neck[k][1], 0f, neck[k + 1][0], neck[k + 1][1], 0.044f - 0.005f * k, 0.039f - 0.005f * k, Carpentry.CAP, 0.4f, white, 0f, 0f, 0f);
+                Wayside.ball(c, 0f, neck[k + 1][0], neck[k + 1][1], 0.038f - 0.004f * k, 0xECEAE2);
+            }
+            float hy = neck[3][0], hz = neck[3][1], by = stabs ? -0.24f : -0.035f, bz = stabs ? 0.08f : 0.25f;
+            Wayside.ball(c, 0f, hy + 0.01f, hz + 0.02f, 0.043f, 0xECEAE2);
+            c.log(0f, hy, hz + 0.02f, 0f, hy + by, hz + bz, 0.021f, 0.004f, Carpentry.CAP, 0.4f, bill, 0f, 0f, 0f);
+            // The black plume from over the eye, down its nape.
+            c.log(0f, hy + 0.045f, hz + 0.01f, 0f, hy + (stabs ? 0.14f : -0.01f), hz - 0.15f, 0.020f, 0.004f, Carpentry.CAP, 0.4f, black, 0f, 0f, 0f);
+        }), x, y, z, turned, 0f, 0f, 0.95f);
     }
 
     void crown(float x, float y, float z, float turned) {

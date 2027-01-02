@@ -17,7 +17,9 @@ final class Bodies {
         /** A mule with its packs and one in harness; a saddled horse, by its coat, and one with its lord on it; and from there on people, by who they are and what they hold. */
         MULE = 20, DRAUGHT = 21, HORSE = 22, RIDER = 24, PEOPLE = 64;
     private static final int ROAR = 15, ROAR_FRAMES = 16;
-    private static final int[] DOGS = {0x565254, 0x90786A, 0xC0AE98, 0x96969A};
+    private static final int[] DOGS = {0x565254, 0x90786A, 0xC0AE98, 0x96969A, 0xB4683A};
+    /** The coat of a dog that is none. */
+    static final int FOX = 4;
     static final int NEAR = 0, MID = 1, FAR = 2, TINY = 3;
 
     private Bodies() {
@@ -517,13 +519,14 @@ final class Bodies {
     /** A shepherd's dog: long in the coat, a white chest, blaze and socks, half-pricked ears and a plume of a tail. */
     private static void dog(Clay c, Gait.Pose p, int rgb, int level) {
         boolean near = level == NEAR;
-        int white = 0xF0EADC, dark = shade(rgb, 0.80), round = near ? 9 : 6;
+        boolean fox = rgb == DOGS[FOX];
+        int white = 0xF0EADC, dark = fox ? 0x3A2A22 : shade(rgb, 0.80), round = near ? 9 : 6;
         double by = p.by, s = p.stretch;
-        paws(c, p, 0.042, 0.054, 0.028, 0.021, rgb, white, level);
+        paws(c, p, 0.042, 0.054, 0.028, 0.021, rgb, fox ? dark : white, level);
         V mid = V.of(0, by + 0.075, -0.02);
-        c.ball(p.w(mid), p.d(0.124, 0, 0), p.d(0, 0.125, 0), p.d(0, 0, 0.325 * s), near ? 18 : level == MID ? 11 : 7, near ? 14 : level == MID ? 8 : 5, (ux, uy, uz, at, n) -> mix(uy > 0.5 ? dark : rgb, white, (uz - 0.72 - 0.3 * uy) * 6), level > MID ? null : (ux, uy, uz) -> 1 + 0.10 * uz * Math.abs(uz));
+        c.ball(p.w(mid), p.d(0.124, 0, 0), p.d(0, 0.125, 0), p.d(0, 0, 0.325 * s), near ? 18 : level == MID ? 11 : 7, near ? 14 : level == MID ? 8 : 5, (ux, uy, uz, at, n) -> mix(uy > 0.5 && !fox ? dark : rgb, white, (uz - 0.72 - 0.3 * uy) * 6), level > MID ? null : (ux, uy, uz) -> 1 + 0.10 * uz * Math.abs(uz));
         if (near) {
-            shag(c, p, mid, 0.126, 0.126, 0.31 * s, 84, 0.064, 0.025, d -> d.z > 0.72 && d.y < 0.3 ? white : shade(d.y > 0.5 ? dark : rgb, 0.96 + 0.07 * Math.sin(d.z * 57 + d.x * 91)));
+            shag(c, p, mid, 0.126, 0.126, 0.31 * s, 84, 0.064, 0.025, d -> d.z > 0.72 && d.y < 0.3 ? white : shade(d.y > 0.5 && !fox ? dark : rgb, 0.96 + 0.07 * Math.sin(d.z * 57 + d.x * 91)));
             for (int k = 0; k < 11; k++) {
                 for (int e = -1; e <= 1; e += 2) {
                     // Feathering under the belly.
@@ -541,9 +544,10 @@ final class Bodies {
             tuft(c, p, at, at.add(out.mul(0.022)).add(V.of(0, -0.020, -0.060)), 0.029, out.y < 0.1 ? shade(white, 0.94 + 0.03 * (k % 3)) : shade(rgb, 0.90 + 0.07 * (k % 3)));
         }
         // The tail up and waving, or streaming out behind.
-        V root = V.of(0, by + 0.12, -0.30 * s), bend = root.add(V.of(0.07 * p.wag, 0.05 - 0.05 * p.stream, -0.13)), tip = root.add(V.of(0.17 * p.wag, 0.17 - 0.16 * p.stream, -0.19 - 0.08 * p.stream));
-        c.limb(p.w(root), p.w(bend), 0.033, 0.044, round, plain(rgb));
-        c.limb(p.w(bend), p.w(tip), 0.042, 0.014, round, plain(white));
+        V root = V.of(0, by + 0.12, -0.30 * s), bend = root.add(fox ? V.of(0.03 * p.wag, -0.05 + 0.05 * p.stream, -0.17) : V.of(0.07 * p.wag, 0.05 - 0.05 * p.stream, -0.13));
+        V tip = root.add(fox ? V.of(0.06 * p.wag, -0.13 + 0.12 * p.stream, -0.40) : V.of(0.17 * p.wag, 0.17 - 0.16 * p.stream, -0.19 - 0.08 * p.stream));
+        c.limb(p.w(root), p.w(bend), fox ? 0.036 : 0.033, fox ? 0.066 : 0.044, round, plain(rgb));
+        c.limb(p.w(bend), p.w(tip), fox ? 0.066 : 0.042, 0.014, round, (ux, uy, uz, at, n) -> fox && at.z > -0.56 * s ? rgb : white);
         for (int k = 0; k < (near ? 12 : 0); k++) {
             V at = root.lerp(bend, 0.2 + 0.07 * k), end = bend.lerp(tip, 0.085 * k);
             tuft(c, p, at, end.add(V.of(0.016 * (k % 3 - 1), -0.060 + 0.030 * p.stream, -0.020)), 0.026, k > 6 ? white : shade(rgb, 0.9 + 0.08 * (k % 3)));
@@ -558,8 +562,8 @@ final class Bodies {
             if (level > MID) {
                 continue;
             }
-            // Folded over at the tip.
-            c.limb(prick, p.onHead(e * 0.076, 0.088 - back, 0.022 - back), 0.015, 0.006, near ? 7 : 4, plain(dark));
+            // Folded over at the tip, but for a fox's.
+            c.limb(prick, fox ? p.onHead(e * 0.074, 0.150 - back, -0.030 - back) : p.onHead(e * 0.076, 0.088 - back, 0.022 - back), 0.015, 0.006, near ? 7 : 4, plain(dark));
             if (near) {
                 eye(c, p, e, 0.043, 0.030, 0.056, 0.0130);
                 c.limb(p.onHead(e * 0.036, -0.016, 0.050), p.onHead(e * 0.018, -0.014, 0.126), 0.005, 0.004, 4, plain(0x3A3230));
@@ -571,7 +575,7 @@ final class Bodies {
         c.limb(p.onHead(0, -0.026, 0.03), p.onHead(0, -0.026, 0.108), 0.028, 0.016, round, plain(white));
         c.limb(p.onHead(0, 0.070, 0.0), p.onHead(0, 0.040, 0.055), 0.014, 0.016, round, plain(white));
         c.ball(p.onHead(0, 0.006, 0.146), 0.0185, near ? 8 : 5, near ? 6 : 4, plain(0x2C2826));
-        if (near) {
+        if (near && !fox) {
             // A bit of red tongue.
             c.limb(p.onHead(0.006, -0.036, 0.100), p.onHead(0.010, -0.060, 0.120), 0.0115, 0.0095, 6, plain(0xD88078));
         }

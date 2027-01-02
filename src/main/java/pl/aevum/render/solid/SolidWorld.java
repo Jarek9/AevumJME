@@ -90,6 +90,8 @@ public final class SolidWorld {
     private final Aftermath aftermath;
     private final Craft craft;
     private final Works works;
+    private final Herds herds;
+    private final Wilds wilds;
     private final Smoke smoke;
     private final Flames flames;
     private final Wind wind;
@@ -131,6 +133,8 @@ public final class SolidWorld {
         wonders = new Wonders(flames, smoke, still, (x, y, z, reach, strong) -> light(x, y, z, reach, strong * (0.35f + 0.65f * sky.night)));
         craft = new Craft(land, still, flames, smoke);
         works = new Works(land, still, swaying, aloft, craft);
+        herds = new Herds(land);
+        wilds = new Wilds(land, aloft, folk, ripples);
         aftermath = new Aftermath(land, ground, still, flames, smoke);
         smoke.geometry().setCullHint(com.jme3.scene.Spatial.CullHint.Never);
         node.attachChild(smoke.geometry());
@@ -184,6 +188,8 @@ public final class SolidWorld {
             aftermath.clear();
             craft.clear();
             works.clear();
+            herds.clear();
+            wilds.clear();
         }
         ripples.lay(world);
         haze.lay(world);
@@ -524,6 +530,9 @@ public final class SolidWorld {
             float size = (0.20f + 0.50f * (float) Math.min(1.2, t.size)) * (0.88f + 0.24f * b);
             if (!fir) {
                 litter(kind >> 4 & 3, x + (c - 0.5f) * 0.5f, z + (b - 0.5f) * 0.5f, size, b);
+            }
+            if (sky.view < 20f) {
+                wilds.tree(x + (c - 0.5f) * 0.5f, y, z + (b - 0.5f) * 0.5f, size, a, fir);
             }
             craft.stands(t, kind, x + (c - 0.5f) * 0.5f, y, z + (b - 0.5f) * 0.5f, size, b * 6.2832f, 0.92f + 0.16f * a);
             swaying.add(wood(kind, near(size)), x + (c - 0.5f) * 0.5f, y - 0.03f, z + (b - 0.5f) * 0.5f, size, b * 6.2832, 1f, 1f, 0.92f + 0.16f * a);
@@ -1132,12 +1141,29 @@ public final class SolidWorld {
         folk.idler(who, x, z, heading, byFire, land.hue(who % 3));
     }
 
-    public void animals(List<Animal> all) {
+    /** Where a beast is shown: {x, z}. */
+    public float[] shown(Animal a) {
+        return herds.at(a);
+    }
+
+    /** It lifts its head and howls. */
+    public void howl(Animal wolf) {
+        herds.howl(wolf);
+    }
+
+    /** How near a wolf is to what one looks at, 0..1. */
+    public float dread() {
+        return herds.dread();
+    }
+
+    public void animals(List<Animal> all, List<Npc> people) {
+        herds.look(all, people, sky);
         for (Animal a : all) {
             if (!a.dead && land.seen((float) a.x, (float) a.y, 2f)) {
-                folk.animal(a);
+                folk.animal(a, herds.seat(a));
             }
         }
+        wilds.draw(sky, people, scenery.reeds(), herds.dread());
     }
 
     /** Turned to go along (dx, dz). */

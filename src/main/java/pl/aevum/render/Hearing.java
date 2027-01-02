@@ -49,7 +49,8 @@ final class Hearing {
     private final float[] echo = new float[Sfx.REFLECTIONS * 3];
     private float x, z, view, wide = 1.78f, gap, survey, bleat = 3f, howl = 8f, roar = 8f, caw = 20f, creak = 2f, talk = 3f, oldNight;
     private float dawn;
-    private Animal lastSheep;
+    private Animal lastSheep, lastWolf;
+    private boolean answered;
 
     Hearing(Soundscape sound, Heights land) {
         this.sound = sound;
@@ -80,6 +81,16 @@ final class Hearing {
         // Voices carry: they fall off more slowly than the tap of a tool.
         Sfx.play(cue, (float) Math.sqrt(n) * gain, pan(ax, az));
         return true;
+    }
+
+    private float honk;
+
+    /** Geese go over; one calls, and after a while another. */
+    void geese(float ax, float az) {
+        if (honk <= 0f) {
+            honk = 1.2f + 3.5f * rng.nextFloat();
+            say(Sfx.Cue.HONK, ax, az, 0.55f + 0.3f * rng.nextFloat());
+        }
     }
 
     /** A rocket has gone up there. */
@@ -119,7 +130,9 @@ final class Hearing {
         }
         strokes(tpf, solid, world, sky);
         if (!paused && !sound.isTitleMode()) {
-            beasts(tpf, sim, sky);
+            honk -= tpf;
+            beds.setHush(solid.dread());
+            beasts(tpf, sim, solid, sky);
             moorings(tpf, solid.boats(), sky);
             for (float[] v : solid.yardVoices()) {
                 say(v[0] < 0.5f ? Sfx.Cue.CLUCK : Sfx.Cue.BARK, v[1], v[2], v[0] < 0.5f ? 0.55f : 0.7f);
@@ -399,7 +412,7 @@ final class Hearing {
 
     // --------------------------------------------------------------- the beasts
 
-    private void beasts(float tpf, Simulation sim, SolidWorld.Sky sky) {
+    private void beasts(float tpf, Simulation sim, SolidWorld solid, SolidWorld.Sky sky) {
         bleat -= tpf;
         howl -= tpf;
         roar -= tpf;
@@ -412,8 +425,9 @@ final class Hearing {
             bleat = 2f;
             if (who != null && who != lastSheep | heard[0] == 1) {
                 boolean lamb = who.displayScale() < 0.9;
-                float n = near((float) who.x, (float) who.y), own = (who.shapeSeed >>> 7 & 255) / 255f;
-                Sfx.play(lamb ? Sfx.Cue.LAMB : Sfx.Cue.BLEAT, (float) Math.sqrt(n) * (0.55f + 0.45f * rng.nextFloat()), pan((float) who.x, (float) who.y), 0.84f + 0.34f * own);
+                float[] at = solid.shown(who);
+                float n = near(at[0], at[1]), own = (who.shapeSeed >>> 7 & 255) / 255f;
+                Sfx.play(lamb ? Sfx.Cue.LAMB : Sfx.Cue.BLEAT, (float) Math.sqrt(n) * (0.55f + 0.45f * rng.nextFloat()), pan(at[0], at[1]), 0.84f + 0.34f * own);
                 lastSheep = who;
                 float mean = Math.max(9f, 46f / heard[0]);
                 bleat = heard[0] > 1 && rng.nextInt(5) == 0 ? 1.6f + 1.6f * rng.nextFloat() : 3.5f - mean * (float) Math.log(1f - 0.95f * rng.nextFloat());
@@ -422,11 +436,20 @@ final class Hearing {
         if (howl <= 0f) {
             Animal who = sky.night > 0.5f ? any(sim, Species.WOLF) : null;
             howl = 3f;
+            if (answered && who == lastWolf) {
+                // There is no other to answer.
+                who = null;
+                answered = false;
+            }
             if (who != null) {
                 // A howl goes over the whole land.
-                float n = near((float) who.x, (float) who.y);
-                Sfx.play(Sfx.Cue.HOWL, Math.max(0.16f, (float) Math.sqrt(n)), pan((float) who.x, (float) who.y));
-                howl = 14f + 26f * rng.nextFloat();
+                float[] at = solid.shown(who);
+                solid.howl(who);
+                Sfx.play(Sfx.Cue.HOWL, Math.max(0.16f, (float) Math.sqrt(near(at[0], at[1]))), pan(at[0], at[1]), 0.88f + 0.26f * (who.shapeSeed >>> 7 & 255) / 255f);
+                // Now and then another of them takes it up.
+                answered = !answered && rng.nextInt(2) == 0;
+                howl = answered ? 2.2f + 2f * rng.nextFloat() : 14f + 26f * rng.nextFloat();
+                lastWolf = who;
             }
         }
         if (roar <= 0f) {
@@ -434,7 +457,8 @@ final class Hearing {
             Animal who = sky.year >= 2f && sky.year < 2.9f ? one(sim, Species.DEER, new int[1]) : null;
             roar = 4f;
             if (who != null && rng.nextFloat() < 0.25f + 0.75f * Math.max(sky.night, dawn)) {
-                say(Sfx.Cue.STAG, (float) who.x, (float) who.y, 0.9f);
+                float[] at = solid.shown(who);
+                Sfx.play(Sfx.Cue.STAG, 0.9f * (float) Math.sqrt(near(at[0], at[1])), pan(at[0], at[1]), 0.90f + 0.2f * (who.shapeSeed >>> 7 & 255) / 255f);
                 roar = 12f + 18f * rng.nextFloat();
             }
         }

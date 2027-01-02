@@ -31,7 +31,7 @@ final class Gait {
     private static final int WALKING = 0, TROTTING = 1;
 
     /** Pawing the ground; nibbling at an itch on the flank; bowing in a stretch, with a yawn; sitting; sitting to scratch. */
-    private enum Habit { PAW, FLANK, STRETCH, SIT, SCRATCH }
+    private enum Habit { PAW, FLANK, STRETCH, SIT, SCRATCH, HOWL }
 
     /** The build of a kind of beast: how it stands, steps, feeds and lies. */
     static final class Build {
@@ -268,6 +268,12 @@ final class Gait {
                         yaw = 0.55 * Math.sin(2 * Math.PI * round);
                         p.wag = Math.sin(4 * Math.PI * round);
                         break;
+                    case HOWL:
+                        // Down on its haunches, its throat to the sky, and up again at the end.
+                        on *= ease((24 - tick) / 4);
+                        hind = 0.8 * on;
+                        p.gape = 0.75 * ease((tick - 5) / 3) * on;
+                        break;
                     case SCRATCH:
                         hind = (tick + 1) / 8.5 > 1 ? 1 : 0.35 * ease((tick + 1) / 8.5) + 0.65 * (tick + 1) / 8.5;
                         break;
@@ -386,6 +392,11 @@ final class Gait {
             double c = Math.cos(0.85 * p.pitch), s = Math.sin(0.85 * p.pitch);
             look = V.of(look.x, look.y * c - look.z * s, look.z * c + look.y * s).norm();
         }
+        if (on > 0 && b.habit == Habit.HOWL) {
+            double sway = 0.06 * Math.sin(2 * Math.PI * round);
+            head = head.lerp(V.of(sway, p.by + 0.52, b.neck.z + 0.10), on);
+            look = look.lerp(V.of(sway, 0.93, 0.36), on).norm();
+        }
         p.head = head.add(nibble);
         p.look = look;
         p.side = V.UP.cross(look).norm();
@@ -503,7 +514,7 @@ final class Gait {
 
     static {
         Build b = WOLF;
-        b.habit = Habit.STRETCH;
+        b.habit = Habit.HOWL;
         b.shake = 0.32;
         b.stand = 0.56;
         b.lie = 0.10;

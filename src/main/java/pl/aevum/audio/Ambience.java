@@ -134,6 +134,12 @@ public final class Ambience {
         gustHere = clamp(gust);
     }
 
+    /** How still the small birds are, because something is about, 0..1. */
+    public void setHush(float value) {
+        hush = clamp(value);
+    }
+
+    private float hush;
     private float windHere = 0.2f, gustHere = 0.5f, gustHeard = 0.5f;
 
     private float drip, dripTimer;
@@ -369,7 +375,7 @@ public final class Ambience {
             boolean song = season == Season.SPRING || season == Season.SUMMER;
             // Small birds keep to trees, hedges and gardens: few over bare rock or the sea.
             float cover = Math.min(1f, 0.2f + woods + village * 0.7f + 0.5f * wildlife.share(Wildlife.OPEN));
-            if (song && !rain && !snow && night < 0.5f && rng.nextFloat() < cover) {
+            if (song && !rain && !snow && night < 0.5f && rng.nextFloat() < cover * (1f - hush)) {
                 Sfx.play(Sfx.Cue.CHIRP, near * (0.5f + 0.5f * cover),
                         panTargets[Bed.LEAVES.ordinal()] * 0.5f + rng.nextFloat() - 0.5f);
                 // Birds answer each other: sometimes a second call follows.
@@ -380,7 +386,7 @@ public final class Ambience {
             }
         }
 
-        float[] call = altitude > 0.3f ? null : wildlife.next(tpf, season, night, dawn, rain, snow, windHere, battle);
+        float[] call = altitude > 0.3f ? null : wildlife.next(tpf, season, night, dawn, rain, snow, windHere, Math.max(battle, hush));
         if (call != null) {
             Sfx.play(Sfx.Cue.values()[(int) call[0]], call[1] * (0.4f + 0.6f * near), call[2]);
         }

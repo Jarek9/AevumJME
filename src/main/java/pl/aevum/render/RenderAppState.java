@@ -2204,6 +2204,36 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
             }
         }
 
+        // PRZELOTY: wiosna i jesienia klucze gesi, duzo liczniejsze i wszystkie w jedna strone.
+        int flying = sky.year < 1f ? 1 : sky.year >= 2f && sky.year < 3f ? -1 : 0;
+        float passage = flying == 0 ? 0f : (float) Math.sin(Math.PI * (sky.year % 1f)) * (1f - blizAmt);
+        if (passage > 0.15f) {
+            float lt = (System.currentTimeMillis() % 10000000L) / 1000f;
+            for (int fl = 0; fl < Math.max(4, (gw * gh) / 16000); fl++) {
+                float period = 70f + hash01(fl, 13.1f) * 40f;
+                float ph = (lt / period + hash01(fl, 17.7f)) % 1f;
+                float cz = flying > 0 ? -14f + (gh + 28f) * ph : gh + 14f - (gh + 28f) * ph;
+                float cx = hash01(fl, 18.4f) * gw + 14f * (ph - 0.5f);
+                if (!inView(cx, cz, 16f)) {
+                    continue;
+                }
+                float alt = 13f + hash01(fl, 12.6f) * 7f + 22f * (1f - Math.min(1f, passage * 3f));
+                int birds = 9 + (int) (hash01(fl, 19.3f) * 8f);
+                for (int k = 0; k < birds; k++) {
+                    int rank = (k + 1) / 2;
+                    float side = k % 2 == 0 ? 1f : -1f;
+                    float waver = 0.25f * (float) Math.sin(lt * 0.7f + k * 1.3f);
+                    float bx = cx + side * rank * 0.72f + waver * 0.6f;
+                    float bz = cz - flying * rank * 1.65f;
+                    solid.bird(bx, Math.max(0f, heightAt(cx, cz)) + alt + 0.3f * waver, bz, flying > 0 ? Math.PI / 2 : -Math.PI / 2,
+                            lt * (1.7f + 0.2f * hash01(fl, k)) + k * 0.31f, 1.9f);
+                }
+                if (hearing != null) {
+                    hearing.geese(cx - 0.75f * alt, cz - 0.75f * alt);
+                }
+            }
+        }
+
         // PORANNA MGLA: o swicie znad wody unosi sie miekka biala mgla, rozwiewa sie z dniem.
         // dawnPhase: silna tuz po nocy (nightAmt spada), zanika w pelnym dniu; tylko przy wodzie.
         float dawnPhase = Math.max(0f, Math.min(1f, (nightAmt - 0.15f) / 0.35f))
@@ -2831,6 +2861,11 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         solid.aspect((float) app.getCamera().getWidth() / app.getCamera().getHeight());
     }
 
+    /** Gdzie na ekranie stoi zwierze: {x, z}. W symulacji wciaz krazy, w obrazie przystaje. */
+    public float[] shown(Animal a) {
+        return solid == null ? new float[]{(float) a.x, (float) a.y} : solid.shown(a);
+    }
+
     /**
      * Wszystko, co jest bryla: pora dnia i pogoda, potem to, co rosnie, stoi i
      * chodzi. Budynki, wedrowcy i sztandary dochodza w refreshEntities.
@@ -2843,7 +2878,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         solid.nodes(sim.getNodes());
         solid.crops(sim.getCrops());
         solid.graves(sim.graves);
-        solid.animals(sim.getAnimals());
+        solid.animals(sim.getAnimals(), sim.getNpcs());
         solid.people(sim.getNpcs());
         solid.work(sim.getNpcs(), sim.getBuildings(), sim.getCrops());
         solid.burning(sim.burning);

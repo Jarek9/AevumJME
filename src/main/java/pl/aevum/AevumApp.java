@@ -3549,8 +3549,13 @@ public class AevumApp extends SimpleApplication implements ActionListener {
                 return I18n.get("obj.npc", I18n.get("role." + n.role.name()));
             }
         }
+        RenderAppState seen = stateManager.getState(RenderAppState.class);
         for (pl.aevum.sim.Animal a : sim.getAnimals()) {
-            if (!a.dead && Math.hypot(a.x - wx, a.y - wy) < 1.2) {
+            if (a.dead || Math.abs(a.x - wx) > 13 || Math.abs(a.y - wy) > 13) {
+                continue;
+            }
+            float[] at = seen == null ? new float[]{(float) a.x, (float) a.y} : seen.shown(a);   // tam, gdzie je widac
+            if (Math.hypot(at[0] - wx, at[1] - wy) < 1.2) {
                 return I18n.get("obj.a." + a.species.name());
             }
         }
