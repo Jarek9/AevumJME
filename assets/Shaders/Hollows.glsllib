@@ -1,0 +1,29 @@
+// How much of the sky is hidden from a spot: under the eaves, at the foot of
+// a wall, between two houses, beneath a tree; see render.solid.Hollows.
+#ifdef HOLLOWS
+uniform sampler2D m_HollowMap;
+uniform mat4 m_HollowView;
+// How many units the whole depth of it is; how dark it gets.
+uniform vec4 m_HollowHow;
+
+// 0 in the open .. 1 with no sky at all.
+float hollow(vec3 p, vec3 n) {
+    p += n * 0.10;
+    // Turned from dot to dot, so that few questions leave no rings.
+    float turn = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) * 6.2832;
+    float sum = 0.0, all = 0.0;
+    for (int i = 0; i < 14; i++) {
+        float r = 0.10 + 1.55 * (float(i) + 0.5) / 14.0, a = turn + float(i) * 2.39996;
+        vec2 way = vec2(cos(a), sin(a));
+        vec3 q = (m_HollowView * vec4(p.x + way.x * r, p.y, p.z + way.y * r, 1.0)).xyz * 0.5 + 0.5;
+        // What is behind a wall does not shade its face.
+        float w = max(0.0, 0.30 + dot(way, n.xz)) * (1.25 - 0.5 * r / 1.65);
+        float over = (q.z - texture2D(m_HollowMap, q.xy).r) * m_HollowHow.x;
+        // High overhead it lets light in from the sides.
+        sum += w * smoothstep(0.12, 1.10, over / max(r, 0.35)) / (1.0 + over * over * 0.10);
+        all += w;
+    }
+    float shut = 1.0 - min(1.0, sum / max(all, 0.001));
+    return (1.0 - shut * sqrt(shut)) * m_HollowHow.y;
+}
+#endif

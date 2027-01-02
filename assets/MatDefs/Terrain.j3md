@@ -43,6 +43,13 @@ MaterialDef AowTerrain {
         Texture2D ShadeMap
         Matrix4 ShadeView
         Vector4 ShadeHow
+        // What is seen from straight above; see render.solid.Hollows.
+        Texture2D HollowMap
+        Matrix4 HollowView
+        Vector4 HollowHow
+        // The colour of the sun's light and of the sky's.
+        Vector3 SunTone : 1.0 1.0 1.0
+        Vector3 SkyTone : 1.0 1.0 1.0
         // What is seen in the water, from where, and how clearly; see render.solid.Reflections.
         Texture2D MirrorMap
         Matrix4 MirrorView
@@ -60,6 +67,7 @@ MaterialDef AowTerrain {
 
         Defines {
             SHADED : ShadeMap
+            HOLLOWS : HollowMap
             MIRRORS : MirrorMap
         }
     }

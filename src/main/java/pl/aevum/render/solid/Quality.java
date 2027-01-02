@@ -8,18 +8,21 @@ import java.util.prefs.Preferences;
  * all its detail. Kept from one game to the next.
  */
 public enum Quality {
-    LOW(0, 0, 0.5f), MEDIUM(2048, 640, 0.75f), HIGH(4096, 1280, 1f);
+    LOW(0, 0, 0, 0.5f), MEDIUM(2048, 1024, 640, 0.75f), HIGH(4096, 2048, 1280, 1f);
 
     private static final String KEY = "graphics", EASED = "graphics.eased";
     private static Quality now;
 
     /** Dots along a side of the map of shadows, and across the picture of what is in the water; 0 for none. */
     public final int shadows, mirror;
+    /** Dots along a side of the map of what hides the sky; 0 for none. */
+    public final int hollows;
     /** What the size of things on the screen is taken times when it is settled how much detail they get. */
     public final float detail;
 
-    Quality(int shadows, int mirror, float detail) {
+    Quality(int shadows, int hollows, int mirror, float detail) {
         this.shadows = shadows;
+        this.hollows = hollows;
         this.mirror = mirror;
         this.detail = detail;
     }

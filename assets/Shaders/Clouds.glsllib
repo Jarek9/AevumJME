@@ -65,14 +65,17 @@ vec3 mist(vec3 rgb, vec3 wp, vec2 drift, float amount) {
     return mix(rgb, vec3(0.85, 0.88, 0.90), min(0.6, d * 0.6));
 }
 
-// Colour grade shared by the ground and everything standing on it: a touch
-// more saturation and contrast than the raw paint, so the land reads rich
-// and bright rather than pastel.
+// Colour grade shared by the ground and everything standing on it: more
+// saturation and contrast than the raw paint, turned about the middle grey
+// the eye rests on, and the brightest eased off before it burns out.
 vec3 grade(vec3 c) {
     float lum = dot(c, vec3(0.299, 0.587, 0.114));
-    c = mix(vec3(lum), c, 1.20);
-    c = (c - 0.5) * 1.07 + 0.5;
-    return max(c, vec3(0.0));
+    c = max(mix(vec3(lum), c, 1.22), vec3(0.0));
+    c = 0.21 * pow(c / 0.21, vec3(1.12));
+    // The depths go all the way down, or nights and doorways would be grey.
+    c = max(c - 0.018, vec3(0.0)) * 1.05;
+    vec3 high = max(c - 0.72, vec3(0.0));
+    return min(c, vec3(0.72)) + high / (1.0 + 1.5 * high);
 }
 
 // The sums are done in linear light and the window takes what it is given as

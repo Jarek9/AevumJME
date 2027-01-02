@@ -211,6 +211,29 @@ final class Crowd {
         }
     }
 
+    /** What is seen from straight above; see Hollows. Null for none. */
+    static void hollowed(Texture2D depth, Matrix4f from, Vector4f how) {
+        for (Material m : ALL) {
+            if (depth == null) {
+                if (m.getParam("HollowMap") != null) {
+                    m.clearParam("HollowMap");
+                }
+                continue;
+            }
+            m.setTexture("HollowMap", depth);
+            m.setMatrix4("HollowView", from);
+            m.setVector4("HollowHow", how);
+        }
+    }
+
+    /** The colour of what comes from the sun, and of what comes from the sky. */
+    static void tones(Vector3f sun, Vector3f sky) {
+        for (Material m : ALL) {
+            m.setVector3("SunTone", sun);
+            m.setVector3("SkyTone", sky);
+        }
+    }
+
     static void light(Material m, float time, ColorRGBA tint, float clouds, float mist, Wind air, float snow, float wet) {
         m.setFloat("Time", time % 1000f);
         m.setColor("Tint", tint);

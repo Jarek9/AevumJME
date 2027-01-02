@@ -1,6 +1,6 @@
 # CLAUDE.md: kontekst dla kolejnych sesji
 
-Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 19**.
+Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 20**.
 
 ## Zasady współpracy
 
@@ -56,7 +56,7 @@ Klasy w `render/solid`: `Ground` (teren i mapa zużycia), `Crowd` (instancje sia
 - `sky.lived` to sekundy obrazu, a `sky.rate` tempo symulacji (x1, x2, x4). To, co ma nadążać za symulacją, mnoży czas przez `rate`. Przy x4 bez tego zwierzęta skakały o 11 kafli.
 - Głośność efektów: `Sfx.gain` mnoży wartość z `made` przez poprawkę z pomiaru. Dźwięki słyszane cały dzień mają być cichsze niż wieści.
 - Jarek ma Radeona 16 GB i stałe 60 klatek (gra ma limit 60). Dla słabszych kart `AevumApp.keepUp` obniża jakość o stopień po 20 s poniżej 27 klatek, o ile gracz sam jej nie wybrał.
-- Zrzuty testowe Claude robi na jakości LOW, więc nie widać na nich cieni.
+- Zrzuty testowe od patcha 20 są na jakości HIGH z `-Dshadows.size=2048`, więc widać cienie. Po zmianach światła sprawdzić też LOW.
 - Jarek potrafi wgrać patch bez `README.md` i `CLAUDE.md`: porównywać kod, nie sam numer.
 - Klasy zapisywane do pliku mają `serialVersionUID = 1L`; nowe pola w nich muszą mieć bezpieczną wartość po wczytaniu starego zapisu.
 - Dojrzała osada (55 osób) ma około 300 jedzenia, 65-100 drewna i 50-80 kamienia: do tego dobrane są progi stosów przy spichlerzu.
@@ -82,6 +82,10 @@ Klasy w `render/solid`: `Ground` (teren i mapa zużycia), `Crowd` (instancje sia
 - Numer wersji jest tylko w `build-release.bat` (`VER`). Gra czyta go z `jpackage.app-version`.
 - Scenariusze na przetrwanie kończyły się w próbach zwycięstwem bez udziału gracza (3 światy na scenariusz).
 - Zrzuty ekranu (PrtScr) trafiają do `dataDir()`, numerowane zegarem.
+- Światło: `SolidWorld.tones` liczy barwę słońca (`SunTone`) i nieba (`SkyTone`) z pory dnia i roku. Shadery mnożą nimi osobno część w słońcu i w cieniu, a `Tint`/`Color` nadal mnoży wszystko.
+- `Hollows`: widok z góry (technika Cast, bez terenu) i 14 próbek na piksel. Wyłączone na LOW i przy oddaleniu powyżej 75.
+- Końcowy obraz ustawia `grade` w `Clouds.glsllib`, wspólny dla terenu i brył. Odejmowanie czerni (0,018) jest potrzebne, bez niego noce szarzeją.
+- Śnieg bierze z barwy słońca mniej niż reszta gruntu, inaczej robi się beżowy.
 
 ## Sprawdzanie
 
@@ -94,14 +98,13 @@ Przed oddaniem: kompilacja, zrzuty z pór roku, nocy i przybliżeń, krótka sym
 - Ocena nowej muzyki i efektów na słuch (od patcha 08). Nie wiadomo, jak gra chodzi na słabych i zintegrowanych kartach.
 - Tłumaczenia poprawione w patchu 15 bez udziału rodzimych użytkowników języka. Zrzuty ekranu na Steam do wymiany.
 
-## Plan następnej iteracji: patch 20, światło i obraz
+## Plan następnej iteracji: patch 21, drzewa i roślinność
 
-1. Światło: cieplejsze słońce, dłuższe cienie rano i wieczorem, chłodny cień, różnica między porami roku.
-2. Miękkie przyciemnienie w zakamarkach: pod okapami, przy ścianach i pod drzewami.
-3. Woda: głębia koloru, odbicia nieba, blask słońca, lepszy brzeg.
-4. Obraz końcowy: kontrast, nasycenie i lekka poświata w jakości średniej i wysokiej.
-5. Zrzuty przed i po z tych samych miejsc.
+1. Korony: bogatszy kształt, liście prześwietlone słońcem, jaśniejszy wierzch i ciemny środek.
+2. Gatunki i wiek: brzoza, dąb, jabłoń, młode i stare drzewa; wyraźniejsze barwy pór roku.
+3. Runo i łąki: gęstsza trawa blisko kamery, kwiaty plamami, krzewy na skraju lasu.
+4. Zagony: zboże falujące na wietrze, widoczne etapy wzrostu.
 
-Potem: 21 drzewa i roślinność, 22 budynki i Pomnik, 23 ludzie i zwierzęta, 24 niebo, pogoda i efekty mocy.
+Potem: 22 budynki i Pomnik (gładka strzecha zamiast plam), 23 ludzie i zwierzęta, 24 niebo, pogoda i efekty mocy.
 
 Uwagi Jarka do dźwięku i błędów mają pierwszeństwo.

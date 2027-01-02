@@ -77,6 +77,8 @@ public final class SolidWorld {
     private final SimpleApplication app;
     private final Precipitation falling;
     private Sunlight sun;
+    private Hollows hollows;
+    private final Vector3f sunTone = new Vector3f(), skyTone = new Vector3f();
     private Reflections mirror;
     private final Crowd still, swaying, alive;
     private final Village village = new Village();
@@ -169,6 +171,9 @@ public final class SolidWorld {
         if (q.shadows > 0) {
             sun = new Sunlight(app.getRenderManager(), node, ground.material(), q.shadows);
         }
+        if (q.hollows > 0) {
+            hollows = new Hollows(app.getRenderManager(), node, ground.material(), q.hollows);
+        }
         if (q.mirror > 0) {
             mirror = new Reflections(app.getRenderManager(), node, ground, q.mirror);
         }
@@ -178,6 +183,10 @@ public final class SolidWorld {
         if (sun != null) {
             sun.stop();
             sun = null;
+        }
+        if (hollows != null) {
+            hollows.stop();
+            hollows = null;
         }
         if (mirror != null) {
             mirror.stop();
@@ -375,6 +384,13 @@ public final class SolidWorld {
         if (sun != null) {
             sun.update(falls(sky), cx, h, cz, sky.view * aspect, sky.view, sky.view < 190f);
         }
+        if (hollows != null) {
+            hollows.update(cx, h, cz, sky.view * aspect, sky.view);
+        }
+        tones(sky);
+        Crowd.tones(sunTone, skyTone);
+        m.setVector3("SunTone", sunTone);
+        m.setVector3("SkyTone", skyTone);
         if (mirror != null) {
             mirror.update(app.getCamera(), cx, h, cz, sky.view * aspect, sky.view, true);
         }
@@ -425,9 +441,23 @@ public final class SolidWorld {
         float cover = (1f - 0.75f * s.rain) * (1f - 0.8f * s.blizzard), low = Math.abs(s.day - 0.48f) / 0.52f;
         if (s.night < 0.5f) {
             float in = 1f - Ground.smooth(0.15f, 0.48f, s.night);
-            return new Vector4f(0.85f + 0.95f * low * low, -0.34f + 0.74f * s.day, in * cover, 0f);
+            return new Vector4f(0.85f + 1.45f * low * low, -0.34f + 0.74f * s.day, in * cover, 0f);
         }
         return new Vector4f(1.25f, -0.05f, 0.5f * Ground.smooth(0.55f, 0.95f, s.night) * cover, 0f);
+    }
+
+    /**
+     * White at noon is not the white of evening: low, the sun is gold and the
+     * sky that lights the shade is the bluer for it. Under cloud both are one.
+     */
+    private void tones(Sky s) {
+        float clear = (1f - s.rain) * (1f - s.blizzard) * (1f - Ground.smooth(0.15f, 0.55f, s.night));
+        float low = Ground.smooth(0.38f, 0.98f, Math.abs(s.day - 0.48f) / 0.52f);
+        // The winter sun never climbs high.
+        low = Math.max(low, 0.45f * hump(s.year, 3.4f, 0.75f));
+        boolean evening = s.day > 0.48f;
+        sunTone.set(1.10f + 0.17f * low, 1.03f - (evening ? 0.09f : 0.05f) * low, 0.89f - (evening ? 0.30f : 0.20f) * low).interpolateLocal(Vector3f.UNIT_XYZ, 1f - clear);
+        skyTone.set(0.93f - 0.13f * low, 0.98f - 0.08f * low, 1.06f + 0.08f * low).interpolateLocal(Vector3f.UNIT_XYZ, 1f - clear);
     }
 
     public void end() {

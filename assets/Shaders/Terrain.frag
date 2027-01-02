@@ -43,6 +43,10 @@ varying vec3 standing;
 
 #import "Shaders/Clouds.glsllib"
 #import "Shaders/Shaded.glsllib"
+#import "Shaders/Hollows.glsllib"
+
+uniform vec3 m_SunTone;
+uniform vec3 m_SkyTone;
 
 #ifdef MIRRORS
 uniform sampler2D m_MirrorMap;
@@ -162,6 +166,13 @@ void main() {
     }
     vec3 rgb = c.rgb;
     float water = 1.0 - c.a;
+    if (water > 0.004) {
+        // Water takes the red out of the light first: over sand it is green before it is blue.
+        float lumW = dot(rgb, vec3(0.30, 0.59, 0.11));
+        float over = smoothstep(0.03, 0.36, water) * (1.0 - 0.85 * smoothstep(0.86, 1.0, water) * (1.0 - smoothstep(0.35, 0.75, rgb.r / max(rgb.b, 0.01)))) * (1.0 - 0.8 * m_Snow) * (1.0 - 0.5 * m_Rain);
+        vec3 green = vec3(0.115, 0.400, 0.395) * (0.45 + 1.35 * lumW), blue = vec3(0.045, 0.190, 0.310) * (0.60 + 1.20 * lumW);
+        rgb = mix(rgb, mix(green, blue, smoothstep(0.38, 0.88, water)), over * 0.78);
+    }
     vec3 calmRgb = rgb, froth = vec3(0.0);
     if (water > 0.004) {
         // The small waves, two sets of them crossing, livelier in the wind.
@@ -634,9 +645,19 @@ void main() {
             }
         }
     }
+    float inShade = 0.0;
 #ifdef SHADED
     // On water it is fainter: the light comes back out of it from all round.
-    rgb *= mix(vec3(1.0), vec3(0.40, 0.46, 0.57), shaded(standing, vec3(0.0, 1.0, 0.0)) * m_ShadeHow.x * (1.0 - 0.45 * smoothstep(0.1, 0.6, water)));
+    inShade = shaded(standing, vec3(0.0, 1.0, 0.0)) * m_ShadeHow.x * (1.0 - 0.45 * smoothstep(0.1, 0.6, water));
+#endif
+    // What lies in the sun has the light of the sky as well; and snow keeps its white longest.
+    vec3 open = mix(m_SkyTone, m_SunTone, 0.62 - 0.22 * covered);
+    rgb *= mix(open, vec3(0.42, 0.45, 0.50) * m_SkyTone, inShade);
+#ifdef HOLLOWS
+    if (water < 0.5) {
+        float shut = hollow(standing, vec3(0.0, 1.0, 0.0)) * (1.0 - 2.0 * water);
+        rgb *= 1.0 - shut * vec3(0.86, 0.80, 0.72);
+    }
 #endif
     rgb *= cloudShade(worldPos, m_Air, m_Clouds);
     vec3 own = rgb, glow = vec3(0.0);

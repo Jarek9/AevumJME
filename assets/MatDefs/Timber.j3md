@@ -21,6 +21,13 @@ MaterialDef AowTimber {
         Texture2D ShadeMap
         Matrix4 ShadeView
         Vector4 ShadeHow
+        // What is seen from straight above; see render.solid.Hollows.
+        Texture2D HollowMap
+        Matrix4 HollowView
+        Vector4 HollowHow
+        // The colour of the sun's light and of the sky's.
+        Vector3 SunTone : 1.0 1.0 1.0
+        Vector3 SkyTone : 1.0 1.0 1.0
         // Trees and crops: they bend in the wind.
         Boolean Sway
         Float Wind : 0.3
@@ -41,6 +48,7 @@ MaterialDef AowTimber {
         Defines {
             SWAY : Sway
             SHADED : ShadeMap
+            HOLLOWS : HollowMap
         }
 
         RenderState {

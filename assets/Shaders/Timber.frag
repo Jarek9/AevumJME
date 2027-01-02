@@ -27,6 +27,10 @@ varying vec4 livery;
 varying vec3 own1;
 
 #import "Shaders/Shaded.glsllib"
+#import "Shaders/Hollows.glsllib"
+
+uniform vec3 m_SunTone;
+uniform vec3 m_SkyTone;
 
 float speck(float at, float wide) {
     return 1.0 - smoothstep(wide * 0.6, wide, at);
@@ -279,7 +283,11 @@ void main() {
     sun *= 1.0 - shade;
 #endif
     // Open sky above, the ground and the water throwing a little back.
-    float light = 0.40 + 0.10 * n.y + 0.60 * sun;
+    float open = 1.0;
+#ifdef HOLLOWS
+    open = 1.0 - hollow(standing, n);
+#endif
+    vec3 light = m_SkyTone * (0.40 + 0.10 * n.y) * open + m_SunTone * 0.62 * sun * (0.55 + 0.45 * open);
     if (kind > 0.5 && kind < 1.5) {
         // Between one log and the next no light gets down.
         light *= mix(0.42, 1.06, smoothstep(-0.15, 0.80, n.y));
@@ -287,7 +295,7 @@ void main() {
     vec3 lit = rgb * light;
 #ifdef SHADED
     // In the shade the light is the sky's: less of it, and bluer.
-    lit *= mix(vec3(1.0), vec3(0.78, 0.83, 0.93), shade);
+    lit *= mix(vec3(1.0), vec3(0.82, 0.86, 0.94), shade);
     shine *= 1.0 - shade;
 #endif
     if (shine > 0.01) {
@@ -304,7 +312,7 @@ void main() {
         float path = kind < 0.5 ? worn * exp(-u * u * 1.5) : 0.0;
         float lies = m_Snow * own1.y * 1.05 + (cnoise(worldPos.xz * 1.9) - 0.5) * 0.45 + (n.y - 1.0) * 1.3 - path * 0.55 * (0.6 + 0.8 * cnoise(worldPos.xz * 5.0));
         lies -= kind < 0.5 ? 0.30 * smoothstep(0.86, 1.0, abs(v)) : 0.0;
-        lit = mix(lit, vec3(0.72, 0.79, 0.91) * (0.66 + 0.34 * sun), smoothstep(0.30, 0.52, lies));
+        lit = mix(lit, vec3(0.72, 0.79, 0.91) * (m_SkyTone * 0.62 * (0.35 + 0.65 * open) + m_SunTone * 0.38 * sun), smoothstep(0.30, 0.52, lies));
     }
     lit *= m_Tint.rgb;
     lit *= cloudShade(worldPos, m_Air, m_Clouds);

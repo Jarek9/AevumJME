@@ -6,7 +6,7 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 - Uruchomienie z kodu: `gradlew run`
 - Wydanie na Windows: `build-release.bat`
 
-## Aktualny patch: 19
+## Aktualny patch: 20
 
 | Patch | Commit | Co wniósł |
 |---|---|---|
@@ -28,26 +28,26 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 | 16 | `3cdbfaa` AOW_patch_16 | Meteoryt niszczy dopiero przy uderzeniu; nowe plansze końca gry, pełna kronika i osiągnięcia, tabela osad, komunikaty o ważnych zdarzeniach |
 | 17 | `60d9b49` AOW_patch_17 | Opisy scenariuszy i warunki odblokowania, szczegóły zapisów, strzałki i podpisy oddziałów na wojnie, bezpieczniejszy zapis |
 | 18 | `f525036` AOW_patch_18 | Lista braków do Pomnika, opisy mocy pod kursorem, zrzuty ekranu w stałym folderze, porządek w kodzie i tekstach |
-| 19 | AOW_patch_19 | Pomnik także w czasie wojny, wersja 1.1.0, poprawka ekranu tytułowego po zmianie języka |
+| 19 | `92a1a68` AOW_patch_19 | Pomnik także w czasie wojny, wersja 1.1.0, poprawka ekranu tytułowego po zmianie języka |
+| 20 | AOW_patch_20 | Światło i obraz: złote poranki i wieczory, dłuższe cienie, miękki mrok w zakamarkach, turkusowe płycizny, lepszy kontrast |
 
-## Patch 19: lista zmian
+## Patch 20: lista zmian
 
-**Nowy plik**
-- `.gitattributes`: windowsowe końce linii w plikach `.bat`
+**Nowe pliki**
+- `src/main/java/pl/aevum/render/solid/Hollows.java`, `assets/Shaders/Hollows.glsllib`: przyciemnienie pod okapami, przy ścianach i pod drzewami
 
 **Zmienione pliki**
 - `README.md`, `CLAUDE.md`
-- `build-release.bat`: wersja 1.1.0
-- `src/main/java/pl/aevum/sim/Tribe.java`: osada buduje Pomnik także wtedy, gdy ma wroga
-- `src/main/java/pl/aevum/AevumApp.java`: panel celu nie pojawia się na ekranie tytułowym, licencje zmieniają język, lista braków do Pomnika bez warunku pokoju
-- `src/main/java/pl/aevum/TitleScreen.java`: numer wersji w rogu
-- `src/main/resources/languageProperties/messages.properties`, `messages_cs.properties`, `messages_de.properties`, `messages_es.properties`, `messages_fr.properties`, `messages_it.properties`, `messages_pl.properties`, `messages_pt.properties`, `messages_sv.properties`: usunięte niepotrzebne napisy
+- `assets/MatDefs/Terrain.j3md`, `assets/MatDefs/Timber.j3md`: barwy słońca i nieba, mapa zakamarków
+- `assets/Shaders/Terrain.frag`, `assets/Shaders/Timber.frag`: nowe światło, kolor wody według głębokości
+- `assets/Shaders/Clouds.glsllib`: kontrast i nasycenie obrazu
+- `src/main/java/pl/aevum/render/solid/Crowd.java`, `src/main/java/pl/aevum/render/solid/Quality.java`, `src/main/java/pl/aevum/render/solid/SolidWorld.java`: podłączenie powyższych, dłuższe cienie rano i wieczorem
 
 ## Jak sprawdzić, czy patch wszedł w całości
 
 1. Rozpakuj ZIP w katalogu repo, z nadpisaniem plików.
 2. `git status` powinien pokazać dokładnie pliki z listy powyżej.
-3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_19`, i wypchnij.
+3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_20`, i wypchnij.
 4. Na GitHubie ten plik ma pokazywać numer wgranego patcha.
 
 Jeśli numer się nie zmienił, patch nie został wgrany.
