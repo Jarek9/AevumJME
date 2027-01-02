@@ -111,14 +111,14 @@ final class Fields {
         }
     }
 
-    private static final int GREEN = 0x9EAC80, GOLD = 0xDEC896, EARGREEN = 0xB4BE8C, EARGOLD = 0xEED9A6;
+    private static final int GREEN = 0x9CBC68, GOLD = 0xF0CC7C, EARGREEN = 0xBCCC7C, EARGOLD = 0xFCDC92;
 
     static void corn(Carpentry c, int stage, int form, int level) {
         float high = TALL[0][stage], ripe = Math.max(0f, (stage - 2) / 2f);
-        int stalk = mix(GREEN, GOLD, ripe), leaf = mix(0xA6B688, 0xD0BE98, ripe), ear = mix(EARGREEN, EARGOLD, ripe);
+        int stalk = mix(GREEN, GOLD, ripe), leaf = mix(0xA4C870, 0xE2C684, ripe), ear = mix(EARGREEN, EARGOLD, ripe);
         int salt = 1210 + form;
         if (stage > 0) {
-            thick(c, high * (level == FAR ? stage >= 3 ? 0.92f : 0.85f : level == MID ? 0.74f : stage >= 3 ? 0.55f : 0.42f), 0.02f, level == FAR ? mix(stalk, ear, stage >= 3 ? 0.6f : 0f) : stalk, level == FAR ? 0.78f : level == MID ? 0.70f : 0.50f, salt + 40, level == FAR ? 0.14f : 0.25f, level == FAR);
+            thick(c, high * (level == FAR ? stage >= 3 ? 0.92f : 0.85f : level == MID ? 0.74f : stage >= 3 ? 0.55f : 0.42f), 0.02f, level == FAR ? mix(stalk, ear, stage >= 3 ? 0.6f : 0f) : stalk, level == FAR ? 0.90f : level == MID ? 0.82f : 0.66f, salt + 40, level == FAR ? 0.14f : 0.25f, level == FAR);
             hem(c, high * (stage >= 3 ? 0.97f : 0.90f), stalk, level, salt + 50);
         }
         // Drilled in rows across the patch.

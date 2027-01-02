@@ -61,14 +61,17 @@ void main() {
     normal = turned(way, inNormal);
     vec3 at = turned(way, p) * place.w + place.xyz;
     grain = inTexCoord;
+    float gleam = 1.0;
 #ifdef SWAY
     if (inTexCoord.w > 15.0) {
         float h = (inTexCoord.w - 20.0) * place.w * more.w;
         at = bent(at, h * 1.7, fract(inTexCoord.z + 0.01 + place.x * 0.37));
         grain.w = 9.0;
+        // Bent over it shows its paler side: the gusts are seen going over the wood and the corn.
+        gleam = 1.0 + 0.55 * m_Wind * (gustAt(at.xz, m_Gusts) - 0.45);
     }
 #endif
-    look = inColor;
+    look = vec4(inColor.rgb * gleam, inColor.a);
     standing = at;
     gl_Position = g_ViewProjectionMatrix * vec4(at, 1.0);
 }

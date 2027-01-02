@@ -276,6 +276,11 @@ void main() {
     rgb *= seam;
     rgb *= 1.0 - 0.34 * m_Wet;
 
+#ifdef SWAY
+    // Leaves and needles: each tree has a shade of its own.
+    float leafy = (kind > 14.5 && kind < 15.5) || (kind > 8.5 && kind < 10.5) ? 1.0 : 0.0;
+    rgb *= mix(vec3(1.0), livery.rgb, livery.a * leafy);
+#endif
     float ember = live;
     float sun = max(0.0, dot(n, m_Sun));
 #ifdef SHADED
@@ -286,6 +291,10 @@ void main() {
     float open = 1.0;
 #ifdef HOLLOWS
     open = 1.0 - hollow(standing, n);
+#ifdef SWAY
+    // Light gets down between leaves.
+    open = mix(open, 1.0, 0.45 * leafy);
+#endif
 #endif
     vec3 light = m_SkyTone * (0.40 + 0.10 * n.y) * open + m_SunTone * 0.62 * sun * (0.55 + 0.45 * open);
     if (kind > 0.5 && kind < 1.5) {
@@ -293,6 +302,14 @@ void main() {
         light *= mix(0.42, 1.06, smoothstep(-0.15, 0.80, n.y));
     }
     vec3 lit = rgb * light;
+#ifdef SWAY
+    // And through them: those turned from the sun glow yellow-green.
+    float through = leafy * smoothstep(0.35, -0.55, dot(n, m_Sun));
+#ifdef SHADED
+    through *= 1.0 - 0.75 * shade;
+#endif
+    lit += rgb * vec3(1.25, 1.15, 0.35) * m_SunTone * 0.26 * through;
+#endif
 #ifdef SHADED
     // In the shade the light is the sky's: less of it, and bluer.
     lit *= mix(vec3(1.0), vec3(0.82, 0.86, 0.94), shade);

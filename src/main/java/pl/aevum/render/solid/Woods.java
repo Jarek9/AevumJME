@@ -35,6 +35,11 @@ final class Woods {
 
     /** One leaf: a strip the shader cuts to its shape, lit as the side of the clump it grows on. */
     static void leaf(Carpentry c, float x, float y, float z, float nx, float ny, float nz, float len, float turn, float[] rgb, float own) {
+        leaf(c, x, y, z, nx, ny, nz, nx * 0.75f, 0.55f + 0.45f * ny, nz * 0.75f, len, turn, rgb, own);
+    }
+
+    /** @param lx {@code ly lz} the way it is lit: that of the whole crown there, so that the crown is seen as one round thing */
+    static void leaf(Carpentry c, float x, float y, float z, float nx, float ny, float nz, float lx, float ly, float lz, float len, float turn, float[] rgb, float own) {
         // Out of the clump and hanging a little; across it whichever way it happens to lie.
         float dx = nx * 0.55f + 0.75f * cos(turn), dy = ny * 0.35f - 0.22f, dz = nz * 0.55f + 0.75f * sin(turn), l = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
         dx /= l;
@@ -44,7 +49,7 @@ final class Woods {
         float[][] q = {{-0.5f, -1f}, {-0.5f, 1f}, {0.5f, 1f}, {0.5f, -1f}};
         for (int i : new int[]{0, 1, 2, 0, 2, 3}) {
             float u = q[i][0] * len, v = q[i][1] * w;
-            c.corner(x + dx * u + ax * v, y + dy * u + ay * v, z + dz * u + az * v, nx * 0.75f, 0.55f + 0.45f * ny, nz * 0.75f, q[i][0] + 0.5f, q[i][1], Carpentry.LEAF + own, 9f, rgb, 0f);
+            c.corner(x + dx * u + ax * v, y + dy * u + ay * v, z + dz * u + az * v, lx, ly, lz, q[i][0] + 0.5f, q[i][1], Carpentry.LEAF + own, 9f, rgb, 0f);
         }
     }
 
@@ -83,18 +88,33 @@ final class Woods {
         }
     }
 
+    /** The same in a crown, lit as a part of it. */
+    private static void mass(Carpentry c, float x, float y, float z, float r, float flat, int rgb, float shade, int round, int up, int salt, float cx, float cy, float cz, float wide, float deep) {
+        for (int j = 0; j < up; j++) {
+            for (int e = 0; e < round; e++) {
+                for (int[] t : QUAD) {
+                    int ee = (e + t[0]) % round, jj = j + t[1];
+                    double a = ee * 6.2832 / round + salt, b = -1.5708 + jj * Math.PI / up;
+                    float k = r * (0.84f + 0.32f * hash(jj == 0 || jj == up ? 0 : ee, jj, 1410 + salt)), nx = cos(a) * cos(b), ny = sin(b), nz = sin(a) * cos(b), px = x + nx * k, py = y + ny * k * flat, pz = z + nz * k;
+                    float[] w = crown(px, py, pz, nx, ny, nz, cx, cy, cz, wide, deep);
+                    c.corner(px, py, pz, w[0], w[1], w[2], 0.1f, 0.1f, Carpentry.CAP + 0.4f, 9f, Carpentry.dye(rgb, shade * (0.84f + 0.24f * ny)), 0f);
+                }
+            }
+        }
+    }
+
     private static final int[][] QUAD = {{0, 0}, {1, 0}, {1, 1}, {0, 0}, {1, 1}, {0, 1}};
 
     private static final int[] BARKS = {0xA0907C, 0xA88470, 0xECE8E0, 0xB8B4AC};
     /** Greens of the four kinds, and what they turn to. */
-    private static final int[][] GREEN = {{0x8CA270, 0x7C9464, 0x9CAE7E}, {0x8EAE7C, 0x7EA06E, 0xA0BC8C}, {0xA8BE82, 0x98B074, 0xB8CA94}, {0x86AC76, 0x769C68, 0x98B886}},
+    private static final int[][] GREEN = {{0x8FA168, 0x869A60, 0x99A970}, {0x8AAE70, 0x80A668, 0x96B67C}, {0xB2C47C, 0xA8BC72, 0xBECC8A}, {0x7EA67A, 0x769E74, 0x8AAE84}},
             FALL = {{0xCCAA7C, 0xBC9468, 0xB4AC78}, {0xCC8470, 0xBC7060, 0xD49C7C}, {0xE2C880, 0xD4B870, 0xC8C084}, {0xD8A070, 0xC88C5C, 0xCCB078}};
 
     private static void broadleaf(Carpentry c, int state, int variant, int form, int level) {
         boolean birch = variant == BIRCH, oak = variant == OAK, bare = state == WINTER || state == DEAD, dead = state == DEAD;
         int salt = 1420 + variant * 7 + form * 3, bark = dead ? 0xB0A89C : BARKS[variant];
-        float high = (birch ? 6.1f : oak ? 5.5f : 5.8f) * (0.95f + 0.10f * hash(form, 1f, salt)), fx = 0.35f * (hash(form, 2f, salt) - 0.5f), fz = 0.35f * (hash(form, 3f, salt) - 0.5f), fy = high * (birch ? 0.42f : oak ? 0.33f : 0.38f);
-        float stout = birch ? 0.165f : oak ? 0.34f : 0.26f, wide = birch ? 0.92f : oak ? 1.46f : 1.20f;
+        float high = (birch ? 7.0f : oak ? 5.6f : variant == CHERRY ? 5.0f : 6.9f) * (0.95f + 0.10f * hash(form, 1f, salt)), fx = 0.35f * (hash(form, 2f, salt) - 0.5f), fz = 0.35f * (hash(form, 3f, salt) - 0.5f), fy = high * (birch ? 0.42f : oak ? 0.33f : 0.38f);
+        float stout = birch ? 0.165f : oak ? 0.34f : 0.26f, wide = birch ? 0.80f : oak ? 1.66f : variant == CHERRY ? 1.22f : 1.14f, deep = birch ? 2.3f : oak ? 1.25f : variant == CHERRY ? 1.15f : 2.1f;
         // The trunk, wide at its foot.
         bough(c, 0f, -0.3f, 0f, fx * 0.5f, fy * 0.5f, fz * 0.5f, stout * 1.25f, stout * 0.86f, bark, 0.84f, 0.2f);
         bough(c, fx * 0.5f, fy * 0.48f, fz * 0.5f, fx, fy + 0.08f, fz, stout * 0.87f, stout * 0.74f, bark, 0.90f, 0.5f);
@@ -114,9 +134,9 @@ final class Woods {
         // Clumps: at the ends of the limbs, at the top, and between.
         int limbs = oak ? 7 : 6, n = level >= FAR ? level == TINY ? 3 : 5 : limbs + 6;
         float[][] at = new float[n][];
-        float mid = high * (birch ? 0.66f : 0.64f);
+        float mid = high * (birch ? 0.64f : oak ? 0.63f : 0.62f);
         for (int i = 0; i < n; i++) {
-            float h = hash(i, 5f, salt), g = hash(i, 6f, salt), a = i * 6.2832f / limbs + 0.7f * h, d = wide * (0.92f + 0.2f * g), y = mid + (birch ? -0.55f + 1.5f * h : -0.45f + 1.15f * h), rad = (birch ? 0.60f : oak ? 0.88f : 0.80f) + 0.16f * g;
+            float h = hash(i, 5f, salt), g = hash(i, 6f, salt), a = i * 6.2832f / limbs + 0.7f * h, y = mid + deep * (h - 0.40f), d = wide * (0.92f + 0.2f * g) * (deep > 2f ? 1.06f - 0.45f * Math.max(0f, h - 0.3f) : 1f), rad = (birch ? 0.60f : oak ? 0.88f : 0.80f) + 0.16f * g;
             if (level >= FAR) {
                 // The whole of it in a few lumps.
                 a = i * 2.2f + form;
@@ -129,7 +149,7 @@ final class Woods {
             } else if (i > limbs) {
                 a = i * 2.4f;
                 d = wide * 0.55f;
-                y = mid + (birch ? -0.2f + 1.5f * h : 0.05f + 0.95f * h);
+                y = mid + deep * (0.05f + 0.52f * h);
             }
             at[i] = new float[]{fx + d * cos(a), y, fz + d * sin(a), rad};
         }
@@ -163,8 +183,8 @@ final class Woods {
         int[] dye = state == AUTUMN ? FALL[variant] : state == WITHERED ? new int[]{0xB8A884, 0xA49878, 0xB0A47C} : GREEN[variant];
         float fresh = state == SPRING ? 1.16f : 1f;
         boolean blossom = state == SPRING && variant == CHERRY;
-        int leaves = level == NEAR ? 132 : level == MID ? 20 : level == FAR ? 9 : 0, since = c.corners();
-        float size = (level == NEAR ? 0.20f : level == MID ? 0.44f : 0.62f) * (oak ? 1.12f : birch ? 0.82f : 1f);
+        int leaves = level == NEAR ? 150 : level == MID ? 34 : level == FAR ? 14 : 0, since = c.corners();
+        float size = (level == NEAR ? 0.20f : level == MID ? 0.36f : 0.54f) * (oak ? 1.12f : birch ? 0.82f : 1f);
         for (int i = 0; i < n; i++) {
             float[] p = at[i];
             boolean thin = state == WITHERED;
@@ -172,12 +192,14 @@ final class Woods {
                 continue;
             }
             int inside = blossom && level >= FAR ? 0xF6E4E8 : dye[i % 3];
-            mass(c, p[0], p[1] - 0.05f, p[2], p[3] * (level == NEAR ? 0.62f : level == MID ? 0.82f : 0.96f) * (thin ? 0.7f : 1f), birch ? 1.05f : 0.82f, inside, fresh * (level == NEAR ? 0.60f : level == MID ? 0.72f : 0.86f), level == NEAR ? 8 : level == MID ? 6 : 5, level <= MID ? 4 : 3, i + salt);
+            mass(c, p[0], p[1] - 0.05f, p[2], p[3] * (level == NEAR ? 0.62f : level == MID ? 0.82f : 0.96f) * (thin ? 0.7f : 1f), birch ? 1.05f : 0.82f, inside, fresh * (level == NEAR ? 0.66f : level == MID ? 0.74f : 0.88f) * (0.80f + 0.26f * height(p[1], mid, deep)), level == NEAR ? 8 : level == MID ? 6 : 5, level <= MID ? 4 : 3, i + salt, fx, mid - 0.3f * deep, fz, wide, deep);
             for (int k = 0; k < (thin ? leaves / 2 : leaves); k++) {
                 float h = hash(k, i, salt + 3), g = hash(k, i, salt + 4), e = hash(k, i, salt + 5), y = 1f - 1.8f * (k + 0.5f) / leaves, a = k * 2.39996f + i, q = (float) Math.sqrt(Math.max(0f, 1f - y * y)), far = p[3] * (level == NEAR ? 0.78f + 0.32f * h : 0.88f + 0.16f * h);
-                float nx = q * cos(a), nz = q * sin(a), x = p[0] + nx * far, yy = p[1] + y * far * (birch ? 1.05f : 0.82f), z = p[2] + nz * far, lit = (0.68f + 0.20f * y + 0.18f * Math.max(0f, Math.min(1f, (yy - mid + 1f) / 2.6f)) + 0.22f * g) * (0.84f + 0.22f * h) * fresh;
+                float nx = q * cos(a), nz = q * sin(a), x = p[0] + nx * far, yy = p[1] + y * far * (birch ? 1.05f : 0.82f), z = p[2] + nz * far, lit = (0.66f + 0.15f * y + 0.30f * height(yy, mid, deep) + 0.10f * g) * (0.93f + 0.10f * h) * fresh;
+                float[] w = crown(x, yy, z, nx, y, nz, fx, mid - 0.3f * deep, fz, wide, deep);
                 boolean flower = blossom && e < 0.68f;
-                leaf(c, x, yy, z, nx, y, nz, size * (0.78f + 0.44f * e), h * 6.28f, Carpentry.dye(flower ? 0xFAEEF0 : dye[(int) (g * 2.99f)], flower ? 0.76f + 0.3f * lit : lit * 1.10f), Math.min(0.98f, 0.06f * i + 0.05f * g));
+                // A clump is of one green, with a few leaves of another.
+                leaf(c, x, yy, z, nx, y, nz, w[0], w[1], w[2], size * (0.78f + 0.44f * e), h * 6.28f, Carpentry.dye(flower ? 0xFAEEF0 : dye[g < 0.68f ? i % 3 : (int) (h * 2.99f)], flower ? 0.76f + 0.3f * lit : lit * 1.10f), Math.min(0.98f, 0.06f * i + 0.05f * g));
             }
         }
         for (int i = 0; i < 24 && birch && level == NEAR; i++) {
@@ -190,6 +212,18 @@ final class Woods {
             }
         }
         c.sways(since, 2f, 0.10f, BENDS);
+    }
+
+    /** How high in the crown a place is, 0 at its foot .. 1 at its top. */
+    private static float height(float y, float mid, float deep) {
+        return Math.max(0f, Math.min(1f, (y - mid + 0.5f * deep + 0.5f) / (1.3f * deep + 1f)));
+    }
+
+    /** The way a place on a crown is lit: partly as its own clump, more as the whole of it. */
+    private static float[] crown(float x, float y, float z, float nx, float ny, float nz, float cx, float cy, float cz, float wide, float deep) {
+        float ux = (x - cx) / (wide + 0.5f), uy = (y - cy) / (0.6f * deep + 0.7f), uz = (z - cz) / (wide + 0.5f), l = Math.max(0.3f, (float) Math.sqrt(ux * ux + uy * uy + uz * uz));
+        float ox = 0.48f * nx + 0.62f * ux / l, oy = 0.48f * ny + 0.62f * uy / l + 0.16f, oz = 0.48f * nz + 0.62f * uz / l, m = Math.max(0.05f, (float) Math.sqrt(ox * ox + oy * oy + oz * oz));
+        return new float[]{ox / m, oy / m, oz / m};
     }
 
     /** One side of a bough of needles: a strip the shader cuts into leaflets, drooping and turned up at its end. */
@@ -368,7 +402,7 @@ final class Woods {
             mass(c, x, y - 0.03f, z, rad * (level == NEAR ? 0.56f : level == MID ? 0.84f : 0.96f), flat, bloom != 0 && level >= FAR && share > 0.3f ? mix(dye[i % 3], bloom, 0.55f) : dye[i % 3], fresh * (level == NEAR ? 0.58f : level == MID ? 0.72f : 0.88f), level == NEAR ? 7 : 5, level <= MID ? 4 : 3, i + salt);
             for (int k = 0; k < (dry ? leaves / 2 : leaves); k++) {
                 float e = hash(k, i, salt + 3), q = hash(k, i, salt + 4), u = hash(k, i, salt + 5), up = 1f - 1.75f * (k + 0.5f) / leaves, b = k * 2.39996f + i, ring = (float) Math.sqrt(Math.max(0f, 1f - up * up)), far = rad * (0.70f + 0.40f * e);
-                float nx = ring * cos(b), nz = ring * sin(b), px = x + nx * far, py = Math.max(0.10f, y + up * far * flat), pz = z + nz * far, lit = (0.66f + 0.22f * up + 0.20f * Math.min(1f, py / high) + 0.22f * q) * (0.86f + 0.2f * e) * fresh;
+                float nx = ring * cos(b), nz = ring * sin(b), px = x + nx * far, py = Math.max(0.10f, y + up * far * flat), pz = z + nz * far, lit = (0.66f + 0.20f * up + 0.26f * Math.min(1f, py / high) + 0.11f * q) * (0.93f + 0.10f * e) * fresh;
                 boolean flower = u < share;
                 if (flower && level == NEAR) {
                     Fields.flower(c, px + nx * 0.02f, py + 0.01f, pz + nz * 0.02f, variant == ROSE ? 0.062f : broom ? 0.036f : 0.034f, bloom, variant == ROSE ? 0xE8D080 : 0xD8CC90, level, e * 0.98f);

@@ -5,6 +5,7 @@ import com.jme3.collision.Collidable;
 import com.jme3.collision.CollisionResults;
 import com.jme3.material.Material;
 import com.jme3.math.ColorRGBA;
+import com.jme3.math.FastMath;
 import com.jme3.math.Quaternion;
 import com.jme3.math.Vector3f;
 import com.jme3.math.Vector4f;
@@ -572,14 +573,17 @@ public final class SolidWorld {
             }
             kind |= form << 3 | season;
             float size = (0.20f + 0.50f * (float) Math.min(1.2, t.size)) * (0.88f + 0.24f * b);
+            float tall = (0.92f + 0.16f * a) * (1.12f - 0.14f * (float) Math.min(1.2, t.size));
             if (!fir) {
                 litter(kind >> 4 & 3, x + (c - 0.5f) * 0.5f, z + (b - 0.5f) * 0.5f, size, b);
             }
             if (sky.view < 20f) {
                 wilds.tree(x + (c - 0.5f) * 0.5f, y, z + (b - 0.5f) * 0.5f, size, a, fir);
             }
-            craft.stands(t, kind, x + (c - 0.5f) * 0.5f, y, z + (b - 0.5f) * 0.5f, size, b * 6.2832f, 0.92f + 0.16f * a);
-            swaying.add(wood(kind, near(size)), x + (c - 0.5f) * 0.5f, y - 0.03f, z + (b - 0.5f) * 0.5f, size, b * 6.2832, 1f, 1f, 0.92f + 0.16f * a);
+            craft.stands(t, kind, x + (c - 0.5f) * 0.5f, y, z + (b - 0.5f) * 0.5f, size, b * 6.2832f, tall);
+            // No two are of quite the same green, and those that grow together are alike; the young ones are slender.
+            float kin = Ground.noise(x * 0.09f + 41f, z * 0.09f + 17f) - 0.5f, warm = 0.30f * kin + 0.12f * (c - 0.5f), pale = 1.03f + 0.18f * (b - 0.5f) + 0.20f * kin;
+            swaying.add(wood(kind, near(size)), x + (c - 0.5f) * 0.5f, y - 0.03f, z + (b - 0.5f) * 0.5f, size, b * 6.2832, 1f, tall, pale * (1f + warm), pale, pale * (1f - 0.9f * Math.abs(warm)));
         }
     }
 
@@ -614,7 +618,7 @@ public final class SolidWorld {
         // Along the slope, and each tree's turned another way.
         lie.fromAngleNormalAxis(own * 6.28f, Vector3f.UNIT_Y);
         if (far > 0.01f) {
-            lie.set(new Quaternion().fromAngleNormalAxis((float) Math.atan(far), new Vector3f(sz / far, 0f, -sx / far)).multLocal(lie));
+            lie.set(new Quaternion().fromAngleNormalAxis((float) Math.atan(far), new Vector3f(-sz / far, 0f, sx / far)).multLocal(lie));
         }
         still.add(made(key, screen < 30f, c -> leaves(c, petals ? new int[]{0xF4DCE0, 0xFFF4F4, 0xECC4CC} : FALLEN[variant], petals ? 46 : 34 + 44 * much, petals, variant)), x, y + 0.035f, z, 0.55f + 0.45f * size, lie.getX(), lie.getY(), lie.getZ(), lie.getW(), 1f, 1f, 1f, 0f, 1f, 1f, 1f, 1f);
         if (!petals) {
@@ -771,6 +775,7 @@ public final class SolidWorld {
             if (crop.dead || !land.seen(x, z, 1f)) {
                 continue;
             }
+            scenery.sown(crop.x, crop.y);
             works.corn(crop, x, land.heightAt(x, z), z, sky.view < 24f);
             float t = (float) Math.min(1.0, crop.growth) * 4f, a = own(crop.shapeSeed, 1);
             int stage = Math.min(4, Math.round(t)), k = Math.min(3, (int) t), form = (int) (a * 2.99f);
@@ -782,7 +787,13 @@ public final class SolidWorld {
                 Fields.corn(c, stage, form, level);
                 return c.mesh();
             });
-            swaying.add(m, x, land.heightAt(x, z) + 0.01f, z, 1.02f / Fields.SIDE, (int) (a * 40f) % 4 * Math.PI / 2, 0.8f, 1f, 0.78f * high / Fields.TALL[0][stage]);
+            // Laid along the slope: a level patch would sink into it on one side.
+            float d = 0.5f, sx = (land.heightAt(x + d, z) - land.heightAt(x - d, z)) / (2 * d), sz = (land.heightAt(x, z + d) - land.heightAt(x, z - d)) / (2 * d), far = (float) Math.sqrt(sx * sx + sz * sz);
+            lie.fromAngleNormalAxis((int) (a * 40f) % 4 * FastMath.HALF_PI, Vector3f.UNIT_Y);
+            if (far > 0.01f) {
+                lie.set(leans.fromAngleNormalAxis((float) Math.atan(far), new Vector3f(-sz / far, 0f, sx / far)).multLocal(lie));
+            }
+            swaying.add(m, x, land.heightAt(x, z) + 0.01f, z, 1.02f / Fields.SIDE * (float) Math.sqrt(1f + 0.5f * far * far), lie.getX(), lie.getY(), lie.getZ(), lie.getW(), 1f, 1f, 1f, 0f, 1f, 0.8f, 1f, 0.78f * high / Fields.TALL[0][stage]);
         }
     }
 

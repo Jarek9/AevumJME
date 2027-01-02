@@ -123,6 +123,11 @@ final class Crowd {
         add(mesh, x, y, z, size, 0f, (float) Math.sin(turned * 0.5), 0f, (float) Math.cos(turned * 0.5), 1f, 1f, 1f, 0f, 1f, snow, glow, tall);
     }
 
+    /** The same with a shade of its own, which the leaves take and the wood does not. */
+    void add(Mesh mesh, float x, float y, float z, float size, double turned, float snow, float tall, float r, float g, float b) {
+        add(mesh, x, y, z, size, 0f, (float) Math.sin(turned * 0.5), 0f, (float) Math.cos(turned * 0.5), r, g, b, 1f, 1f, snow, 1f, tall);
+    }
+
     /**
      * @param qx    the way it is turned, as a quaternion
      * @param r     the colour of its cloth, {@code dyed} whether it has one

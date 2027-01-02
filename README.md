@@ -6,7 +6,7 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 - Uruchomienie z kodu: `gradlew run`
 - Wydanie na Windows: `build-release.bat`
 
-## Aktualny patch: 20
+## Aktualny patch: 21
 
 | Patch | Commit | Co wniósł |
 |---|---|---|
@@ -29,25 +29,26 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 | 17 | `60d9b49` AOW_patch_17 | Opisy scenariuszy i warunki odblokowania, szczegóły zapisów, strzałki i podpisy oddziałów na wojnie, bezpieczniejszy zapis |
 | 18 | `f525036` AOW_patch_18 | Lista braków do Pomnika, opisy mocy pod kursorem, zrzuty ekranu w stałym folderze, porządek w kodzie i tekstach |
 | 19 | `92a1a68` AOW_patch_19 | Pomnik także w czasie wojny, wersja 1.1.0, poprawka ekranu tytułowego po zmianie języka |
-| 20 | AOW_patch_20 | Światło i obraz: złote poranki i wieczory, dłuższe cienie, miękki mrok w zakamarkach, turkusowe płycizny, lepszy kontrast |
+| 20 | `905a9f7` AOW_patch_20 | Światło i obraz: złote poranki i wieczory, dłuższe cienie, miękki mrok w zakamarkach, turkusowe płycizny, lepszy kontrast |
+| 21 | AOW_patch_21 | Drzewa i roślinność: korony z bryłą i światłem, wyraźne gatunki, kwietne łąki, gęstsza trawa, zarośla na skraju lasu, żywe zboże |
 
-## Patch 20: lista zmian
+## Patch 21: lista zmian
 
-**Nowe pliki**
-- `src/main/java/pl/aevum/render/solid/Hollows.java`, `assets/Shaders/Hollows.glsllib`: przyciemnienie pod okapami, przy ścianach i pod drzewami
-
-**Zmienione pliki**
+**Zmienione pliki** (nowych nie ma)
 - `README.md`, `CLAUDE.md`
-- `assets/MatDefs/Terrain.j3md`, `assets/MatDefs/Timber.j3md`: barwy słońca i nieba, mapa zakamarków
-- `assets/Shaders/Terrain.frag`, `assets/Shaders/Timber.frag`: nowe światło, kolor wody według głębokości
-- `assets/Shaders/Clouds.glsllib`: kontrast i nasycenie obrazu
-- `src/main/java/pl/aevum/render/solid/Crowd.java`, `src/main/java/pl/aevum/render/solid/Quality.java`, `src/main/java/pl/aevum/render/solid/SolidWorld.java`: podłączenie powyższych, dłuższe cienie rano i wieczorem
+- `assets/Shaders/Timber.vert`: podmuchy wiatru rozjaśniają liście i zboże
+- `assets/Shaders/Timber.frag`: liście prześwietlone słońcem, własny odcień każdego drzewa
+- `src/main/java/pl/aevum/render/solid/Woods.java`: kształt i oświetlenie koron, sylwetki gatunków
+- `src/main/java/pl/aevum/render/solid/Scenery.java`: kwiaty, gęstsza trawa, leszczyna i żarnowiec na skraju lasu
+- `src/main/java/pl/aevum/render/solid/Fields.java`: barwy zboża
+- `src/main/java/pl/aevum/render/solid/SolidWorld.java`: odcienie i smukłość drzew, zagony i opadłe liście ułożone wzdłuż stoku
+- `src/main/java/pl/aevum/render/solid/Crowd.java`: odcień dla pojedynczej rośliny
 
 ## Jak sprawdzić, czy patch wszedł w całości
 
 1. Rozpakuj ZIP w katalogu repo, z nadpisaniem plików.
 2. `git status` powinien pokazać dokładnie pliki z listy powyżej.
-3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_20`, i wypchnij.
+3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_21`, i wypchnij.
 4. Na GitHubie ten plik ma pokazywać numer wgranego patcha.
 
 Jeśli numer się nie zmienił, patch nie został wgrany.

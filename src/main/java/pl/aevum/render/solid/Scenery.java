@@ -23,7 +23,7 @@ import pl.aevum.world.World;
  */
 final class Scenery {
 
-    private static final int GRASS = 0, FERN = 100, TRUNK = 140, STUMP = 150, PEBBLES = 160, REED = 200,
+    private static final int GRASS = 0, BLOOM = 60, THICKET = 80, FERN = 100, TRUNK = 140, STUMP = 150, PEBBLES = 160, REED = 200,
             BOAT = 300, KEEL = 301, JETTY = 310, RACK = 320, WRACK = 330, DRIFT = 340, WRECK = 350, ROCKS = 360;
     /** The measure the things by the water are made in, against a tile. */
     private static final float PACE = 0.60f;
@@ -86,23 +86,29 @@ final class Scenery {
             }
             // High grass keeps together, and there are lawns where there is next to none.
             float lush = Ground.noise(x * 0.11f + 3f, z * 0.11f) * 0.65f + Ground.noise(x * 0.31f, z * 0.31f + 9f) * 0.35f;
-            int most = b == Biome.GRASS ? lush > 0.60f ? 5 : lush > 0.46f ? 2 : 1 : b == Biome.FOREST ? 2 : 1;
-            float[] out = new float[most * 7];
+            int most = b == Biome.GRASS ? lush > 0.60f ? 8 : lush > 0.46f ? 5 : 3 : b == Biome.FOREST ? 4 : 1, more = b == Biome.GRASS ? 7 : b == Biome.FOREST ? 3 : 0;
+            float[] out = new float[(most + more + 5) * 7];
             int n = 0;
+            if (b == Biome.GRASS) {
+                n = blooms(x, z, out);
+            }
+            if (b == Biome.GRASS || b == Biome.FOREST) {
+                n = thicket(x, z, b, out, n);
+            }
             for (int i = 0; i < most; i++) {
                 float h = Hash.of(x + i * 0.37f, z, 2101), g = Hash.of(x, z + i * 0.41f, 2102), e = Hash.of(x + i, z - i, 2103);
                 float px = x + g, pz = z + Hash.of(z, x + i, 2104), size;
                 int kind;
                 if (b == Biome.GRASS) {
-                    if (most == 1 && h > 0.55f) {
+                    if (most == 3 && h > 0.62f) {
                         continue;
                     }
-                    kind = h < 0.03f ? PEBBLES + (int) (e * 2.99f) : GRASS + (int) (e * 3.99f) + (lush > 0.60f && h > 0.35f ? 4 : 0);
+                    kind = h < 0.012f ? PEBBLES + (int) (e * 2.99f) : GRASS + (int) (e * 3.99f) + (lush > 0.60f && h > 0.35f ? 4 : 0);
                     size = 0.75f + 0.55f * e;
                 } else if (b == Biome.FOREST) {
                     // Ferns keep to damp hollows; a thrown trunk is a rare thing.
                     float damp = Ground.noise(x * 0.17f + 31f, z * 0.17f + 5f);
-                    kind = h < (damp > 0.58f ? 0.42f : 0.05f) ? FERN + (int) (e * 2.99f) : h > 0.9887f ? TRUNK + (int) (e * 2.99f) : h > 0.980f ? STUMP + (int) (e * 1.99f) : h > 0.55f ? GRASS + (int) (e * 3.99f) : -1;
+                    kind = h < (damp > 0.58f ? 0.42f : 0.05f) ? FERN + (int) (e * 2.99f) : h > 0.9887f && i < 2 ? TRUNK + (int) (e * 2.99f) : h > 0.980f && h <= 0.9887f && i < 2 ? STUMP + (int) (e * 1.99f) : h > 0.55f ? GRASS + (int) (e * 3.99f) : -1;
                     size = kind >= TRUNK ? 0.52f : kind >= FERN ? 0.55f + 0.35f * e : 0.8f + 0.5f * e;
                 } else if (b == Biome.HILL) {
                     kind = h < 0.20f ? PEBBLES + (int) (e * 2.99f) : h < 0.48f ? GRASS + (int) (e * 3.99f) : -1;
@@ -119,14 +125,73 @@ final class Scenery {
                 System.arraycopy(one, 0, out, n * 7, 7);
                 n++;
             }
+            for (int i = 0; i < more; i++) {
+                // Between them, for whoever comes close: see keep.
+                float h = Hash.of(x + i * 0.31f, z, 2105), g = Hash.of(x, z + i * 0.29f, 2106), e = Hash.of(x - i, z + i, 2107), px = x + h, pz = z + g;
+                System.arraycopy(new float[]{GRASS + (int) (e * 3.99f), px, land.heightAt(px, pz) - 0.02f, pz, g * 6.2832f, 0.50f + 0.45f * e, 1.05f + 1.15f * i / more}, 0, out, n++ * 7, 7);
+            }
             return n * 7 == out.length ? out : java.util.Arrays.copyOf(out, n * 7);
         });
+    }
+
+    private static final int BUTTERCUP = 1, POPPY = 4;
+    /** Daisies, buttercups, cornflowers, clover and poppies, the commoner the oftener. */
+    private static final int[] KINDS = {0, 1, 0, 3, 1, 2, 3, 4};
+
+    /** Flowers of a kind keep together: a white patch here, a yellow or a blue one over there. */
+    private int blooms(int x, int z, float[] out) {
+        float patch = Ground.noise(x * 0.15f + 51f, z * 0.15f + 23f) * 0.7f + Ground.noise(x * 0.43f + 5f, z * 0.43f) * 0.3f;
+        int many = patch > 0.68f ? 3 : patch > 0.60f ? 2 : patch > 0.55f ? 1 : 0, kind = KINDS[(int) (7.99f * Hash.of(Math.round(x / 9f + 0.8f * Ground.noise(z * 0.2f, x * 0.1f)), Math.round(z / 9f + 0.8f * Ground.noise(x * 0.2f, z * 0.1f)), 2185))], n = 0;
+        for (int i = 0; i < many; i++) {
+            float h = Hash.of(x + i * 0.43f, z, 2181), g = Hash.of(x, z + i * 0.47f, 2182), e = Hash.of(x + i, z + i, 2183), px = x + h, pz = z + g;
+            int of = e < 0.74f ? kind : KINDS[(int) (Hash.of(z, x + i, 2184) * 7.99f)];
+            System.arraycopy(new float[]{BLOOM + of, px, land.heightAt(px, pz) - 0.02f, pz, e * 6.2832f, 0.75f + 0.5f * h, 0.9f * g}, 0, out, n++ * 7, 7);
+        }
+        return n;
+    }
+
+    /** Hazel and broom along the edge of a wood, where the light gets in. */
+    private int thicket(int x, int z, Biome b, float[] out, int n) {
+        float h = Hash.of(x, z, 2191), g = Hash.of(z, x, 2192);
+        if (h > (b == Biome.GRASS ? 0.34f : 0.16f)) {
+            return n;
+        }
+        Biome other = b == Biome.GRASS ? Biome.FOREST : Biome.GRASS;
+        boolean edge = false;
+        for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            edge |= world.inBounds(x + d[0], z + d[1]) && world.biomeAt(x + d[0], z + d[1]) == other;
+        }
+        if (edge) {
+            float px = x + 0.2f + 0.6f * g, pz = z + 0.2f + 0.6f * Hash.of(x + z, x, 2193);
+            System.arraycopy(new float[]{THICKET + (g < 0.7f ? 0 : 2) + (h * 50f % 1f < 0.5f ? 1 : 0), px, land.heightAt(px, pz) - 0.02f, pz, g * 6.2832f, 0.30f + 0.20f * Hash.of(x, x + z, 2194), 0f}, 0, out, n++ * 7, 7);
+        }
+        return n;
+    }
+
+    /** Tiles under the plough, as they were drawn last: nothing wild grows there. */
+    private final java.util.Set<Integer> sown = new java.util.HashSet<>();
+
+    void sown(int x, int z) {
+        sown.add(z * 4096 + x);
+    }
+
+    /** A tuft of one kind of flower. */
+    private static void bloom(Carpentry c, int which) {
+        int[] petal = {0xFBF8EE, 0xF6D848, 0x7E98F0, 0xD89AC8, 0xDC5A48}, eye = {0xF0C040, 0xD89C2C, 0x5A5CB0, 0xB878A8, 0x2E2428};
+        float[] high = {0.24f, 0.30f, 0.40f, 0.20f, 0.42f};
+        int n = c.plain ? 4 : 7;
+        for (int k = 0; k < n; k++) {
+            float h = Hash.of(k, which, 2201), g = Hash.of(which, k, 2202), a = k * 2.4f + which, d = 0.42f * (float) Math.sqrt((k + 0.3f) / n), x = d * (float) Math.cos(a), z = d * (float) Math.sin(a), up = high[which] * (0.75f + 0.5f * h);
+            Fields.blade(c, x, 0f, z, h * 6.28f, 0.13f, up * 0.8f, 0.08f, c.plain ? 0.036f : 0.020f, c.plain ? 1 : 2, Carpentry.dye(0x7E9E50, 0.66f), Carpentry.dye(0x9CBC66, 1f), h * 0.98f);
+            Fields.strip(c, x, 0f, z, x + 0.05f * (g - 0.5f), up, z + 0.05f * (h - 0.5f), -0.785f, 0.009f, 0.007f, Carpentry.dye(0x7E9E50, 0.7f), Carpentry.dye(0x9CBC66, 1f), h * 0.98f);
+            Fields.flower(c, x + 0.05f * (g - 0.5f), up, z + 0.05f * (h - 0.5f), (which == POPPY ? 0.056f : which == BUTTERCUP ? 0.042f : 0.048f) * (c.plain ? 0.95f : 1f), petal[which], eye[which], c.plain ? Fields.MID : Fields.NEAR, h * 0.98f);
+        }
     }
 
     /** Leaves of grass, a few of them in flower; the high sort stands to a man's knee and has ears. */
     private static void grass(Carpentry c, int which, int season) {
         boolean high = (which & 4) != 0;
-        int[] leaf = {0x92B850, 0x8FAC4C, 0xB49E58, 0xBCAA80}, tips = {0xB4D26C, 0xB8C468, 0xD2B66C, 0xD2C4A0};
+        int[] leaf = {0x8AB650, 0x86AC4C, 0xB49E58, 0xBCAA80}, tips = {0xA8D068, 0xA8C464, 0xD2B66C, 0xD2C4A0};
         int n = (c.plain ? 5 : 11) + (high && !c.plain ? 3 : 0);
         float tall = (high ? 0.52f : 0.30f) * (season == 0 ? 0.8f : season == 3 ? 0.72f : 1f);
         for (int k = 0; k < n; k++) {
@@ -210,21 +275,21 @@ final class Scenery {
         int season = (int) (sky.year % 4f);
         boolean plain = screen < 34f, snowed = sky.snow > 0.35f;
         // From farther off every other one is left out, and then the next.
-        float keep = (Quality.now() == Quality.LOW ? 0.5f : 1f) * Math.min(1f, THIN / sky.view) * Math.min(1f, (FAR - sky.view) / 8f), reach = sky.view * 1.75f * 0.7072f * 2f + 4f;
+        float keep = (Quality.now() == Quality.LOW ? 0.5f : 1f) * Math.min(2.3f, THIN / sky.view) * Math.min(1f, (FAR - sky.view) / 8f), reach = sky.view * 1.75f * 0.7072f * 2f + 4f;
         int x0 = Math.max(0, (int) (sky.x - reach)), x1 = Math.min(world.getWidth() - 1, (int) (sky.x + reach)), z0 = Math.max(0, (int) (sky.z - reach)), z1 = Math.min(world.getHeight() - 1, (int) (sky.z + reach));
         if (tiles.size() > 60000) {
             tiles.clear();
         }
         for (int z = z0; z <= z1; z++) {
             for (int x = x0; x <= x1; x++) {
-                if (!land.seen(x + 0.5f, z + 0.5f, 1f)) {
+                if (!land.seen(x + 0.5f, z + 0.5f, 1f) || sown.contains(z * 4096 + x)) {
                     continue;
                 }
                 float[] t = tile(x, z);
                 float eaten = -1f;
                 for (int i = 0; i < t.length; i += 7) {
                     int kind = (int) t[i];
-                    boolean blades = kind < FERN;
+                    boolean blades = kind < BLOOM;
                     if (kind < TRUNK && t[i + 6] > keep) {
                         continue;
                     }
@@ -240,6 +305,19 @@ final class Scenery {
                             continue;
                         }
                         swaying.add(mesh(GRASS + kind + season * 10, plain, c -> grass(c, kind, season)), t[i + 1], t[i + 2] - (snowed ? 0.10f : 0f), t[i + 3], size, t[i + 4], 0.35f, 1f, 1f);
+                    } else if (kind < THICKET) {
+                        // They open in spring and are over by the middle of autumn; beasts and feet leave none.
+                        float open = Ground.smooth(0.15f, 0.7f, sky.year) * (1f - Ground.smooth(2.0f, 2.5f, sky.year));
+                        if (open < 0.15f || snowed || ground.worn(t[i + 1], t[i + 3]) > 0.15f || world.grassAt(x, z) < 0.35) {
+                            continue;
+                        }
+                        swaying.add(mesh(kind, plain, c -> bloom(c, kind - BLOOM)), t[i + 1], t[i + 2], t[i + 3], t[i + 5] * (0.5f + 0.5f * open), t[i + 4], 0.3f, 1f, 1f);
+                    } else if (kind < FERN) {
+                        if (ground.worn(t[i + 1], t[i + 3]) > 0.15f || land.cleared(t[i + 1], t[i + 3])) {
+                            continue;
+                        }
+                        int which = kind - THICKET, level = screen * size > 15f ? Woods.NEAR : screen * size > 7f ? Woods.MID : Woods.FAR;
+                        swaying.add(made.computeIfAbsent(200000 + (which * 4 + season) * 4 + level, q -> Woods.make(Woods.BUSH << 6 | (which & 2) << 4 | (which & 1) << 3 | season, level).mesh()), t[i + 1], t[i + 2], t[i + 3], size, t[i + 4], 1f, 1f, 1f);
                     } else if (kind < TRUNK) {
                         if (season == 3 || snowed || ground.worn(t[i + 1], t[i + 3]) > 0.2f || land.cleared(t[i + 1], t[i + 3])) {
                             continue;
@@ -255,6 +333,7 @@ final class Scenery {
                 }
             }
         }
+        sown.clear();
     }
 
     // --------------------------------------------------------------- the shores
