@@ -27,7 +27,7 @@ final class Craft {
 
     /** Seconds of the world a workshop is at work after somebody has come to it. */
     private static final float GOES_ON = 16f;
-    private static final int CHIPS = 160, PUFFS = 70;
+    private static final int CHIPS = 320, PUFFS = 70;
 
     private final SolidWorld.Land land;
     private final Crowd crowd;
@@ -210,6 +210,49 @@ final class Craft {
         }
     }
 
+    /** Straw from a scythe, earth off a hoe, seed out of a hand, dust from under a saw, and a float on the water. */
+    void work(List<float[]> worked, Ripples water, float wet) {
+        for (float[] w : worked) {
+            float sin = (float) Math.sin(w[3]), cos = (float) Math.cos(w[3]), x = w[1] + 0.75f * sin, z = w[2] + 0.75f * cos, y = land.heightAt(x, z);
+            switch ((int) w[0]) {
+                case Folk.STRAW -> cast(x, y + 0.25f, z, 7, 3, w[3] + 1.4f, 1.5f, 1.3f, 1.5f);
+                case Folk.EARTH -> cast(x, y + 0.08f, z, 4, 4, w[3] + 3.14f, 1.7f, 0.8f, 1.3f);
+                case Folk.SEED -> cast(w[1] + 0.45f * sin, y + 1.0f, w[2] + 0.45f * cos, 11, 5, w[3], 1.3f, 1.9f, 0.7f);
+                case Folk.DUST -> {
+                    puff(w[1] + 0.62f * sin, y + 0.45f, w[2] + 0.62f * cos, 0.86f, 0.1f, 0.5f);
+                    cast(w[1] + 0.62f * sin, y + 0.55f, w[2] + 0.62f * cos, 2, 5, w[3] + 1.57f, 6.2f, 0.4f, 0.3f);
+                }
+                case Folk.CAST -> {
+                    if (rng.nextInt(3) == 0) {
+                        water.splash(w[1] + 2.1f * sin, w[2] + 2.1f * cos, 0.35f);
+                    }
+                }
+                default -> {
+                }
+            }
+        }
+    }
+
+    /** @param wide over what part of a round they are spread, {@code out} and {@code up} how hard they are thrown */
+    private void cast(float x, float y, float z, int n, int what, float way, float wide, float out, float up) {
+        for (int k = 0; k < n && chips.size() < CHIPS; k++) {
+            float a = way + wide * (rng.nextFloat() - 0.5f), v = out * (0.55f + 0.9f * rng.nextFloat());
+            chips.add(new float[]{x, y, z, v * (float) Math.sin(a), up * (0.5f + rng.nextFloat()), v * (float) Math.cos(a), 0f, 6.28f * rng.nextFloat(), what});
+        }
+    }
+
+    private static Mesh chip(int what) {
+        Carpentry c = new Carpentry();
+        switch (what) {
+            case 0 -> c.beam(0f, 0.012f, 0f, new float[]{0.075f, 0.01f, 0f}, new float[]{0f, 0.012f, 0f}, new float[]{0f, 0f, 0.034f}, 0.4f, Carpentry.dye(0xE2C692, 1.1f));
+            case 3 -> c.beam(0f, 0.010f, 0f, new float[]{0.12f, 0.018f, 0f}, new float[]{0f, 0.009f, 0f}, new float[]{0f, 0f, 0.011f}, 0.4f, Carpentry.dye(0xF0D080, 1.15f));
+            case 4 -> c.crag(0f, 0.02f, 0f, 1f, 0f, 0.05f, 0.035f, 0.045f, 0.4f, Carpentry.dye(0x7A5C40, 1f), false);
+            case 5 -> c.beam(0f, 0.012f, 0f, new float[]{0.022f, 0f, 0f}, new float[]{0f, 0.014f, 0f}, new float[]{0f, 0f, 0.016f}, 0.4f, Carpentry.dye(0xF0D690, 1.2f));
+            default -> c.crag(0f, 0.02f, 0f, 1f, 0f, 0.05f, 0.035f, 0.04f, 0.4f, Carpentry.dye(0xB4B0A6, 1f), false);
+        }
+        return c.mesh();
+    }
+
     void throwOff(float x, float y, float z, int n, int what, float from) {
         for (int k = 0; k < n && chips.size() < CHIPS; k++) {
             // Back past whoever strikes, and to both sides of him.
@@ -378,7 +421,8 @@ final class Craft {
             float[] p = chips.get(i);
             p[6] += t;
             boolean spark = p[8] == 2;
-            if (p[6] > (spark ? 0.45f : 11f)) {
+            float lasts = spark ? 0.45f : p[8] == 5 ? 2.6f : p[8] == 4 ? 4f : 11f;
+            if (p[6] > lasts) {
                 chips.remove(i);
                 continue;
             }
@@ -397,8 +441,7 @@ final class Craft {
                 flames.spark(p[0], p[1], p[2], p[3], p[4], p[5], 0.018f, 1f - p[6] / 0.45f);
             } else {
                 way.fromAngleNormalAxis(p[7], Vector3f.UNIT_Y);
-                crowd.add(mesh((int) p[8], p[8] == 0 ? c -> c.beam(0f, 0.012f, 0f, new float[]{0.075f, 0.01f, 0f}, new float[]{0f, 0.012f, 0f}, new float[]{0f, 0f, 0.034f}, 0.4f, Carpentry.dye(0xE2C692, 1.1f))
-                        : c -> c.crag(0f, 0.02f, 0f, 1f, 0f, 0.05f, 0.035f, 0.04f, 0.4f, Carpentry.dye(0xB4B0A6, 1f), false)), p[0], p[1], p[2], 0.9f * Math.min(1f, (11f - p[6]) / 2f), way.getX(), way.getY(), way.getZ(), way.getW(), 1f, 1f, 1f, 0f, 1f, 0.5f, 1f, 1f);
+                crowd.add(made.computeIfAbsent((int) p[8], Craft::chip), p[0], p[1], p[2], 0.9f * Math.min(1f, (lasts - p[6]) / Math.min(2f, 0.4f * lasts)), way.getX(), way.getY(), way.getZ(), way.getW(), 1f, 1f, 1f, 0f, 1f, 0.5f, 1f, 1f);
             }
         }
         for (int i = puffs.size() - 1; i >= 0; i--) {

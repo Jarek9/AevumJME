@@ -35,7 +35,7 @@ final class Folk {
 
     /** What is remembered of one from picture to picture. */
     private static final class Gone {
-        float x, z, way, ticks, idle, speed, step;
+        float x, z, way, ticks, idle, speed, step, bend;
         int at = -1;
         long seen;
     }
@@ -44,6 +44,9 @@ final class Folk {
     private final Flipbook book = new Flipbook();
     /** What was seen to make a sound since the last picture: {cue, x, z, how loud}. */
     final List<float[]> heard = new ArrayList<>();
+    /** What flew from under a tool, for {@link Craft}: {STRAW, EARTH, SEED, DUST or CAST, x, z, way}. */
+    final List<float[]> worked = new ArrayList<>();
+    static final int STRAW = 0, EARTH = 1, SEED = 2, DUST = 3, CAST = 4;
     private final Crowd crowd;
     private final SolidWorld.Land land;
     private int level = Bodies.MID, made;
@@ -68,6 +71,7 @@ final class Folk {
         this.seconds = seconds;
         picture++;
         heard.clear();
+        worked.clear();
         breaths.clear();
         made = 0;
         book.collect();
@@ -174,7 +178,12 @@ final class Folk {
                     item = Figure.Item.HAMMER;
                     pace = 6f;
                     break;
-                case SOW, PLANT, NURTURE:
+                case SOW:
+                    // Out of the fold of the apron, in a wide throw.
+                    anim = Figure.Anim.SCATTER;
+                    pace = 5f;
+                    break;
+                case PLANT, NURTURE:
                     anim = Figure.Anim.WORK;
                     item = Figure.Item.HOE;
                     pace = 5.2f;
@@ -244,10 +253,11 @@ final class Folk {
                     pace = 2.2f;
                     break;
                 default:
-                    // Whatever is being built, forged or sewn.
-                    anim = Figure.Anim.WORK;
-                    item = Figure.Item.HAMMER;
-                    pace = 6.5f;
+                    // Whatever is being built, forged or sewn; builders take turns at the saw, the adze and the hammer.
+                    int turn = n.task.name().startsWith("BUILD_") ? (int) ((own >> 3 & 7) + Math.floor(g.idle / 11f)) % 5 : 0;
+                    anim = turn == 2 ? Figure.Anim.SAW : Figure.Anim.WORK;
+                    item = turn == 2 ? Figure.Item.NONE : turn == 4 ? Figure.Item.AXE : Figure.Item.HAMMER;
+                    pace = turn == 2 ? 7f : 6.5f;
                     break;
             }
             if (!grown && item != Figure.Item.NONE) {
@@ -255,11 +265,21 @@ final class Folk {
                 anim = Figure.Anim.SQUAT;
             }
         }
+        boolean old = grown && !fights && n.age > OLD * n.getLifeSpan();
+        if (old && item == Figure.Item.NONE && !n.carrying && (anim == Figure.Anim.WALK || anim == Figure.Anim.EASE && (own >> 6 & 1) == 0)) {
+            // On a stick.
+            item = Figure.Item.CROOK;
+            anim = moves ? anim : Figure.Anim.IDLE;
+        }
+        // Bowed by years and by what he carries, and into the wind in foul weather.
+        float bend = anim != Figure.Anim.WALK && anim != Figure.Anim.CARRY && anim != Figure.Anim.RUN && anim != Figure.Anim.IDLE && anim != Figure.Anim.EASE ? 0f
+                : (old ? moves ? 0.15f : 0.10f : 0f) + (moves ? (n.carrying ? 0.07f : 0f) + 0.15f * foul + (g.speed > 2f ? 0.07f : 0f) : 0.05f * foul);
+        g.bend += (bend - g.bend) * Math.min(1f, seconds * 5f);
         if (wet && item == Figure.Item.NONE && !fights && body != Figure.Body.CAPTAIN && own % 5 != 0) {
             item = Figure.Item.HOOD;
         }
         // His clothes are those of his trade, whatever he has in hand just now.
-        int dress = fights || !grown ? 0 : dress(n.role, body) * Bodies.DRESS + (n.age > OLD * n.getLifeSpan() && !n.armed ? Bodies.OLD * Bodies.DRESS : 0)
+        int dress = fights || !grown ? 0 : dress(n.role, body) * Bodies.DRESS + (old && !n.armed ? Bodies.OLD * Bodies.DRESS : 0)
                 + (n.task == Npc.Task.FORGE_ARM ? Bodies.SMITH * Bodies.DRESS : 0);
         int f = moment(anim, moves ? g.ticks * STRIDE / (float) body.scale : g.idle * pace, g);
         if (seconds > 0f) {
@@ -268,7 +288,9 @@ final class Folk {
         float y = land.heightAt(x, z);
         Mesh m = mesh(Bodies.PEOPLE + dress + body.ordinal() * 16 + item.ordinal(), anim.ordinal(), f, anim.frames, level);
         clan = hue;
+        bow = g.bend;
         stand(m, x, y, z, g.way, MAN, false, cloth, 1f);
+        bow = 0f;
         clan = null;
         breathe(g, x, z, 1.30f * (float) body.scale, 0.20f, 1f);
     }
@@ -285,7 +307,18 @@ final class Folk {
             }
             return;
         }
-        if (!n.atWork || anim != Figure.Anim.WORK && anim != Figure.Anim.ATTACK && anim != Figure.Anim.ATTACK2 && anim != Figure.Anim.SCATTER) {
+        float done = g.idle * pace, last = done - seconds * pace;
+        if (n.atWork && level <= Bodies.MID) {
+            int what = anim == Figure.Anim.SCATTER && n.task == Npc.Task.SOW ? SEED : anim == Figure.Anim.SAW ? DUST : anim == Figure.Anim.ANGLE ? CAST
+                    : anim != Figure.Anim.WORK ? -1 : item == Figure.Item.SCYTHE ? STRAW : item == Figure.Item.HOE ? EARTH : -1;
+            if (what >= 0 && passed(last, done, what == SEED ? 3.6f : what == STRAW ? SWEPT : what == EARTH ? LANDS : 2f, what == DUST ? 4f : STROKE)) {
+                worked.add(new float[]{what, x, z, g.way});
+                if (what == DUST && Math.floor((done - 2f) / 4f) % 2 == 0) {
+                    hear(Sfx.Cue.SAW, x, z, 0.6f);
+                }
+            }
+        }
+        if (n.task == Npc.Task.SOW || !n.atWork || anim != Figure.Anim.WORK && anim != Figure.Anim.ATTACK && anim != Figure.Anim.ATTACK2 && anim != Figure.Anim.SCATTER) {
             return;
         }
         Sfx.Cue cue = switch (item) {
@@ -372,6 +405,10 @@ final class Folk {
     /** What those do who have nothing to do; and whether it is weather for a hood. */
     Manners manners;
     boolean wet;
+    /** How foul the weather is for whoever walks in it, 0..1. */
+    float foul;
+    /** How far the one being drawn is bent forward, radians. */
+    private float bow;
 
     /**
      * One of the children at play, who are nobody's in the simulation.
@@ -555,6 +592,9 @@ final class Folk {
             float fx = (float) Math.sin(turned), fz = (float) Math.cos(turned), d = 0.3f * size;
             float rise = (land.heightAt(x + fx * d, z + fz * d) - land.heightAt(x - fx * d, z - fz * d)) / (2f * d);
             way.multLocal(tip.fromAngleNormalAxis(-(float) Math.atan(rise) * 0.85f, Vector3f.UNIT_X));
+        }
+        if (bow > 0.004f) {
+            way.multLocal(tip.fromAngleNormalAxis(bow, Vector3f.UNIT_X));
         }
         float r = 1f, g = 1f, b = 1f;
         if (hue != null) {

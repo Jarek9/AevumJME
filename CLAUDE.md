@@ -1,6 +1,6 @@
 # CLAUDE.md: kontekst dla kolejnych sesji
 
-Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 24**.
+Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 25**.
 
 ## Zasady współpracy
 
@@ -106,6 +106,13 @@ Klasy w `render/solid`: `Ground` (teren i mapa zużycia), `Crowd` (instancje sia
 - `gloom` (ściemnienie przy tornadzie) i `auroraGlow` (zielony poblask śniegu) działają w `applyDaylight`.
 - Gwiazdy na wodzie znikają w deszczu i pod lodem, warunek `late` w `Terrain.frag`.
 
+Patch 25, ruch i gesty:
+- `Folk.worked` niesie to, co leci spod narzędzia (STRAW, EARTH, SEED, DUST, CAST); rysuje to `Craft.work`. Uderzenia, które słychać, idą osobno przez `Folk.heard`.
+- Zadania `BUILD_*`: zajęcie (młot, topór, piła) zmienia się co ok. 11 s i zależy od ziarna osoby.
+- Postawa: `Gone.bend` to pochylenie w radianach, nakładane w `Folk.stand` przez `bow`. Pogoda wchodzi przez `Folk.foul`.
+- `Manners`: `Act.bench` o długości 4 to miejsce obok rozmówcy (ostatnia liczba to czas), o długości 3 to ławka. `hailed` pilnuje, żeby nie machali wszyscy naraz.
+- `Herds`: `Seat.mother` to najbliższy dorosły tego gatunku do 7 kafli; pozycje w symulacji się nie zmieniają.
+
 ## Sprawdzanie
 
 Środowisko Claude nie ma karty graficznej: zrzuty powstają w programowym OpenGL (`xvfb-run`), FPS jest nieznany, a dźwięku nie da się odsłuchać, tylko zmierzyć.
@@ -117,13 +124,10 @@ Przed oddaniem: kompilacja, zrzuty z pór roku, nocy i przybliżeń, krótka sym
 - Ocena nowej muzyki i efektów na słuch (od patcha 08). Nie wiadomo, jak gra chodzi na słabych i zintegrowanych kartach.
 - Tłumaczenia poprawione w patchu 15 bez udziału rodzimych użytkowników języka. Zrzuty ekranu na Steam do wymiany.
 
-## Plan następnej iteracji: patch 25, ruch i gesty ludzi
+## Plan następnej iteracji: patch 26, przegląd całości
 
-1. Praca: rąbanie, kopanie i koszenie z wyraźnym zamachem, wiórami i kurzem.
-2. Życie osady: rozmowy z gestami, śmiech, powitania, zabawy dzieci, taniec przy ognisku.
-3. Chód: różne tempo i postawa według wieku, ładunku i pogody.
-4. Zwierzęta: otrząsanie się, ucieczka stadem, jagnięta przy matkach.
-
-Potem: przegląd całości, nowe zrzuty na Steam i tekst aktualizacji (obejmuje patche 01-17, trzeba dopisać 18-25).
+1. Przejście przez wszystkie pory roku, pogody, przybliżenia i trzy jakości grafiki; poprawki tego, co odstaje.
+2. Nowe zrzuty na Steam.
+3. Tekst aktualizacji na Steam: dopisać patche 18-25 (obecny obejmuje 01-17).
 
 Uwagi Jarka do dźwięku i błędów mają pierwszeństwo.

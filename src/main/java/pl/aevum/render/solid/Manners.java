@@ -39,6 +39,11 @@ final class Manners {
         private float[] bench;
         private boolean away;
         private int turn;
+        /** Since when he has last greeted somebody, and for how long still he waves. */
+        private float greeted = 20f, waves;
+        /** When somebody has last waved to him. */
+        private float hailed = -9f;
+        private Npc to;
         private long seen;
     }
 
@@ -54,6 +59,11 @@ final class Manners {
     private final Folk folk;
     private final Random rng = new Random(61L);
     private SolidWorld.Sky sky;
+    /** Grown ones on their way somewhere, for others to greet. */
+    private final List<Npc> passing = new ArrayList<>();
+    /** Where there is singing, and how long still. */
+    private float[] round;
+    private float sings;
     private float clock, rate = 1f, t, chat, song = 15f, elapsed;
     private long picture;
 
@@ -142,6 +152,8 @@ final class Manners {
             }
         }
         idle.clear();
+        passing.clear();
+        sings -= t;
         if (sky.view > 40f) {
             return;
         }
@@ -169,6 +181,8 @@ final class Manners {
             a.seen = picture;
             if (a.still > STANDS && free(n)) {
                 idle.add(n);
+            } else if (a.still < 0.3f && n.adult() && !n.carrying && !fresh) {
+                passing.add(n);
             }
         }
         if (picture % 600 == 0) {
@@ -202,7 +216,7 @@ final class Manners {
             return null;
         }
         boolean at = a.still > STANDS && free(n) && !fights;
-        if (!at || a.bench != null && (sky.rain > 0.35f || sky.night > 0.6f)) {
+        if (!at || a.bench != null && a.bench.length < 4 && (sky.rain > 0.35f || sky.night > 0.6f)) {
             release(a);
         }
         if (a.bench == null && a.away) {
@@ -256,6 +270,20 @@ final class Manners {
 
     private void choose(Npc n, Act a) {
         float k = own(n, a.turn % 60), what = own(n, 3);
+        if (a.bench != null && a.bench.length > 3) {
+            // Gone over to somebody for a talk.
+            a.bench[3] -= t;
+            Npc with = other(n, a, 2.2f);
+            if (go(a, a.bench[0], a.bench[1], STROLL)) {
+                return;
+            }
+            if (a.bench[3] < 0f || with == null) {
+                release(a);
+                return;
+            }
+            talk(n, a, with, k);
+            return;
+        }
         if (a.bench != null) {
             sit(a);
             return;
@@ -268,7 +296,7 @@ final class Manners {
                 // Somebody has to play.
                 does(a, what < 0.04f ? Figure.Anim.DRUMMING : what < 0.08f ? Figure.Anim.STRUM : Figure.Anim.TOOTLE, 7f);
             } else if (other != null && what < 0.66f) {
-                face(a, (float) other.x, (float) other.y);
+                face(a, acts.get(other).x, acts.get(other).z);
                 does(a, Figure.Anim.SWING, 7f);
             } else if (k < 0.62f) {
                 does(a, Figure.Anim.CLAP, 7f);
@@ -293,6 +321,17 @@ final class Manners {
         boolean cold = sky.snow > 0.4f || sky.blizzard > 0.3f;
         float[] fire = nearest(fires, 0, 1, a.x, a.z, 3.8f);
         if (fire != null && (sky.night > 0.35f || cold || n.task == Npc.Task.WARM || n.task == Npc.Task.SOCIALIZE)) {
+            if (round != null && sings > 0f && n.adult() && Math.abs(round[0] - fire[0]) + Math.abs(round[1] - fire[1]) < 0.1f) {
+                // While they sing some get up and dance, and the others clap to it.
+                if (other != null && what < 0.5f) {
+                    face(a, acts.get(other).x, acts.get(other).z);
+                    does(a, Figure.Anim.SWING, 7f);
+                } else {
+                    face(a, fire[0], fire[1]);
+                    does(a, what > 0.93f ? Figure.Anim.STRUM : what > 0.86f ? Figure.Anim.TOOTLE : Figure.Anim.CLAP, 7f);
+                }
+                return;
+            }
             face(a, fire[0], fire[1]);
             if (what < 0.44f) {
                 does(a, k < 0.75f ? Figure.Anim.WARM : Figure.Anim.EAT, 2.5f);
@@ -304,6 +343,39 @@ final class Manners {
                 does(a, cold ? Figure.Anim.COLD : k < 0.3f ? Figure.Anim.CLAP : Figure.Anim.EASE, cold || k >= 0.3f ? 2.6f : 6f);
             }
             return;
+        }
+        a.greeted += t;
+        if (a.waves > 0f && a.to != null && !a.to.dead) {
+            a.waves -= t;
+            face(a, (float) a.to.x, (float) a.to.y);
+            does(a, Figure.Anim.WAVE, 9f);
+            return;
+        }
+        if (a.greeted > 14f && sky.night < 0.5f) {
+            for (Npc p : passing) {
+                double d = Math.hypot(p.x - a.x, p.y - a.z);
+                Act b = acts.get(p);
+                // Not all at once.
+                if (d < 2f + 1.4f * k && d > 0.8 && p.tribe == n.tribe && b != null && clock - b.hailed > 1.6f) {
+                    b.hailed = clock;
+                    a.to = p;
+                    a.waves = 1.2f + 0.6f * what;
+                    a.greeted = 8f * own(n, 41);
+                    break;
+                }
+            }
+        }
+        if (other == null && a.turn % 3 == 1 && a.still > 3f && what < 0.6f && sky.rain < 0.35f && !cold) {
+            Npc far = other(n, a, 5f);
+            Act b = far == null ? null : acts.get(far);
+            if (b != null && b.bench == null && !b.away) {
+                // Somebody he knows over there.
+                float dx = a.x - b.x, dz = a.z - b.z, d = (float) Math.hypot(dx, dz);
+                a.bench = new float[]{b.x + dx / d * 1.15f, b.z + dz / d * 1.15f, 0f, 14f + 10f * k};
+                a.away = true;
+                taken.put(a.bench, n);
+                return;
+            }
         }
         if (sky.night < 0.4f && !cold && sky.rain < 0.25f && what > 0.35f) {
             float[] b = null;
@@ -324,17 +396,21 @@ final class Manners {
             }
         }
         if (other != null) {
-            face(a, (float) other.x, (float) other.y);
-            // Now the one speaks and now the other.
-            boolean speaks = ((int) (clock / 3.4f) + (n.shapeSeed < other.shapeSeed ? 1 : 0)) % 2 == 0;
-            does(a, speaks ? k < 0.7f ? Figure.Anim.OFFER : Figure.Anim.FIDDLE : Figure.Anim.EASE, speaks && k < 0.7f ? 3.2f : 2.4f);
-            if (speaks && chat <= 0f && sky.view < 16f) {
-                chat = 6f + 9f * rng.nextFloat();
-                folk.heard.add(new float[]{Sfx.Cue.TALK.ordinal(), a.x, a.z, 0.55f});
-            }
+            talk(n, a, other, k);
             return;
         }
         does(a, cold && k < 0.6f ? Figure.Anim.COLD : k > 0.72f ? Figure.Anim.FIDDLE : Figure.Anim.EASE, 2.4f);
+    }
+
+    private void talk(Npc n, Act a, Npc other, float k) {
+        face(a, acts.get(other).x, acts.get(other).z);
+        // Now the one speaks and now the other.
+        boolean speaks = ((int) (clock / 3.4f) + (n.shapeSeed < other.shapeSeed ? 1 : 0)) % 2 == 0;
+        does(a, speaks ? k < 0.7f ? Figure.Anim.OFFER : Figure.Anim.FIDDLE : Figure.Anim.EASE, speaks && k < 0.7f ? 3.2f : 2.4f);
+        if (speaks && chat <= 0f && sky.view < 16f) {
+            chat = 6f + 9f * rng.nextFloat();
+            folk.heard.add(new float[]{Sfx.Cue.TALK.ordinal(), a.x, a.z, 0.55f});
+        }
     }
 
     private void sit(Act a) {
@@ -353,10 +429,13 @@ final class Manners {
             if (o == n) {
                 continue;
             }
-            float dx = (float) (o.x - a.x), dz = (float) (o.y - a.z), far = (float) Math.sqrt(dx * dx + dz * dz);
+            Act b = acts.get(o);
+            if (b == null) {
+                continue;
+            }
+            float dx = b.x - a.x, dz = b.z - a.z, far = (float) Math.sqrt(dx * dx + dz * dz);
             if (far < d && far > 0.25f) {
-                Act b = acts.get(o);
-                if (b != null && b.bench == null) {
+                if (b.bench == null || b.bench.length > 3) {
                     d = far;
                     best = o;
                 }
@@ -378,6 +457,8 @@ final class Manners {
             }
             if (round >= 3) {
                 song = 26f + 34f * rng.nextFloat();
+                this.round = f;
+                sings = 16f;
                 folk.heard.add(new float[]{Sfx.Cue.SONG.ordinal(), f[0], f[1], 1f});
                 return;
             }

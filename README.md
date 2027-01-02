@@ -6,7 +6,7 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 - Uruchomienie z kodu: `gradlew run`
 - Wydanie na Windows: `build-release.bat`
 
-## Aktualny patch: 24
+## Aktualny patch: 25
 
 | Patch | Commit | Co wniósł |
 |---|---|---|
@@ -33,23 +33,25 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 | 21 | `ced2aea` AOW_patch_21 | Drzewa i roślinność: korony z bryłą i światłem, wyraźne gatunki, kwietne łąki, gęstsza trawa, zarośla na skraju lasu, żywe zboże |
 | 22 | `d6c626f` AOW_patch_22 | Budynki i Pomnik: gładka strzecha ze snopków, drzwi i okiennice w barwie osady, jaśniejsze okna, złoty Pomnik z czterema zniczami i etapami budowy |
 | 23 | `5bb6917` AOW_patch_23 | Ludzie i zwierzęta: stroje według zawodu, szarfy i chusty w barwie osady, siwi starcy, światło na krawędziach sylwetek, bogatsza wełna i sierść |
-| 24 | AOW_patch_24 | Niebo, pogoda i moce: smugi niskiego słońca, sina burza z błyskawicami, zawieja, gwiazdy i księżyc na wodzie, mocniejsze efekty mocy |
+| 24 | `6ab226f` AOW_patch_24 | Niebo, pogoda i moce: smugi niskiego słońca, sina burza z błyskawicami, zawieja, gwiazdy i księżyc na wodzie, mocniejsze efekty mocy |
+| 25 | AOW_patch_25 | Ruch i gesty: cieśla z piłą, siew z ręki, słoma, ziemia i trociny spod narzędzi, powitania, pogawędki, taniec przy śpiewie, pochyleni starcy z laską, jagnięta przy matkach |
 
-## Patch 24: lista zmian
+## Patch 25: lista zmian
 
 **Zmienione pliki** (nowych nie ma)
 - `README.md`, `CLAUDE.md`
-- `assets/Shaders/Glow.frag`, `src/main/java/pl/aevum/render/solid/Glow.java`: smugi światła, śnieg niesiony wiatrem
-- `assets/Shaders/Terrain.frag`: gwiazdy i blask księżyca na wodzie
-- `src/main/java/pl/aevum/render/solid/SolidWorld.java`: kiedy i gdzie widać smugi i zawieję, cienie chmur w deszczu
-- `src/main/java/pl/aevum/render/solid/Wonders.java`: piorun, błyskawica w tle, tornado
-- `src/main/java/pl/aevum/render/RenderAppState.java`: barwa burzy, tęcza, zorza, błogosławieństwo, rozkwit, plaga
+- `src/main/java/pl/aevum/render/solid/Folk.java`: piła i topór na budowie, siew z ręki, postawa według wieku, ładunku i pogody, laska
+- `src/main/java/pl/aevum/render/solid/Craft.java`: słoma, ziemia, ziarno, trociny, spławik na wodzie
+- `src/main/java/pl/aevum/render/solid/Manners.java`: powitania, podchodzenie na pogawędkę, taniec i klaskanie przy śpiewie
+- `src/main/java/pl/aevum/render/solid/Herds.java`: młode trzymają się matki i biegają wokół niej
+- `src/main/java/pl/aevum/render/solid/SolidWorld.java`: połączenie powyższego z pogodą i wodą
+- `src/main/java/pl/aevum/render/solid/bake/Figure.java`: ręka przy machaniu nie zasłania twarzy
 
 ## Jak sprawdzić, czy patch wszedł w całości
 
 1. Rozpakuj ZIP w katalogu repo, z nadpisaniem plików.
 2. `git status` powinien pokazać dokładnie pliki z listy powyżej.
-3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_24`, i wypchnij.
+3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_25`, i wypchnij.
 4. Na GitHubie ten plik ma pokazywać numer wgranego patcha.
 
 Jeśli numer się nie zmienił, patch nie został wgrany.

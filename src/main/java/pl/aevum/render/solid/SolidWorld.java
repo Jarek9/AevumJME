@@ -1258,6 +1258,7 @@ public final class SolidWorld {
     /** @param elapsed the time of the simulation, by which graves are dated */
     public void people(List<Npc> all, List<Tribe> living, List<Building> buildings, List<float[]> graves, float elapsed) {
         folk.wet = sky.rain > 0.3f || sky.snow > 0.4f || sky.blizzard > 0.2f;
+        folk.foul = Math.min(1f, Math.max(sky.blizzard, 0.55f * sky.rain));
         manners.look(all, buildings, graves, yard.benches(), elapsed, sky, land);
         children.draw(sky, living, buildings);
         for (Npc n : all) {
@@ -1266,6 +1267,7 @@ public final class SolidWorld {
             }
         }
         craft.watch(folk.heard, wet);
+        craft.work(folk.worked, ripples, wet);
         craft.draw(sky, folk.heard);
         aftermath.watch(folk.heard, sky, wet);
         aftermath.draw(sky, folk.heard);

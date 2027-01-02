@@ -36,6 +36,7 @@ final class Herds {
         Animals.Anim does;
         float ticks;
         private boolean goes, alarmed, lies;
+        private Animal mother;
         private float rest, rising, look, howls, wary;
         private int stops;
         private long seen;
@@ -47,7 +48,7 @@ final class Herds {
     private final Yard yard;
     private List<Npc> people = List.of();
     /** {@code t} seconds have gone by, and {@code run} for those who have to keep up with the simulation. */
-    private float night, rain, t, run, rate = 1f;
+    private float night, rain, t, run, rate = 1f, clock;
     private long picture;
     /** How near a wolf is to the middle of the view, 0..1. */
     private float dread;
@@ -72,6 +73,7 @@ final class Herds {
         t = sky.lived;
         rate = sky.rate;
         run = t * rate;
+        clock += t;
         picture++;
         wolves.clear();
         game.clear();
@@ -170,12 +172,25 @@ final class Herds {
             s.look = 0.25f + 0.1f * own(a, 2);
             // A wolf on the scent, or one that is hunted, is where it is.
             s.alarmed = wolf ? within(game, ax, az, 9f) || person(ax, az, 7f) : within(wolves, ax, az, 9f) || hunter(ax, az) || a.species != Species.SHEEP && person(ax, az, 2.5f);
+            s.mother = a.displayScale() < 0.9 && !wolf && a.species != Species.HARE ? mother(a) : null;
             s.wary = !wolf && (within(wolves, ax, az, 17f) || a.species == Species.DEER && person(ax, az, 7f)) ? 2f : 0f;
         }
         if (s.alarmed) {
             s.howls = 0f;
         }
-        if (!s.alarmed) {
+        Seat her = s.mother == null || s.alarmed ? null : seats.get(s.mother);
+        boolean plays = false, on = false;
+        if (her != null && picture - her.seen < 5 && Math.hypot(her.x - ax, her.z - az) < 7) {
+            // The young keep to their mother's side; now and then they run round her for the joy of it.
+            float turn = (clock + 40f * own(a, 12)) % 24f;
+            plays = turn < 5.5f && night < 0.4f && rain < 0.3f && s.wary <= 0f && !her.goes && !s.lies && rate < 4f;
+            double at = plays ? 1.9 * turn + 6.28 * own(a, 13) : 6.2832 * own(a, 9);
+            float off = plays ? 1.7f : 1.05f;
+            // Not in the same spot as she.
+            on = !plays && Math.hypot(her.x - s.x, her.z - s.z) < 0.75;
+            ax = her.x + off * (float) Math.cos(at);
+            az = her.z + off * (float) Math.sin(at);
+        } else if (!s.alarmed) {
             // Each keeps a little to its own side, so that two at one tuft do not stand in each other.
             double side = 6.2832 * own(a, 9);
             ax += 0.55f * (float) Math.cos(side);
@@ -189,6 +204,7 @@ final class Herds {
             return s;
         }
         float slack = s.alarmed ? 0.05f : a.species == Species.HARE ? 1.6f : (wolf ? 2.4f : a.species == Species.DEER ? 2.3f : 2.7f) + (night > 0.5f ? 1.8f : 0f);
+        slack = plays ? 0.05f : on ? 0.2f : her != null ? Math.min(slack, 1.3f) : slack;
         // When time flies it would hardly ever stand.
         slack *= 1f + 0.30f * (Math.min(rate, 5f) - 1f);
         if (!s.goes && d > slack) {
@@ -206,7 +222,7 @@ final class Herds {
         }
         if (s.goes) {
             s.does = null;
-            float pace = (float) a.species.speed * (s.alarmed ? 1.35f + d : 0.52f + 0.16f * d), step = Math.min(d, pace * run);
+            float pace = (float) a.species.speed * (s.alarmed ? 1.35f + d : plays ? 2.0f + d : 0.52f + 0.16f * d), step = Math.min(d, pace * run);
             if (d > 1e-4f) {
                 double way = Math.atan2(dz, dx);
                 if (d > 0.3f && !yard.housed(s.x, s.z, 0f)) {
@@ -225,7 +241,7 @@ final class Herds {
                 off -= Math.round(off / (2 * Math.PI)) * 2 * Math.PI;
                 s.heading += off * Math.min(1f, 7f * run);
             }
-            if (!s.alarmed && d - step < (yard.housed(ax, az, 0.1f) ? 2.6f : 0.45f + 0.5f * own(a, 3))) {
+            if (!s.alarmed && !plays && !on && d - step < (yard.housed(ax, az, 0.1f) ? 2.6f : 0.45f + 0.5f * own(a, 3))) {
                 s.goes = false;
                 s.rest = 0f;
                 s.stops++;
@@ -236,6 +252,20 @@ final class Herds {
         s.rest += t;
         stand(a, s, wolf);
         return s;
+    }
+
+    /** The nearest grown one of its kind. */
+    private Animal mother(Animal a) {
+        Animal best = null;
+        double d = 7;
+        for (Animal o : game) {
+            double far = o == a || o.species != a.species || o.displayScale() < 0.9 ? 99 : Math.hypot(o.x - a.x, o.y - a.y);
+            if (far < d) {
+                d = far;
+                best = o;
+            }
+        }
+        return best;
     }
 
     /** Whether it lies down where it has now come to. */

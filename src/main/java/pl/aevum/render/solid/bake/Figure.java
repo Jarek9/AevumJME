@@ -1784,7 +1784,7 @@ public final class Figure {
 
     private static Pose wave(double t) {
         Pose p = idle(Item.NONE, t);
-        p.handR = V.of(-0.30 + 0.12 * Math.sin(2 * Math.PI * t), 1.82, 0.10);
+        p.handR = V.of(-0.44 + 0.10 * Math.sin(2 * Math.PI * t), 1.80, 0.12);
         p.headPitch = -0.10;
         p.pelvis = p.pelvis.add(V.of(0, 0.02 * Math.abs(Math.sin(2 * Math.PI * t)), 0));
         return p;
