@@ -37,6 +37,8 @@ public final class Soundscape {
     private float heat, heed, high = 1f;
     private Season season = Season.SPRING;
     private float falling;
+    /** When each kind of news was last told. */
+    private final java.util.Map<String, Long> said = new java.util.HashMap<>();
     private boolean snowy;
 
     /** @param ear the one in the middle of the view, or null where nothing can be placed about it */
@@ -174,6 +176,13 @@ public final class Soundscape {
 
     /** Something has happened that is to be heard wherever one looks. Names nobody knows are passed over. */
     public void stinger(String type) {
+        // Five villages that come of age in the same moment are one piece of news, not five choirs.
+        long now = System.nanoTime() / 1_000_000L;
+        Long was = said.get(type);
+        if (was != null && now - was < ("clash".equals(type) || "death".equals(type) || "banditpulse".equals(type) ? 120 : 2500)) {
+            return;
+        }
+        said.put(type, now);
         switch (type) {
             case "war" -> {
                 play(Sfx.Cue.HORN, 0.9f, -0.3f, 0f);
@@ -202,7 +211,6 @@ public final class Soundscape {
                 play(Sfx.Cue.HOWL, 1f, -0.5f, 0f);
                 play(Sfx.Cue.BLEAT, 1f, 0.3f, 0.9f);
                 play(Sfx.Cue.HOOVES, 0.9f, 0.3f, 1.1f);
-                play(Sfx.Cue.LAMB, 1f, 0.5f, 1.5f);
             }
             case "clash" -> {
                 // The blows themselves are heard where they are seen to land.

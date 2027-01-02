@@ -116,6 +116,12 @@ final class Village {
         });
     }
 
+    /** How high the ridge of a house is, or nought. */
+    static float ridge(Building.Type type, int look) {
+        Joinery j = house(type, look);
+        return j == null ? 0f : j.ridge(j.style);
+    }
+
     /** How high the eaves of a house are and how far out in front, or null. */
     static float[] eaves(Building.Type type, int look) {
         Joinery j = house(type, look);

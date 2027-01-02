@@ -2845,7 +2845,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         solid.graves(sim.graves);
         solid.animals(sim.getAnimals());
         solid.people(sim.getNpcs());
-        solid.work(sim.getNpcs(), sim.getBuildings());
+        solid.work(sim.getNpcs(), sim.getBuildings(), sim.getCrops());
         solid.burning(sim.burning);
         List<Tribe> living = new ArrayList<>();
         for (Tribe t : sim.getTribes()) {

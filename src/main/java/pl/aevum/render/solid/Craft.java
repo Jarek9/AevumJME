@@ -172,6 +172,13 @@ final class Craft {
         }
     }
 
+    /** Something has been struck somewhere, and is to be heard. */
+    void strike(Sfx.Cue cue, float x, float z, float loud) {
+        if (struck.size() < 40) {
+            struck.add(new float[]{cue.ordinal(), x, z, loud});
+        }
+    }
+
     /** Whether it is at work, 0..1. */
     float busy(Building b) {
         float[] w = busy.get(b);
@@ -203,7 +210,7 @@ final class Craft {
         }
     }
 
-    private void throwOff(float x, float y, float z, int n, int what, float from) {
+    void throwOff(float x, float y, float z, int n, int what, float from) {
         for (int k = 0; k < n && chips.size() < CHIPS; k++) {
             // Back past whoever strikes, and to both sides of him.
             float a = from + 3.1416f + 2.6f * (rng.nextFloat() - 0.5f), out = 0.6f + 1.5f * rng.nextFloat();
@@ -211,7 +218,7 @@ final class Craft {
         }
     }
 
-    private void puff(float x, float y, float z, float grey, float stony, float size) {
+    void puff(float x, float y, float z, float grey, float stony, float size) {
         if (puffs.size() < PUFFS) {
             puffs.add(new float[]{x, y, z, 0f, rng.nextFloat(), grey, stony, size});
         }

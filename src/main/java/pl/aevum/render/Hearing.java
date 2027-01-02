@@ -49,6 +49,7 @@ final class Hearing {
     private final float[] echo = new float[Sfx.REFLECTIONS * 3];
     private float x, z, view, wide = 1.78f, gap, survey, bleat = 3f, howl = 8f, roar = 8f, caw = 20f, creak = 2f, talk = 3f, oldNight;
     private float dawn;
+    private Animal lastSheep;
 
     Hearing(Soundscape sound, Heights land) {
         this.sound = sound;
@@ -404,14 +405,18 @@ final class Hearing {
         roar -= tpf;
         caw -= tpf;
         if (bleat <= 0f) {
+            // One calls, whichever it is, and then there is quiet for as long as it happens to be;
+            // only now and then does another answer it.
             int[] heard = new int[1];
             Animal who = one(sim, Species.SHEEP, heard);
-            if (who == null) {
-                bleat = 2f;
-            } else {
-                say(who.displayScale() < 0.9 ? Sfx.Cue.LAMB : Sfx.Cue.BLEAT, (float) who.x, (float) who.y, 1f);
-                float base = Math.max(6f, 50f / heard[0]);
-                bleat = base + rng.nextFloat() * base;
+            bleat = 2f;
+            if (who != null && who != lastSheep | heard[0] == 1) {
+                boolean lamb = who.displayScale() < 0.9;
+                float n = near((float) who.x, (float) who.y), own = (who.shapeSeed >>> 7 & 255) / 255f;
+                Sfx.play(lamb ? Sfx.Cue.LAMB : Sfx.Cue.BLEAT, (float) Math.sqrt(n) * (0.55f + 0.45f * rng.nextFloat()), pan((float) who.x, (float) who.y), 0.84f + 0.34f * own);
+                lastSheep = who;
+                float mean = Math.max(9f, 46f / heard[0]);
+                bleat = heard[0] > 1 && rng.nextInt(5) == 0 ? 1.6f + 1.6f * rng.nextFloat() : 3.5f - mean * (float) Math.log(1f - 0.95f * rng.nextFloat());
             }
         }
         if (howl <= 0f) {

@@ -161,13 +161,15 @@ public final class Sfx {
         STEP_LEAVES,
         /** A loom: the shuttle through, and the batten home. */
         LOOM,
+        /** One blow of a mallet on a beam; and a bundle of straw laid on a roof and patted home. */
+        KNOCK, THATCH,
         /** One beat of a heart, for an enemy who draws near. */
         HEART
     }
 
     /** So many and so soft that an echo or a tail of each would only crowd out the rest. */
     private static boolean small(Cue cue) {
-        return cue.ordinal() >= Cue.STEP.ordinal() && cue.ordinal() <= Cue.MAIL.ordinal() || cue == Cue.STEP_LEAVES || cue == Cue.CROP || cue == Cue.BEND;
+        return cue.ordinal() >= Cue.STEP.ordinal() && cue.ordinal() <= Cue.MAIL.ordinal() || cue == Cue.STEP_LEAVES || cue == Cue.CROP || cue == Cue.BEND || cue == Cue.BLEAT || cue == Cue.LAMB;
     }
 
     private static final Map<Cue, AudioNode[]> NODES = new EnumMap<>(Cue.class);
@@ -206,7 +208,7 @@ public final class Sfx {
 
     /** Plays one take of a cue at a share of its full level. */
     public static void play(Cue cue, float gain) {
-        if (muted || gain <= 0.01f || volume <= 0f) {
+        if (muted || gain <= 0.01f || volume <= 0f || !free(cue)) {
             return;
         }
         AudioNode[] takes = takesOf(cue);
@@ -253,13 +255,41 @@ public final class Sfx {
      * @param pan -1 full left .. 1 full right
      */
     public static void play(Cue cue, float gain, float pan) {
+        play(cue, gain, pan, 1f);
+    }
+
+    /** When each was last played, in milliseconds. */
+    private static final long[] LAST = new long[Cue.values().length];
+
+    /** Least milliseconds between two of a kind: what has many voices in it, or is long, is never laid over itself. */
+    private static long apart(Cue cue) {
+        return switch (cue) {
+            case CHEER, FANFARE, DIRGE, GRACE, GROWTH, CAPTURE, THUNDER, QUAKE, PLAGUE, TALK -> 1800;
+            case BLEAT, LAMB, HOWL, STAG, NEIGH, COCK, OWL, CUCKOO, COO, PIPE, HORN, TREE_FALL -> 900;
+            case BARK, CLUCK, CAW, RAVEN, CHIRP, BELL, DEATH, TRADE -> 350;
+            default -> 25;
+        };
+    }
+
+    /** Whether it may be heard now; and if so, it is as good as played. */
+    private static synchronized boolean free(Cue cue) {
+        long now = System.nanoTime() / 1_000_000L, was = LAST[cue.ordinal()];
+        if (was != 0 && now - was < apart(cue)) {
+            return false;
+        }
+        LAST[cue.ordinal()] = now;
+        return true;
+    }
+
+    /** @param own how much higher or lower than others of its kind whoever calls is, 1 for none */
+    public static void play(Cue cue, float gain, float pan, float own) {
         com.jme3.audio.Listener ear = listener;
         // One in the middle is placed too: it has its echo like any other.
         if (ear == null) {
             play(cue, gain);
             return;
         }
-        if (muted || gain <= 0.01f || volume <= 0f) {
+        if (muted || gain <= 0.01f || volume <= 0f || !free(cue)) {
             return;
         }
         AudioNode[] takes = pannedOf(cue);
@@ -267,7 +297,7 @@ public final class Sfx {
         AudioNode node = takes[take];
         place(node, ear, pan);
         float drift = drift(cue);
-        float pitch = 1f + (RNG.nextFloat() * 2f - 1f) * drift;
+        float pitch = Math.max(0.5f, Math.min(2f, own * (1f + (RNG.nextFloat() * 2f - 1f) * drift)));
         node.setPitch(pitch);
         node.setVolume(volume * gain(cue) * Math.min(1f, gain));
         node.setDryFilter(muffle > 0f ? MUFFLED : null);
@@ -886,6 +916,10 @@ public final class Sfx {
                 return 0.10f;
             case LOOM:
                 return 0.16f;
+            case KNOCK:
+                return 0.36f;
+            case THATCH:
+                return 0.20f;
             case FANFARE:
                 return 0.700f;
             case THUD:

@@ -20,7 +20,7 @@ final class Foley {
     /** The samples of a cue, or null for one that is made elsewhere. */
     static float[] make(Sfx.Cue cue, int take, Random r) {
         return switch (cue) {
-            case BLEAT -> sheep(r, 176 + 22 * take, 0.95 + 0.12 * (take % 3), 8.5 + take, false);
+            case BLEAT -> sheep(r, 150 + 17 * take, 0.62 + 0.17 * (take * 2 % 5), 7.2 + 0.9 * (take * 3 % 5), false);
             case LAMB -> sheep(r, 395 + 35 * take, 0.55 + 0.08 * (take % 2), 11 + take, true);
             case CHIRP -> songbird(r, take);
             case COO -> dove(r, take);
@@ -38,6 +38,8 @@ final class Foley {
             case CLICK -> click();
             case STEP_LEAVES -> leaves(r, take);
             case LOOM -> loom(r, take);
+            case KNOCK -> knock(r, take);
+            case THATCH -> thatch(r, take);
             case HORN -> horn(r, take);
             case CAPTURE -> capture(r);
             case FANFARE -> fanfare(r);
@@ -52,8 +54,9 @@ final class Foley {
     /** How many different ones of a cue there are, or nought for one that is made elsewhere. */
     static int takes(Sfx.Cue cue) {
         return switch (cue) {
-            case CHIRP, CLASH, CHOP, DEATH, STEP_LEAVES -> 4;
-            case BLEAT, LAMB, HAMMER, SNAP, CLATTER, SPLASH, ARROW_HIT, LOOM -> 3;
+            case CHIRP, CLASH, CHOP, DEATH, STEP_LEAVES, KNOCK -> 4;
+            case BLEAT -> 5;
+            case THATCH, LAMB, HAMMER, SNAP, CLATTER, SPLASH, ARROW_HIT, LOOM -> 3;
             case COO, HORN, CHEER -> 2;
             default -> 0;
         };
@@ -300,6 +303,33 @@ final class Foley {
         return s;
     }
 
+    /** A mallet on a beam that is up: the blow, and the whole frame of the house answering. */
+    private static float[] knock(Random r, int take) {
+        float[] s = Synth.buffer(0.45);
+        strike(s, 0.003, 0.75, 310 + 34 * take, WOOD, 1.1);
+        strike(s, 0.005, 0.55, 128 + 9 * take, new double[][]{{1, 1, 0.07}, {1.72, 0.5, 0.04}}, 1);
+        noise(s, 0.003, 0.0006, 0.006, 500, 5000, 0.6, r);
+        Synth.reverb(s, 0.35, 0.5, 0.14, false);
+        Synth.fadeEnds(s, 0.008);
+        return s;
+    }
+
+    private static float[] thatch(Random r, int take) {
+        float[] s = Synth.buffer(0.95);
+        // Straw shaken out, and then three pats with the flat of a board.
+        for (int k = 0; k < 60; k++) {
+            noise(s, 0.01 + 0.34 * r.nextDouble(), 0.0004, 0.002 + 0.004 * r.nextDouble(), 1500, 8500, 0.14 + 0.24 * r.nextDouble(), r);
+        }
+        noise(s, 0.01, 0.10, 0.07, 1200, 6000, 0.16, r);
+        for (int k = 0; k < 3; k++) {
+            double at = 0.44 + 0.15 * k + 0.01 * r.nextDouble();
+            strike(s, at, 0.42, 150 + 8 * take, new double[][]{{1, 1, 0.03}, {2.1, 0.5, 0.015}}, 1);
+            noise(s, at, 0.001, 0.014, 700, 5200, 0.55, r);
+        }
+        Synth.fadeEnds(s, 0.01);
+        return s;
+    }
+
     // --------------------------------------------------------------- what has a throat
 
     private interface Bend {
@@ -376,21 +406,36 @@ final class Foley {
         return s;
     }
 
-    /** A crowd of them, men, women and children, none at quite the same time as the next. */
+    /**
+     * A crowd that shouts: no single voice is to be made out in it. It is the
+     * roar of many throats, the same as a noise through an open mouth, that
+     * swells and dies; over it a handful who shout "hey", and who clap.
+     */
     private static float[] cheer(Random r, int take) {
-        float[] s = Synth.buffer(2.7);
-        for (int k = 0; k < 26; k++) {
-            double f = (k % 3 == 0 ? 135 : k % 3 == 1 ? 225 : 310) * (0.88 + 0.26 * r.nextDouble()), at = 0.02 + 0.30 * r.nextDouble() * r.nextDouble(), len = 0.7 + 0.9 * r.nextDouble(), up = 1.25 + 0.35 * r.nextDouble();
-            double big = k % 3 == 0 ? 1 : 1.13, a = r.nextDouble() * 6;
-            double[][] mouth = k % 2 == 0 ? new double[][]{{700 * big, 150, 1}, {1180 * big, 170, 0.7}, {2700, 320, 0.25}} : new double[][]{{520 * big, 130, 1}, {1750 * big, 210, 0.55}, {2650, 320, 0.25}};
-            voice(s, at, len, u -> f * (1 + (up - 1) * Math.sin(Math.PI * Math.min(1, 1.25 * u)) + 0.012 * Math.sin(a + 34 * u)), u -> swell(u, 0.08, 0.45), mouth, 0.03, 0.20, 0.5 + 0.5 * r.nextDouble(), r);
+        double len = 2.4;
+        float[] s = Synth.buffer(len + 0.5);
+        double[][] mouths = {{430, 1.6, 1.0}, {780, 1.8, 1.0}, {1250, 2.2, 0.45}, {2500, 2.0, 0.16}};
+        for (double[] m : mouths) {
+            float[] band = Synth.buffer(len + 0.5);
+            double a = r.nextDouble() * 6, b = r.nextDouble() * 6;
+            for (int i = 0; i < band.length; i++) {
+                double t = i / (double) RATE, e = t < 0.28 ? t / 0.28 : Math.exp(-(t - 0.28) / 0.75);
+                // It surges, as they take breath and shout again.
+                band[i] = (float) ((r.nextDouble() * 2 - 1) * e * (0.72 + 0.18 * Math.sin(a + 7.3 * t) + 0.10 * Math.sin(b + 17 * t)));
+            }
+            Synth.bandPass(band, m[0] * (take % 2 == 0 ? 1 : 1.08), m[1]);
+            Synth.mix(s, band, 0, 3.2 * m[2]);
         }
-        // A few who clap.
-        for (int k = 0; k < 26; k++) {
-            noise(s, 0.35 + 1.5 * r.nextDouble(), 0.0005, 0.007, 700, 4200, 0.25 + 0.3 * r.nextDouble(), r);
+        for (int k = 0; k < 5; k++) {
+            // Short, from the chest, and bending up and over.
+            double f = (k % 2 == 0 ? 165 : 265) * (0.9 + 0.25 * r.nextDouble()), at = 0.10 + 0.34 * k + 0.12 * r.nextDouble(), size = 0.22 + 0.12 * r.nextDouble();
+            voice(s, at, size, u -> f * (0.92 + 0.42 * Math.sin(Math.PI * Math.min(1, 0.15 + u * 0.95))), u -> swell(u, 0.10, 0.55), new double[][]{{720, 170, 1}, {1120, 190, 0.7}, {2600, 400, 0.12}}, 0.06, 0.30, 0.34, r);
         }
-        Synth.reverb(s, 0.5, 0.5, 0.16, false);
-        Synth.fadeEnds(s, 0.02);
+        for (int k = 0; k < 44; k++) {
+            noise(s, 0.45 + 1.7 * r.nextDouble(), 0.0005, 0.006, 800, 4600, 0.25 + 0.35 * r.nextDouble(), r);
+        }
+        Synth.reverb(s, 0.5, 0.5, 0.14, false);
+        Synth.fadeEnds(s, 0.03);
         return s;
     }
 

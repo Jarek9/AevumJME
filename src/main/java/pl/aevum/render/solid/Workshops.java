@@ -335,7 +335,7 @@ final class Workshops extends Joinery {
         c.turned(x, y + 0.63f * k, z, new float[]{0.085f * k, 0.095f * k, 0.085f * k}, new float[]{0f, 0.02f, 0.04f}, 8, Carpentry.ROPE + 0.4f, Carpentry.dye(HEMP, 0.8f), 0f);
     }
 
-    private static void sheaf(Carpentry c, float x, float z, float tall) {
+    static void sheaf(Carpentry c, float x, float z, float tall) {
         for (int k = 0; k < 46; k++) {
             float a = k * 2.4f, q = (float) Math.sqrt((k + 0.5f) / 46f), h = hash(k, x, 1053);
             float fx = x + 0.21f * q * cos(a), fz = z + 0.21f * q * sin(a), mx = x + 0.10f * q * cos(a), mz = z + 0.10f * q * sin(a), tx = x + 0.27f * q * cos(a), tz = z + 0.27f * q * sin(a), y = tall * (0.92f + 0.16f * h);

@@ -89,6 +89,7 @@ public final class SolidWorld {
     private final Yard yard;
     private final Aftermath aftermath;
     private final Craft craft;
+    private final Works works;
     private final Smoke smoke;
     private final Flames flames;
     private final Wind wind;
@@ -129,6 +130,7 @@ public final class SolidWorld {
         node.attachChild(glow.geometry());
         wonders = new Wonders(flames, smoke, still, (x, y, z, reach, strong) -> light(x, y, z, reach, strong * (0.35f + 0.65f * sky.night)));
         craft = new Craft(land, still, flames, smoke);
+        works = new Works(land, still, swaying, aloft, craft);
         aftermath = new Aftermath(land, ground, still, flames, smoke);
         smoke.geometry().setCullHint(com.jme3.scene.Spatial.CullHint.Never);
         node.attachChild(smoke.geometry());
@@ -181,6 +183,7 @@ public final class SolidWorld {
             laid = world;
             aftermath.clear();
             craft.clear();
+            works.clear();
         }
         ripples.lay(world);
         haze.lay(world);
@@ -664,9 +667,15 @@ public final class SolidWorld {
         boolean plain = screen < 9f;
         for (ResourceNode n : all) {
             float x = n.x + 0.5f, z = n.y + 0.5f;
-            if (n.depleted || !land.seen(x, z, 2f)) {
+            if (!land.seen(x, z, 2f) || n.depleted && !works.knows(n)) {
                 continue;
             }
+            works.rock(n, x, land.heightAt(x, z), z);
+            if (n.depleted) {
+                continue;
+            }
+            // It gets less as it is carried off.
+            float whole = 0.42f * (0.50f + 0.50f * Math.min(1f, n.amount / 7f));
             float a = own(n.shapeSeed, 1), y = land.heightAt(x, z);
             int v = (int) (a * 3.99f);
             Mesh m = switch (n.type) {
@@ -677,10 +686,10 @@ public final class SolidWorld {
             if (n.type == ResourceNode.Type.STONE) {
                 // Boulders are made where their number says, and are brought here from there.
                 double t = a * 6.28;
-                float s = 0.42f, ox = (3.1f * v + 0.7f) * s, oz = 1.3f * s, ca = (float) Math.cos(t), sa = (float) Math.sin(t);
+                float s = whole, ox = (3.1f * v + 0.7f) * s, oz = 1.3f * s, ca = (float) Math.cos(t), sa = (float) Math.sin(t);
                 still.add(m, x - ox * ca - oz * sa, y - 0.03f, z + ox * sa - oz * ca, s, t, 1f, 1f, 1f);
             } else {
-                still.add(m, x, y - 0.03f, z, 0.42f, a * 6.28, 1f, 1f, 1f);
+                still.add(m, x, y - 0.03f, z, whole, a * 6.28, 1f, 1f, 1f);
             }
         }
     }
@@ -709,6 +718,7 @@ public final class SolidWorld {
             if (crop.dead || !land.seen(x, z, 1f)) {
                 continue;
             }
+            works.corn(crop, x, land.heightAt(x, z), z, sky.view < 24f);
             float t = (float) Math.min(1.0, crop.growth) * 4f, a = own(crop.shapeSeed, 1);
             int stage = Math.min(4, Math.round(t)), k = Math.min(3, (int) t), form = (int) (a * 2.99f);
             float high = Fields.TALL[0][k] + (Fields.TALL[0][k + 1] - Fields.TALL[0][k]) * (t - k);
@@ -798,8 +808,10 @@ public final class SolidWorld {
     }
 
     /** Looks who has come to work in which workshop; before the buildings are drawn. */
-    public void work(List<Npc> people, List<Building> buildings) {
+    public void work(List<Npc> people, List<Building> buildings, List<Crop> crops) {
         craft.look(people, buildings);
+        works.fields(people, crops, sky);
+        works.draw(sky, people);
     }
 
     private int[] stores;
@@ -838,6 +850,9 @@ public final class SolidWorld {
         }
         float rising = stage < Village.DONE && Village.vent(b.type, look) == null && b.type != Building.Type.WORKSHOP && b.type != Building.Type.GRANARY ? Math.max(0.15f, (float) b.progress) : 1f;
         still.add(village.of(b.type, look, stage, level), x, y, z, size, turned, 1f, glow, stage == Village.PLOT ? 1f : rising);
+        if (!ruined && b.abandonedAt < 0) {
+            this.works.site(b, stage, Village.ridge(b.type, look), x, y, z, size, turned, sky.lived, sky.view < 30f);
+        }
         float sin = (float) Math.sin(turned), cos = (float) Math.cos(turned);
         if (b.type == Building.Type.MILL && stage > Village.PLOT) {
             // It turns with the wind, and stands when it blows too hard.

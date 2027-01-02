@@ -248,7 +248,7 @@ public final class Ambience {
         targets[Bed.RAPIDS.ordinal()] = rapids * (0.012f + 0.085f * closeness) * (season == Season.WINTER ? 0.6f : 1f);
         targets[Bed.HIVES.ordinal()] = season == Season.WINTER ? 0f : hives * closeness * 0.045f * (season == Season.AUTUMN ? 0.4f : 1f);
         targets[Bed.FEAST.ordinal()] = feast * (0.05f + 0.17f * closeness) * (1f - 0.7f * battle);
-        targets[Bed.CORN.ordinal()] = corn * closeness * 0.095f * (0.15f + 0.95f * windHere) * (rain ? 0.6f : 1f);
+        targets[Bed.CORN.ordinal()] = corn * closeness * 0.125f * (0.15f + 0.95f * windHere) * (rain ? 0.6f : 1f);
         // What the rain falls on, close to: a patter on thatch and shingles, a ringing on water.
         targets[Bed.RAIN_ROOF.ordinal()] = rain ? storm * village * closeness * 0.075f : 0f;
         targets[Bed.RAIN_WATER.ordinal()] = rain ? storm * Math.max(river, Math.max(fen, shore * 0.7f)) * closeness * 0.070f : 0f;
