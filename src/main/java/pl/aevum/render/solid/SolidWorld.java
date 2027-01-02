@@ -92,6 +92,8 @@ public final class SolidWorld {
     private final Works works;
     private final Herds herds;
     private final Wilds wilds;
+    private final Manners manners;
+    private final Children children;
     private final Smoke smoke;
     private final Flames flames;
     private final Wind wind;
@@ -134,6 +136,14 @@ public final class SolidWorld {
         craft = new Craft(land, still, flames, smoke);
         works = new Works(land, still, swaying, aloft, craft);
         herds = new Herds(land);
+        manners = new Manners(folk);
+        folk.manners = manners;
+        children = new Children(land, folk, yard, manners, still);
+        children.splash = (x, y, z) -> {
+            for (int k = 0; k < 3; k++) {
+                craft.puff(x, y, z, 0.96f, 0.9f, 0.5f);
+            }
+        };
         wilds = new Wilds(land, aloft, folk, ripples);
         aftermath = new Aftermath(land, ground, still, flames, smoke);
         smoke.geometry().setCullHint(com.jme3.scene.Spatial.CullHint.Never);
@@ -190,6 +200,8 @@ public final class SolidWorld {
             works.clear();
             herds.clear();
             wilds.clear();
+            manners.clear();
+            children.clear();
         }
         ripples.lay(world);
         haze.lay(world);
@@ -1124,7 +1136,16 @@ public final class SolidWorld {
 
     // ------------------------------------------------------------- who goes about
 
-    public void people(List<Npc> all) {
+    /** A village holds a feast. */
+    public void feast(float x, float z) {
+        manners.feast(x, z);
+    }
+
+    /** @param elapsed the time of the simulation, by which graves are dated */
+    public void people(List<Npc> all, List<Tribe> living, List<Building> buildings, List<float[]> graves, float elapsed) {
+        folk.wet = sky.rain > 0.3f || sky.snow > 0.4f || sky.blizzard > 0.2f;
+        manners.look(all, buildings, graves, yard.benches(), elapsed, sky, land);
+        children.draw(sky, living, buildings);
         for (Npc n : all) {
             if (!n.dead && land.seen((float) n.x, (float) n.y, 2f)) {
                 folk.person(n, land.hue(n.group));
@@ -1144,6 +1165,11 @@ public final class SolidWorld {
     /** Where a beast is shown: {x, z}. */
     public float[] shown(Animal a) {
         return herds.at(a);
+    }
+
+    /** Where one is shown: {x, z}. */
+    public float[] shown(Npc n) {
+        return manners.at(n);
     }
 
     /** It lifts its head and howls. */
@@ -1221,6 +1247,7 @@ public final class SolidWorld {
     public void trader(float x, float z) {
         folk.stranger(TRADER, Figure.Body.NEIGHBOUR, Figure.Item.CROOK, x, z, PURPLE);
         folk.burden(TRADER, Bodies.MULE, 1.3f, PURPLE);
+        manners.guest(x, z);
         lantern(x, z);
     }
 
@@ -1236,6 +1263,7 @@ public final class SolidWorld {
         folk.stranger(CARAVAN, Figure.Body.MAN, Figure.Item.NONE, x, z, PURPLE);
         folk.burden(CARAVAN, Bodies.MULE, 1.2f, PURPLE);
         folk.burden(CARAVAN, Bodies.MULE, 2.6f, GREEN);
+        manners.guest(x, z);
         lantern(x, z);
     }
 }

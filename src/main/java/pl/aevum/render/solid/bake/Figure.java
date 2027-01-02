@@ -48,7 +48,9 @@ public final class Figure {
         /** A shepherd's: a long staff with a hook to it. */
         CROOK,
         /** Two pails on a yoke: empty on the way to the well, full on the way back. */
-        PAILS
+        PAILS,
+        /** Nothing in hand, and a hood up against the rain or the cold. */
+        HOOD
     }
 
     /**
@@ -113,7 +115,9 @@ public final class Figure {
         /** Those who play to it: on a lute, a tabor and a pipe. */
         STRUM(16, 8), DRUMMING(16, 8), TOOTLE(16, 8),
         /** Down on both knees, his staff laid by, in the first ten frames - backwards, up again - and fourteen of praying. */
-        KNEEL(24, 24);
+        KNEEL(24, 24),
+        /** On a bench before the house, hands on the knees, looking who goes by. */
+        BENCH(16, 16);
 
         /** A fall: it ends lying still. */
         public boolean falls() {
@@ -265,6 +269,7 @@ public final class Figure {
     private final double s;
     private final V fwd, left;
     private double fallAngle, tilt;
+    private boolean hooded;
 
     private Figure(Raster r, Body body, int direction) {
         this(r, body, View.facing(direction));
@@ -548,6 +553,11 @@ public final class Figure {
     public static void draw(Raster r, Body body, Item item, Anim anim, int frame,
                             int direction, int variant) {
         Figure f = new Figure(r, body, direction);
+        if (item == Item.HOOD) {
+            f.hooded = true;
+            item = Item.NONE;
+            variant += Item.NONE.ordinal() - Item.HOOD.ordinal();
+        }
         double t = frame / (double) anim.frames;
         Pose p = pose(body, item, anim, t);
         if (item == Item.PAILS && anim != Anim.CRANK) {
@@ -1241,6 +1251,19 @@ public final class Figure {
                 return cold(item, t * anim.frames);
             case KNEEL:
                 return kneel(item, t * anim.frames);
+            case BENCH: {
+                Pose p = new Pose();
+                double breath = Math.sin(t * Math.PI * 4), about = Math.sin(t * Math.PI * 2);
+                p.pelvis = V.of(0, 0.50, -0.02);
+                p.lean = 0.10 + 0.012 * breath;
+                p.headPitch = 0.02;
+                p.headYaw = 0.45 * about * Math.abs(about);
+                p.footL = V.of(0.13, 0.06, 0.40);
+                p.footR = V.of(-0.12, 0.06, 0.34);
+                p.handL = V.of(0.14, 0.60 + 0.006 * breath, 0.30);
+                p.handR = V.of(-0.14, 0.60 + 0.006 * breath, 0.28);
+                return p;
+            }
             case IDLE:
             default:
                 return idle(item, t);
@@ -3089,7 +3112,12 @@ public final class Figure {
             ell(head.add(front, 0.064).add(up, -0.085), side.mul(0.066), up.mul(0.075), front.mul(0.042), hair);
             cap(head.add(front, 0.080).add(up, -0.12), head.add(front, 0.078).add(up, -0.20), 0.034, 0.012, hair);
         }
-        headwear(body, item, hair, head, up, front, side);
+        if (hooded) {
+            Mat of = variant % 3 == 0 ? FELT : variant % 3 == 1 ? GREEN : FELT.shade(1.35);
+            hood(head, neck, up.mul(hk), front.mul(hk), side.mul(hk), of);
+        } else {
+            headwear(body, item, hair, head, up, front, side);
+        }
         turnAt = null;
         if (p.ball > 0) {
             ball(p.handR.add(V.of(0, 0.02, 0.03)), p.ball, HANDFUL);

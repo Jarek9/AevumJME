@@ -1,6 +1,6 @@
 # CLAUDE.md: kontekst dla kolejnych sesji
 
-Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 12**.
+Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 13**.
 
 ## Zasady współpracy
 
@@ -26,7 +26,7 @@ Przeczytaj ten plik i `README.md` przed pracą. Stan: **patch 12**.
 | `ui` | `Skin`, `Type`, `Relief`, `TitleBanner` |
 | `assets/Shaders`, `assets/MatDefs` | Shadery |
 
-Klasy w `render/solid`: `Ground` (teren i mapa zużycia), `Crowd` (instancje siatek), `Carpentry` (budowanie siatek), `Village`/`Joinery`/`Workshops` (budynki), `Folk`/`Bodies`/`Gait` (ludzie i zwierzęta), `Woods`/`Nature`/`Fields` (rośliny), `Scenery`/`Shoreline` (trawa, brzegi, pomosty), `Yard` (kury, psy, pranie), `Aftermath` (ślady walki i kratery), `Craft` (praca: drzewa, warsztaty, zapasy), `Works` (place budowy, pola, złoża), `Herds` (zachowanie zwierząt), `Wilds` (drobna dzicz), `Footprints`, `Ripples`, `Haze`, `Smoke`, `Flames`, `Glow`, `Wonders` (moce), `Precipitation`, `Reflections`, `Sunlight`, `Quality`.
+Klasy w `render/solid`: `Ground` (teren i mapa zużycia), `Crowd` (instancje siatek), `Carpentry` (budowanie siatek), `Village`/`Joinery`/`Workshops` (budynki), `Folk`/`Bodies`/`Gait` (ludzie i zwierzęta), `Woods`/`Nature`/`Fields` (rośliny), `Scenery`/`Shoreline` (trawa, brzegi, pomosty), `Yard` (kury, psy, pranie), `Aftermath` (ślady walki i kratery), `Craft` (praca: drzewa, warsztaty, zapasy), `Works` (place budowy, pola, złoża), `Herds` (zachowanie zwierząt), `Wilds` (drobna dzicz), `Manners` (gesty ludzi bez zajęcia), `Children` (dzieci), `Footprints`, `Ripples`, `Haze`, `Smoke`, `Flames`, `Glow`, `Wonders` (moce), `Precipitation`, `Reflections`, `Sunlight`, `Quality`.
 
 ## Ustalenia techniczne
 
@@ -48,6 +48,9 @@ Klasy w `render/solid`: `Ground` (teren i mapa zużycia), `Crowd` (instancje sia
 - W symulacji zwierzę nigdy nie stoi, tylko krąży. `Herds` pokazuje je w miejscu postoju, zwykle do 3 kafli (nocą do 5) od prawdziwej pozycji. Przy wilku lub myśliwym obraz dogania symulację. Do dźwięku i kursora używać `solid.shown(zwierzę)`, nie `a.x`, `a.y`.
 - Wilk w symulacji biegnie prosto na ofiarę z prędkością 4,6 kafla/s, więc skradania nie da się pokazać bez zmiany mechaniki.
 - `land.heightAt` nad wodą zwraca 0, nigdy mniej: wodę poznaje się po wartości poniżej 0,004.
+- W dojrzałej osadzie symulacja nie ma dzieci. Te z `Children` są ozdobą jak kury z `Yard`: nie liczą się do populacji i nikt ich nie karmi.
+- `Manners` zmienia pozę tylko tym, którzy stoją i mają zadanie NONE, WANDER, SOCIALIZE, RELAX albo WARM. Na ławę odchodzą do 3,4 kafla: do kursora używać `solid.shown(npc)`.
+- `Figure` ma gotowe animacje, których gra jeszcze nie używa (GLIDE, LEAN, PIPING, HONE, MEND, SAW). Nowe pozycje w `Anim` i `Item` dopisywać na końcu. `Item` może mieć najwyżej 16 wartości.
 - Jarek potrafi wgrać patch bez `README.md` i `CLAUDE.md`: porównywać kod, nie sam numer.
 - Klasy zapisywane do pliku mają `serialVersionUID = 1L`; nowe pola w nich muszą mieć bezpieczną wartość po wczytaniu starego zapisu.
 - Dojrzała osada (55 osób) ma około 300 jedzenia, 65-100 drewna i 50-80 kamienia: do tego dobrane są progi stosów przy spichlerzu.
@@ -62,11 +65,11 @@ Przed oddaniem: kompilacja, zrzuty z pór roku, nocy i przybliżeń, krótka sym
 - Ocena nowej muzyki i efektów na słuch (patch 08) oraz FPS na prawdziwej karcie, najbardziej na łące przy dużym zbliżeniu.
 - Tłumaczenia dodane przez Claude do przejrzenia, zrzuty ekranu na Steam do wymiany.
 
-## Plan następnej iteracji: patch 13, ludzie i codzienność
+## Plan następnej iteracji: patch 14, szlify i wydajność
 
-1. Dzieci: bieganie, zabawa przy ognisku i na śniegu. Starsi na ławach przed domem.
-2. Gesty: rozmowy we dwoje, odpoczynek po pracy, grzanie rąk przy ogniu, kaptury w deszczu i szale zimą.
-3. Wydarzenia osady: taniec na festynie, orszak przy grobie, powitanie karawany.
-4. Dźwięk: śmiech dzieci, śpiew przy ogniu wieczorem, wszystko pojedynczo i z miejsca, w którym to widać.
+1. Wydajność: pomiar kosztu klatki po patchach 09-13, ograniczenie pamięci siatek, łąka przy dużym zbliżeniu, tryb oszczędny dla słabszych kart.
+2. Przegląd sprzeczności w obrazie: przenikanie budynków i postaci, ścieżki, pory roku, zachowanie na pauzie i przy przyspieszeniu x8.
+3. Przegląd głośności wszystkich efektów względem siebie i muzyki.
+4. Lista ujęć na nowe zrzuty ekranu na Steam oraz opis aktualizacji po polsku i angielsku.
 
-Najpierw sprawdzić, co z tego już jest w `Folk` i `Figure`. Wszystko tylko w obrazie i dźwięku.
+Jeśli Jarek zgłosi uwagi do dźwięku lub FPS, mają pierwszeństwo.

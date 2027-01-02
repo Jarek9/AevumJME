@@ -39,6 +39,8 @@ final class Foley {
             case STEP_LEAVES -> leaves(r, take);
             case LOOM -> loom(r, take);
             case KNOCK -> knock(r, take);
+            case LAUGH -> laugh(r, take);
+            case SONG -> song(r, take);
             case THATCH -> thatch(r, take);
             case HORN -> horn(r, take);
             case CAPTURE -> capture(r);
@@ -54,7 +56,8 @@ final class Foley {
     /** How many different ones of a cue there are, or nought for one that is made elsewhere. */
     static int takes(Sfx.Cue cue) {
         return switch (cue) {
-            case CHIRP, CLASH, CHOP, DEATH, STEP_LEAVES, KNOCK -> 4;
+            case CHIRP, CLASH, CHOP, DEATH, STEP_LEAVES, KNOCK, LAUGH -> 4;
+            case SONG -> 2;
             case BLEAT -> 5;
             case THATCH, LAMB, HAMMER, SNAP, CLATTER, SPLASH, ARROW_HIT, LOOM -> 3;
             case COO, HORN, CHEER -> 2;
@@ -390,6 +393,47 @@ final class Foley {
         Synth.lowPass(s, lamb ? 4600 : 3200);
         Synth.reverb(s, 0.45, 0.5, 0.13, false);
         Synth.fadeEnds(s, 0.008);
+        return s;
+    }
+
+    /** A child laughs: short puffs of voice with breath between them, each a little lower than the last. */
+    private static float[] laugh(Random r, int take) {
+        int n = 4 + take % 3;
+        float[] s = Synth.buffer(0.19 * n + 0.6);
+        double f = 395 + 38 * take, at = 0.01;
+        for (int k = 0; k < n; k++) {
+            double high = f * (k == 0 ? 1.12 : 1.06 - 0.045 * k) * (0.98 + 0.04 * r.nextDouble()), len = 0.085 + 0.02 * r.nextDouble();
+            noise(s, at, 0.02, 0.03, 1100, 4200, 0.10, r);
+            voice(s, at + 0.025, len, u -> high * (1.10 - 0.20 * u), u -> swell(u, 0.18, 0.55) * 0.9, new double[][]{{880, 190, 1}, {1420, 220, 0.6}, {3300, 500, 0.12}}, 0.03, 0.28, 1 - 0.09 * k, r);
+            at += 0.155 + 0.02 * r.nextDouble() + 0.006 * k;
+        }
+        Synth.lowPass(s, 4200);
+        Synth.reverb(s, 0.35, 0.5, 0.12, false);
+        Synth.fadeEnds(s, 0.01);
+        return s;
+    }
+
+    /** A tune with no words, hummed low by three who know it: one a little late, one an octave up and softer. */
+    private static float[] song(Random r, int take) {
+        // E minor, as all the music is. Steps from e, and how many beats each is held.
+        int[][] tune = take % 2 == 0 ? new int[][]{{0, 2}, {3, 1}, {5, 2}, {3, 1}, {7, 3}, {5, 2}, {3, 1}, {2, 1}, {-2, 2}, {0, 3}} : new int[][]{{7, 2}, {7, 1}, {10, 2}, {7, 1}, {5, 2}, {3, 1}, {5, 3}, {3, 1}, {2, 1}, {3, 1}, {0, 3}};
+        double beat = 0.44, all = 0;
+        for (int[] n : tune) {
+            all += n[1] * beat;
+        }
+        float[] s = Synth.buffer(all + 1.4);
+        for (int who = 0; who < 3; who++) {
+            double at = 0.02 + 0.045 * who, base = (who == 2 ? 329.6 : 164.8) * (1 + 0.004 * (who - 1)), turn = r.nextDouble() * 6;
+            for (int k = 0; k < tune.length; k++) {
+                double f = base * Math.pow(2, tune[k][0] / 12.0), before = k == 0 ? f : base * Math.pow(2, tune[k - 1][0] / 12.0), len = tune[k][1] * beat;
+                // He slides into each from the one before it.
+                voice(s, at, len * 1.04, u -> (f + (before - f) * Math.exp(-u * len * 16)) * (1 + 0.006 * Math.sin(turn + 32 * u * len)), u -> swell(u, 0.10, 0.20), new double[][]{{330, 90, 1}, {760, 130, 0.35}, {2300, 300, 0.04}}, 0.012, 0.05, who == 2 ? 0.30 : 0.62, r);
+                at += len;
+            }
+        }
+        Synth.lowPass(s, 1900);
+        Synth.reverb(s, 0.7, 0.55, 0.2, false);
+        Synth.fadeEnds(s, 0.05);
         return s;
     }
 

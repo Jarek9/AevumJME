@@ -361,6 +361,7 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
                 continue;
             }
             festivals.add(new float[]{(float) t.homeX, (float) t.homeY, 0f});
+            solid.feast((float) t.homeX, (float) t.homeY);       // tance i muzykanci
             festivalCooldown.put(t.id, 90f);                     // kolejne swieto tej osady najwczesniej za 90 s
             Soundscape ss = app.getStateManager().getState(SimulationAppState.class).getSoundscape();
             if (ss != null) {
@@ -2861,6 +2862,19 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         solid.aspect((float) app.getCamera().getWidth() / app.getCamera().getHeight());
     }
 
+    public float[] shown(Npc n) {
+        return solid == null ? new float[]{(float) n.x, (float) n.y} : solid.shown(n);
+    }
+
+    /** Dozynki w osadzie: kto akurat nie ma zajecia, ten tanczy. */
+    public void feast(int tribeId) {
+        for (Tribe t : sim.getTribes()) {
+            if (t.id == tribeId && solid != null) {
+                solid.feast((float) t.homeX, (float) t.homeY);
+            }
+        }
+    }
+
     /** Gdzie na ekranie stoi zwierze: {x, z}. W symulacji wciaz krazy, w obrazie przystaje. */
     public float[] shown(Animal a) {
         return solid == null ? new float[]{(float) a.x, (float) a.y} : solid.shown(a);
@@ -2879,7 +2893,13 @@ public class RenderAppState extends BaseAppState implements ActionListener, Anal
         solid.crops(sim.getCrops());
         solid.graves(sim.graves);
         solid.animals(sim.getAnimals(), sim.getNpcs());
-        solid.people(sim.getNpcs());
+        List<Tribe> homes = new ArrayList<>();
+        for (Tribe t : sim.getTribes()) {
+            if (t.granary != null && sim.tribePopulation(t.id) > 0) {
+                homes.add(t);
+            }
+        }
+        solid.people(sim.getNpcs(), homes, sim.getBuildings(), sim.graves, (float) sim.elapsed);
         solid.work(sim.getNpcs(), sim.getBuildings(), sim.getCrops());
         solid.burning(sim.burning);
         List<Tribe> living = new ArrayList<>();

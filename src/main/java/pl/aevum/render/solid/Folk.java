@@ -121,8 +121,15 @@ final class Folk {
 
     void person(Npc n, ColorRGBA hue) {
         float x = (float) n.x, z = (float) n.y;
-        Gone g = follow(n, x, z, n.heading);
-        boolean moves = g.speed > 0.12f, grown = n.adult();
+        boolean grown = n.adult();
+        boolean leads = n.tribe != null && n.tribe.leader == n && grown;
+        Manners.Act act = manners == null || !grown ? null : manners.act(n, leads || n.armed && n.role == Npc.Role.WARRIOR);
+        if (act != null) {
+            x = act.x;
+            z = act.z;
+        }
+        Gone g = follow(n, x, z, act == null ? n.heading : act.heading);
+        boolean moves = g.speed > 0.12f && (act == null || act.does == null);
         tread(g, x, z, Footprints.SHOE, grown ? 0.50f : 0.36f, 0.07f, grown ? 0.125f : 0.09f);
         long own = n.shapeSeed & 0xFFFF;
         boolean woman = (own & 1) == 0;
@@ -130,7 +137,7 @@ final class Folk {
         Figure.Body body = !grown ? woman ? Figure.Body.GIRL : Figure.Body.BOY
                 : fights ? n.clothed ? Figure.Body.CLOAKED : Figure.Body.SOLDIER
                 : woman ? (own & 2) == 0 ? Figure.Body.WOMAN : Figure.Body.MAID : (own & 2) == 0 ? Figure.Body.MAN : Figure.Body.NEIGHBOUR;
-        if (n.tribe != null && n.tribe.leader == n && grown) {
+        if (leads) {
             body = Figure.Body.CAPTAIN;
             fights = true;
         }
@@ -145,7 +152,11 @@ final class Folk {
         Figure.Item item = fights ? (own & 4) == 0 && body != Figure.Body.CAPTAIN ? Figure.Item.SPEAR : Figure.Item.SWORD : Figure.Item.NONE;
         Figure.Anim anim = Figure.Anim.IDLE;
         float pace = 1f;
-        if (moves || !n.atWork) {
+        if (act != null && act.does != null) {
+            anim = act.does;
+            pace = act.pace;
+            item = Figure.Item.NONE;
+        } else if (moves || !n.atWork) {
             anim = moves ? n.carrying ? Figure.Anim.CARRY : !grown && g.speed > 1.9f ? Figure.Anim.RUN : Figure.Anim.WALK : fights || !grown ? Figure.Anim.IDLE : Figure.Anim.EASE;
             if (!fights && grown) {
                 item = tool(n.task, n.carrying);
@@ -244,6 +255,9 @@ final class Folk {
                 anim = Figure.Anim.SQUAT;
             }
         }
+        if (wet && item == Figure.Item.NONE && !fights && body != Figure.Body.CAPTAIN && own % 5 != 0) {
+            item = Figure.Item.HOOD;
+        }
         int f = moment(anim, moves ? g.ticks * STRIDE / (float) body.scale : g.idle * pace, g);
         if (seconds > 0f) {
             sounds(n, g, x, z, moves, anim, item, pace, own);
@@ -327,6 +341,33 @@ final class Folk {
             return 10 + (int) ((at - 10f) % 14f);
         }
         return Math.floorMod((int) Math.floor(at), anim.frames);
+    }
+
+    /** What those do who have nothing to do; and whether it is weather for a hood. */
+    Manners manners;
+    boolean wet;
+
+    /**
+     * One of the children at play, who are nobody's in the simulation.
+     *
+     * @param ticks how far on the animation is, or below nought for one that goes by the way covered
+     */
+    void child(Object who, boolean girl, int coat, Figure.Anim anim, float x, float z, double heading, float ticks) {
+        if (!land.seen(x, z, 1f)) {
+            return;
+        }
+        Gone g = follow(who, x, z, heading);
+        tread(g, x, z, Footprints.SHOE, 0.36f, 0.07f, 0.09f);
+        Figure.Body body = girl ? Figure.Body.GIRL : Figure.Body.BOY;
+        float at = ticks >= 0f ? ticks : g.ticks * STRIDE / (float) body.scale * (anim == Figure.Anim.RUN ? 0.62f : 1f);
+        int c = HOMESPUN[coat % HOMESPUN.length];
+        homespun.set((c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f, 1f);
+        if (ticks < 0f && g.step > 0f && passed(at - g.step * 6f, at, 0f, FOOT)) {
+            hear(Sfx.Cue.STEP, x, z, 0.5f);
+        }
+        Figure.Item item = wet ? Figure.Item.HOOD : Figure.Item.NONE;
+        stand(mesh(Bodies.PEOPLE + body.ordinal() * 16 + item.ordinal(), anim.ordinal(), moment(anim, at, g), anim.frames, level), x, land.heightAt(x, z), z, g.way, MAN, false, homespun, 1f);
+        breathe(g, x, z, 1.30f * (float) body.scale, 0.15f, 0.8f);
     }
 
     private final Object[] idlers = new Object[32];

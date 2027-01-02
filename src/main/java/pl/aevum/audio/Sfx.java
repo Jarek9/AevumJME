@@ -163,6 +163,8 @@ public final class Sfx {
         LOOM,
         /** One blow of a mallet on a beam; and a bundle of straw laid on a roof and patted home. */
         KNOCK, THATCH,
+        /** A child laughing; and two or three who hum a tune by the fire. */
+        LAUGH, SONG,
         /** One beat of a heart, for an enemy who draws near. */
         HEART
     }
@@ -264,7 +266,8 @@ public final class Sfx {
     /** Least milliseconds between two of a kind: what has many voices in it, or is long, is never laid over itself. */
     private static long apart(Cue cue) {
         return switch (cue) {
-            case CHEER, FANFARE, DIRGE, GRACE, GROWTH, CAPTURE, THUNDER, QUAKE, PLAGUE, TALK -> 1800;
+            case CHEER, FANFARE, DIRGE, GRACE, GROWTH, CAPTURE, THUNDER, QUAKE, PLAGUE, TALK, LAUGH -> 1800;
+            case SONG -> 12000;
             case BLEAT, LAMB, HOWL, STAG, NEIGH, COCK, OWL, CUCKOO, COO, PIPE, HORN, TREE_FALL, WOODPECKER, DUCK, HONK -> 900;
             case BARK, CLUCK, CAW, RAVEN, CHIRP, BELL, DEATH, TRADE -> 350;
             default -> 25;
@@ -918,6 +921,10 @@ public final class Sfx {
                 return 0.16f;
             case KNOCK:
                 return 0.36f;
+            case LAUGH:
+                return 0.08f;
+            case SONG:
+                return 0.11f;
             case THATCH:
                 return 0.20f;
             case FANFARE:

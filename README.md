@@ -6,7 +6,7 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 - Uruchomienie z kodu: `gradlew run`
 - Wydanie na Windows: `build-release.bat`
 
-## Aktualny patch: 12
+## Aktualny patch: 13
 
 | Patch | Commit | Co wniósł |
 |---|---|---|
@@ -21,32 +21,31 @@ Java 21, jMonkeyEngine 3.8.1, Lemur 1.16. Grafika, dźwięk i muzyka powstają w
 | 09 | `4d5c288` AOW_patch_09 | Walka i wielkie zdarzenia: iskry, kurz, strzały, pobojowisko, wypalona ziemia, kratery, burza |
 | 10 | `3d99a42` AOW_patch_10 | Praca i rzemiosło: padające drzewa, warsztaty przy pracy, zapasy przy spichlerzu, latarnie karawan |
 | 11 | `8d00dcb` AOW_patch_11 | Budowa i pola: stosy na placu budowy, wiecha, oracz, snopy, strach na wróble, kopanie złóż; koniec chóralnych okrzyków i beczenia |
-| 12 | AOW_patch_12 | Zwierzęta i dzicz: stada, które się pasą i kładą, wyjące wilki, lis, wiewiórka, dzięcioł, kaczki, czapla, klucze gęsi |
+| 12 | `9a461fe` AOW_patch_12 | Zwierzęta i dzicz: stada, które się pasą i kładą, wyjące wilki, lis, wiewiórka, dzięcioł, kaczki, czapla, klucze gęsi |
+| 13 | AOW_patch_13 | Ludzie i codzienność: zabawy dzieci, rozmowy, ławy, tańce na festynie, powitania karawan, kaptury, śpiew przy ogniu |
 
-## Patch 12: lista zmian
+## Patch 13: lista zmian
 
 **Nowe pliki**
-- `src/main/java/pl/aevum/render/solid/Herds.java`: zachowanie zwierząt w obrazie
-- `src/main/java/pl/aevum/render/solid/Wilds.java`: dzięcioł, wiewiórka, lis, kaczki, czapla
+- `src/main/java/pl/aevum/render/solid/Manners.java`: co robią ludzie, którzy nie mają zajęcia
+- `src/main/java/pl/aevum/render/solid/Children.java`: dzieci i ich zabawy
 
 **Zmienione pliki**
-- `README.md`, `CLAUDE.md` (w commicie patcha 11 ich zabrakło, ten ZIP zawiera też tamte zmiany)
-- `src/main/java/pl/aevum/AevumApp.java`: nazwa pod kursorem trafia w zwierzę tam, gdzie je widać
-- `src/main/java/pl/aevum/audio/Ambience.java`: ptaki milkną, gdy blisko są wilki
-- `src/main/java/pl/aevum/audio/Sfx.java`: odstęp między głosami kaczek, gęsi i dzięcioła
-- `src/main/java/pl/aevum/render/Hearing.java`: głos z miejsca, gdzie stoi zwierzę, własny głos wilków i jeleni, gęsi
-- `src/main/java/pl/aevum/render/RenderAppState.java`: wiosenne i jesienne przeloty
-- `src/main/java/pl/aevum/render/solid/Aloft.java`: bryły nowych zwierząt
-- `src/main/java/pl/aevum/render/solid/Bodies.java`: lis
-- `src/main/java/pl/aevum/render/solid/Folk.java`: zwierzęta rysowane według `Herds`, lis i jego trop
-- `src/main/java/pl/aevum/render/solid/Gait.java`: poza wyjącego wilka
+- `README.md`, `CLAUDE.md`
+- `src/main/java/pl/aevum/AevumApp.java`: dożynki uruchamiają tańce, nazwa pod kursorem trafia w człowieka na ławie
+- `src/main/java/pl/aevum/audio/Foley.java`: śmiech dziecka i śpiew
+- `src/main/java/pl/aevum/audio/Sfx.java`: głosy `LAUGH` i `SONG`
+- `src/main/java/pl/aevum/render/RenderAppState.java`: festyny, kolejność rysowania
+- `src/main/java/pl/aevum/render/solid/Folk.java`: gesty według `Manners`, kaptury, dzieci
 - `src/main/java/pl/aevum/render/solid/SolidWorld.java`: podłączenie powyższych
+- `src/main/java/pl/aevum/render/solid/Yard.java`: ławy przy domach
+- `src/main/java/pl/aevum/render/solid/bake/Figure.java`: kaptur i siedzenie na ławie
 
 ## Jak sprawdzić, czy patch wszedł w całości
 
 1. Rozpakuj ZIP w katalogu repo, z nadpisaniem plików.
 2. `git status` powinien pokazać dokładnie pliki z listy powyżej.
-3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_12`, i wypchnij.
+3. Zrób commit o nazwie ZIP-a, np. `AOW_patch_13`, i wypchnij.
 4. Na GitHubie ten plik ma pokazywać numer wgranego patcha.
 
 Jeśli numer się nie zmienił, patch nie został wgrany.

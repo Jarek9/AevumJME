@@ -58,8 +58,11 @@ final class Yard {
     private final List<Dog> dogs = new ArrayList<>();
     /** Washing lines: {x, z, turned, which}. */
     private final List<float[]> lines = new ArrayList<>();
+    /** Benches before the houses: {x, z, which way one looks who sits there, as the simulation turns}. */
+    private final List<float[]> benches = new ArrayList<>();
     private final List<float[]> houses = new ArrayList<>(), voices = new ArrayList<>();
     private final Mesh[] hen = new Mesh[FEATHERS.length * 4], washing = new Mesh[8];
+    private Mesh seat;
     private long known;
     private float bark = 6f, cluck = 3f;
 
@@ -96,6 +99,7 @@ final class Yard {
         houses.clear();
         hens.clear();
         lines.clear();
+        benches.clear();
         for (Building b : buildings) {
             boolean open = b.type == Building.Type.BONFIRE || b.type == Building.Type.PEN || b.type == Building.Type.WELL;
             houses.add(new float[]{b.x + 0.5f, b.y + 0.5f, open ? 1.3f : 1.9f});
@@ -105,6 +109,13 @@ final class Yard {
                 continue;
             }
             float x = b.x + 0.5f, z = b.y + 0.5f, what = own(b, 1);
+            if (what >= 0.84f || own(b, 7) < 0.45f) {
+                // Along the side wall that one sees, looking out.
+                float bx = x - 2.1f, bz = z - 0.35f;
+                if (elbow(b, bx, bz, buildings)) {
+                    benches.add(new float[]{bx, bz, (float) Math.PI});
+                }
+            }
             float[] at = what < 0.84f ? spot(x, z, what < 0.48f ? 0.5f : 0.9f, own(b, 2)) : null;
             if (at == null) {
                 continue;
@@ -143,6 +154,31 @@ final class Yard {
         dogs.removeIf(d -> living.stream().noneMatch(t -> t.id == d.village));
     }
 
+    List<float[]> benches() {
+        return benches;
+    }
+
+    /** Whether there is room for a bench by a house, for all the others. */
+    private boolean elbow(Building own, float x, float z, List<Building> buildings) {
+        for (Building b : buildings) {
+            if (b != own && Math.abs(b.x + 0.5f - x) < 2.1f && Math.abs(b.y + 0.5f - z) < 2.1f) {
+                return false;
+            }
+        }
+        return land.heightAt(x, z) > 0.12f;
+    }
+
+    private static void bench(Carpentry c) {
+        float[] wood = Carpentry.dye(0xA88A62, 1f), dark = Carpentry.dye(0x7E6446, 1f);
+        // Along x, its front to +z: half a trunk, flat side up, on four legs.
+        c.beam(0f, 0.40f, 0f, new float[]{0f, 0f, -0.17f}, new float[]{0.62f, 0f, 0f}, new float[]{0f, 0.035f, 0f}, 0.4f, wood);
+        for (int e = -1; e <= 1; e += 2) {
+            for (int f = -1; f <= 1; f += 2) {
+                c.log(0.44f * e, 0.38f, 0.08f * f, 0.50f * e, -0.08f, 0.15f * f, 0.035f, 0.028f, Carpentry.PILE, 0.4f, dark, 0f, 0f, -99f);
+            }
+        }
+    }
+
     /** A free place beside a house or before it, or null. */
     private float[] spot(float x, float z, float room, float own) {
         for (int k = 0; k < 10; k++) {
@@ -156,7 +192,7 @@ final class Yard {
         return null;
     }
 
-    private boolean free(float x, float z, float room) {
+    boolean free(float x, float z, float room) {
         for (float[] h : houses) {
             if (Math.abs(h[0] - x) < h[2] + room && Math.abs(h[1] - z) < h[2] - 0.3f + room) {
                 return false;
@@ -187,6 +223,16 @@ final class Yard {
                         voices.add(new float[]{HEN, h.x, h.z});
                     }
                 }
+            }
+        }
+        for (float[] b : benches) {
+            if (land.seen(b[0], b[1], 1f)) {
+                if (seat == null) {
+                    Carpentry c = new Carpentry();
+                    bench(c);
+                    seat = c.mesh();
+                }
+                still.add(seat, b[0], land.heightAt(b[0], b[1]), b[1], 0.92f, Math.PI / 2 - b[2], 1f, 1f, 1f);
             }
         }
         for (Dog d : dogs) {

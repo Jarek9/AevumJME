@@ -2085,6 +2085,9 @@ public class AevumApp extends SimpleApplication implements ActionListener {
             if (ss != null) {
                 ss.stinger(stingerFor(e.key));
             }
+            if (r != null && "event.festival".equals(e.key)) {
+                r.feast(e.a);
+            }
             // wizualny alarm nad atakowana osada
             if (r != null && ("event.war".equals(e.key) || "event.raid".equals(e.key))) {
                 int victim = e.b;
@@ -3544,12 +3547,16 @@ public class AevumApp extends SimpleApplication implements ActionListener {
      * do najwiekszych, zeby mieszkaniec wygral z budynkiem, na ktorym stoi.
      */
     private String hoverText(Simulation sim, float wx, float wy) {
+        RenderAppState seen = stateManager.getState(RenderAppState.class);
         for (Npc n : sim.getNpcs()) {
-            if (!n.dead && Math.hypot(n.x - wx, n.y - wy) < 1.2) {
+            if (n.dead || Math.abs(n.x - wx) > 6 || Math.abs(n.y - wy) > 6) {
+                continue;
+            }
+            float[] at = seen == null ? new float[]{(float) n.x, (float) n.y} : seen.shown(n);   // tam, gdzie go widac
+            if (Math.hypot(at[0] - wx, at[1] - wy) < 1.2) {
                 return I18n.get("obj.npc", I18n.get("role." + n.role.name()));
             }
         }
-        RenderAppState seen = stateManager.getState(RenderAppState.class);
         for (pl.aevum.sim.Animal a : sim.getAnimals()) {
             if (a.dead || Math.abs(a.x - wx) > 13 || Math.abs(a.y - wy) > 13) {
                 continue;
